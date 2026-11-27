@@ -1,0 +1,49 @@
+@import "tailwindcss";
+@import "../design-system/tokens.css";
+@import "../design-system/semantic-tokens.css";
+
+@theme {
+  --font-sans: "Google Sans Flex", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Google Sans Flex", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Google Sans Flex", ui-monospace, SFMono-Regular, monospace;
+
+  --color-tw-canvas: #F4F5F3;
+  --color-tw-surface: #FFFFFF;
+  --color-tw-subtle: #ECEEE9;
+  --color-tw-border: #E2E5DE;
+  --color-tw-border-strong: #CBD0C5;
+  --color-tw-ink: #11181C;
+  --color-tw-ink-muted: #5A625E;
+  --color-tw-lime: #A3E635;
+  --color-tw-lime-hover: #94D826;
+  --color-tw-lime-soft: #ECF9D3;
+  --color-tw-lime-border: #BEE86D;
+  --color-tw-lime-ink: #2C4A04;
+  --color-tw-charcoal: #141715;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-tw-canvas);
+    color: var(--color-tw-ink);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+.tw-heading {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+}
+
+.tw-tabular {
+  font-variant-numeric: tabular-nums;
+}

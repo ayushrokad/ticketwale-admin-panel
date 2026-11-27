@@ -1,0 +1,49 @@
+/**
+ * Ticketwale Design System — Semantic Token Layer
+ * Maps primitive tokens to semantic product roles.
+ */
+
+:root {
+  /* Surfaces & Canvas */
+  --tw-semantic-app-bg: var(--tw-color-canvas);
+  --tw-semantic-card-bg: var(--tw-color-surface);
+  --tw-semantic-card-secondary: var(--tw-color-surface-soft);
+  --tw-semantic-sidebar-bg: var(--tw-color-graphite);
+  --tw-semantic-header-bg: var(--tw-color-surface);
+
+  /* Text & Labels */
+  --tw-semantic-text-primary: #11181C;
+  --tw-semantic-text-secondary: #5A625E;
+  --tw-semantic-text-muted: #7D867F;
+  --tw-semantic-text-dark-primary: #D4DAD5;
+  --tw-semantic-text-dark-muted: #A5ADA6;
+
+  /* Borders & Dividers */
+  --tw-semantic-border: var(--tw-color-border);
+  --tw-semantic-border-subtle: var(--tw-color-border-subtle);
+  --tw-semantic-divider-dark: rgba(255, 255, 255, 0.08);
+
+  /* Actions & Highlights */
+  --tw-semantic-action-primary-bg: var(--tw-color-electric-lime);
+  --tw-semantic-action-primary-text: var(--tw-color-graphite);
+  --tw-semantic-active-icon: var(--tw-color-olive-accent);
+  --tw-semantic-accent-olive: var(--tw-color-accessible-olive);
+
+  /* Operational Feedback */
+  --tw-semantic-success: #15803D;
+  --tw-semantic-success-bg: #ECFDF3;
+  --tw-semantic-warning: #B45309;
+  --tw-semantic-warning-bg: #FFFAEB;
+  --tw-semantic-error: #DC2626;
+  --tw-semantic-error-bg: #FEF2F2;
+  --tw-semantic-info: #2563EB;
+  --tw-semantic-info-bg: #EFF6FF;
+
+  /* Ticket Navigation Signature */
+  --tw-sidebar-width-expanded: 248px;
+  --tw-sidebar-width-rail: 76px;
+  --tw-nav-slot-height: 48px;
+  --tw-ticket-chip-height: 44px;
+  --tw-nav-icon-size: 16px;
+  --tw-nav-label-size: 14px;
+}

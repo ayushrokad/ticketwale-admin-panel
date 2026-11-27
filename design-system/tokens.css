@@ -1,0 +1,52 @@
+/**
+ * Ticketwale Design System — Primitive CSS Tokens
+ * Version 1.0.0
+ */
+
+:root {
+  /* Brand Palette: Refined Operational Energy */
+  --tw-color-graphite: #141715;
+  --tw-color-graphite-elevated: #202522;
+  --tw-color-graphite-hover: #292F2B;
+  --tw-color-canvas: #F4F5F3;
+  --tw-color-surface: #FFFFFF;
+  --tw-color-surface-soft: #EBEEEA;
+  --tw-color-border: #E0E4DF;
+  --tw-color-border-subtle: #E9ECE8;
+  --tw-color-electric-lime: #DFFF64;
+  --tw-color-olive-accent: #A8C000;
+  --tw-color-deep-olive: #2D3600;
+  --tw-color-accessible-olive: #556600;
+
+  /* Typography Stack */
+  --tw-font-sans: 'Google Sans', 'Google Sans Flex', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --tw-font-mono: 'Google Sans Flex', ui-monospace, SFMono-Regular, monospace;
+
+  /* 4px Modular Spacing Grid */
+  --tw-space-1: 4px;
+  --tw-space-2: 8px;
+  --tw-space-3: 12px;
+  --tw-space-4: 16px;
+  --tw-space-5: 20px;
+  --tw-space-6: 24px;
+  --tw-space-8: 32px;
+  --tw-space-10: 40px;
+  --tw-space-12: 48px;
+  --tw-space-16: 64px;
+
+  /* Border Radii */
+  --tw-radius-xs: 4px;
+  --tw-radius-sm: 8px;
+  --tw-radius-md: 12px;
+  --tw-radius-lg: 16px;
+  --tw-radius-xl: 20px;
+  --tw-radius-full: 9999px;
+
+  /* Motion Durations */
+  --tw-motion-instant: 120ms;
+  --tw-motion-hover: 150ms;
+  --tw-motion-standard: 200ms;
+  --tw-motion-ticket-nav: 280ms;
+  --tw-motion-complex: 350ms;
+  --tw-motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}

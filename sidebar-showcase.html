@@ -1,0 +1,3813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TICKETWALE — Sidebar Design Playground</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..72,400..800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg-stage: #EAECE7;
+      --bg-canvas: #F4F5F3;
+      --bg-surface: #FFFFFF;
+      --bg-dark: #141715;
+      --bg-dark-elevated: #1D211E;
+      --border: #E2E5DE;
+      --border-strong: #CBD0C5;
+      --ink: #11181C;
+      --ink-muted: #5A625E;
+      --lime: #A3E635;
+      --lime-strong: #84CC16;
+      --lime-soft: #ECF9D3;
+      --lime-ink: #2C4A04;
+      --font-main: "Google Sans Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-main);
+      background: var(--bg-stage);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 0;
+      background: none;
+      color: inherit;
+    }
+
+    /* ==================== TOP SHOWCASE CHROME ==================== */
+    .showcase-shell {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .showcase-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+    }
+
+    .topbar-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-titles h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .brand-titles p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      transition: background-color 0.16s ease, color 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .seg-btn:hover {
+      color: var(--ink);
+    }
+
+    .seg-btn.active {
+      background: var(--bg-dark);
+      color: #FFFFFF;
+    }
+
+    .action-pill {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .action-pill:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-canvas);
+    }
+
+    .action-pill.lime {
+      background: var(--lime);
+      border-color: #93D326;
+      color: var(--ink);
+    }
+
+    /* Concept Selector Strip */
+    .concept-strip-wrap {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+    }
+
+    .concept-strip {
+      max-width: 1520px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      padding-bottom: 2px;
+    }
+
+    .concept-chip {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 13px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg-canvas);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      transition: all 0.18s ease;
+    }
+
+    .concept-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+      background: #FFFFFF;
+    }
+
+    .concept-chip.active {
+      background: var(--lime-soft);
+      border-color: var(--lime-strong);
+      color: var(--ink);
+    }
+
+    .concept-num {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(17, 24, 28, 0.08);
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .concept-chip.active .concept-num {
+      background: var(--bg-dark);
+      color: var(--lime);
+    }
+
+    /* ==================== MAIN STUDIO AREA ==================== */
+    .studio-container {
+      max-width: 1520px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .concept-meta-bar {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .concept-meta-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .concept-meta-copy .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #4D7C0F;
+    }
+
+    .concept-meta-copy h2 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .concept-meta-copy p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .kbd-hints {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-canvas);
+      font-weight: 700;
+      color: var(--ink);
+      font-size: 10px;
+    }
+
+    /* Interactive Device Stage */
+    .stage-wrapper {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .preview-frame {
+      width: 100%;
+      height: 670px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-strong);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 24px 48px -18px rgba(17, 24, 28, 0.16);
+      display: flex;
+      position: relative;
+      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .preview-frame.vp-tablet {
+      width: 880px;
+      max-width: 100%;
+    }
+
+    .preview-frame.vp-mobile {
+      width: 400px;
+      max-width: 100%;
+    }
+
+    /* ==================== SHARED SIDEBAR ARCHITECTURE ==================== */
+    .tw-sidebar {
+      width: 250px;
+      flex-shrink: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 20;
+      user-select: none;
+    }
+
+    .tw-sidebar.collapsed {
+      width: 76px;
+    }
+
+    .sb-head {
+      height: 62px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .tw-sidebar.collapsed .sb-head {
+      justify-content: center;
+      padding: 0 8px;
+    }
+
+    .sb-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .sb-brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.15;
+    }
+
+    .sb-brand-name {
+      font-size: 14px;
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: -0.02em;
+    }
+
+    .sb-brand-sub {
+      font-size: 11px;
+      font-weight: 500;
+      opacity: 0.7;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tw-sidebar.collapsed .sb-brand-text {
+      display: none;
+    }
+
+    .sb-nav-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: visible;
+      padding: 10px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sb-group-label {
+      padding: 0 18px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      opacity: 0.55;
+      white-space: nowrap;
+    }
+
+    .tw-sidebar.collapsed .sb-group-label {
+      display: none;
+    }
+
+    .sb-menu {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 0 10px;
+    }
+
+    .sb-item {
+      position: relative;
+      z-index: 2;
+      height: 44px;
+      width: 100%;
+      padding: 0 12px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      transition: color 0.18s ease, transform 0.15s ease, background-color 0.18s ease;
+      outline: none;
+    }
+
+    .sb-item:focus-visible {
+      box-shadow: 0 0 0 2px var(--lime);
+    }
+
+    .tw-sidebar.collapsed .sb-item {
+      justify-content: center;
+      padding: 0;
+      width: 48px;
+      margin: 0 auto;
+    }
+
+    .sb-item-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s ease, color 0.2s ease;
+    }
+
+    .sb-item-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tw-sidebar.collapsed .sb-item-label {
+      display: none;
+    }
+
+    /* Tooltips when collapsed */
+    .tw-sidebar.collapsed .sb-item::after,
+    .tw-sidebar.collapsed .sb-logout::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: calc(100% + 12px);
+      top: 50%;
+      transform: translateY(-50%) translateX(-4px);
+      background: #141715;
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+      z-index: 60;
+    }
+
+    .tw-sidebar.collapsed .sb-item:hover::after,
+    .tw-sidebar.collapsed .sb-item:focus-visible::after,
+    .tw-sidebar.collapsed .sb-logout:hover::after {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+
+    .sb-footer {
+      padding: 10px 0 12px;
+      flex-shrink: 0;
+    }
+
+    .sb-logout {
+      position: relative;
+      height: 40px;
+      width: calc(100% - 20px);
+      margin: 4px 10px 0;
+      padding: 0 12px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .tw-sidebar.collapsed .sb-logout {
+      width: 48px;
+      margin: 4px auto 0;
+      padding: 0;
+      justify-content: center;
+    }
+
+    /* Dynamic Moving Indicator Layer */
+    .sb-indicator {
+      position: absolute;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+    }
+
+    /* =========================================================================
+       CONCEPT 01 — NOTCHED ACTIVE SIDEBAR (Concave curved cutouts)
+       ========================================================================= */
+    .concept-notched {
+      background: #141715;
+      color: #A1A8A3;
+    }
+
+    .concept-notched .sb-head {
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .concept-notched .sb-menu {
+      padding: 0 0 0 12px;
+    }
+
+    .concept-notched.collapsed .sb-menu {
+      padding: 0 0 0 12px;
+    }
+
+    .concept-notched.collapsed .sb-item {
+      width: 100%;
+      justify-content: center;
+      padding-right: 12px;
+    }
+
+    .concept-notched .sb-item {
+      border-radius: 999px 0 0 999px;
+      color: #9CA39E;
+    }
+
+    .concept-notched .sb-item:hover:not(.is-active) {
+      color: #FFFFFF;
+    }
+
+    .concept-notched .sb-item.is-active {
+      color: #141715;
+      font-weight: 700;
+    }
+
+    .concept-notched .sb-item.is-active .sb-item-icon {
+      color: #4D7C0F;
+    }
+
+    .concept-notched .sb-indicator {
+      left: 12px;
+      right: 0;
+      background: var(--bg-canvas);
+      border-radius: 999px 0 0 999px;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.2s ease, opacity 0.15s ease;
+    }
+
+    /* Top & bottom concave curves biting into the dark sidebar */
+    .concept-notched .sb-indicator::before,
+    .concept-notched .sb-indicator::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+    }
+
+    .concept-notched .sb-indicator::before {
+      top: -18px;
+      background: radial-gradient(circle at 0 0, transparent 18px, var(--bg-canvas) 18.5px);
+    }
+
+    .concept-notched .sb-indicator::after {
+      bottom: -18px;
+      background: radial-gradient(circle at 0 18px, transparent 18px, var(--bg-canvas) 18.5px);
+    }
+
+    .concept-notched .sb-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .concept-notched .sb-logout {
+      color: #FCA5A5;
+    }
+
+    .concept-notched .sb-logout:hover {
+      background: rgba(239, 68, 68, 0.12);
+    }
+
+    /* =========================================================================
+       CONCEPT 02 — MORPHING BLOB
+       ========================================================================= */
+    .concept-blob {
+      background: #FFFFFF;
+      border-right: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+
+    .concept-blob .sb-head {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .concept-blob .sb-item:hover:not(.is-active) {
+      color: var(--ink);
+      background: rgba(163, 230, 53, 0.12);
+    }
+
+    .concept-blob .sb-item.is-active {
+      color: #11181C;
+      font-weight: 700;
+    }
+
+    .concept-blob .sb-indicator {
+      left: 10px;
+      right: 10px;
+      background: linear-gradient(135deg, #B4EE4A 0%, #A3E635 100%);
+      border-radius: 18px 24px 16px 22px / 20px 15px 22px 17px;
+      box-shadow: 0 8px 20px -6px rgba(132, 204, 22, 0.55);
+      transition:
+        transform 0.42s cubic-bezier(0.34, 1.38, 0.64, 1),
+        border-radius 0.42s ease,
+        opacity 0.15s ease;
+    }
+
+    .concept-blob .sb-indicator.is-moving {
+      border-radius: 34% 66% 62% 38% / 58% 42% 56% 44%;
+      transform: var(--blob-transform) scaleX(0.92) scaleY(1.18);
+    }
+
+    .concept-blob.collapsed .sb-indicator {
+      left: 14px;
+      right: 14px;
+    }
+
+    .concept-blob .sb-footer {
+      border-top: 1px solid var(--border);
+    }
+
+    .concept-blob .sb-logout {
+      color: #B91C1C;
+    }
+
+    .concept-blob .sb-logout:hover {
+      background: #FEF2F2;
+    }
+
+    /* =========================================================================
+       CONCEPT 03 — FLOATING ISLAND
+       ========================================================================= */
+    .concept-island {
+      background: #FFFFFF;
+      margin: 12px 0 12px 12px;
+      height: calc(100% - 24px);
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 28px -12px rgba(17, 24, 28, 0.12);
+      color: var(--ink-muted);
+    }
+
+    .concept-island .sb-head {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .concept-island .sb-item:hover:not(.is-active) {
+      color: var(--ink);
+      background: var(--bg-canvas);
+    }
+
+    .concept-island .sb-item.is-active {
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .concept-island .sb-item.is-active .sb-item-icon {
+      color: var(--lime);
+    }
+
+    .concept-island .sb-indicator {
+      left: 10px;
+      right: 10px;
+      background: #141715;
+      border-radius: 13px;
+      box-shadow: 0 10px 22px -6px rgba(20, 23, 21, 0.42), 0 0 0 1px rgba(163, 230, 53, 0.25);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    .concept-island.collapsed .sb-indicator {
+      left: 14px;
+      right: 14px;
+    }
+
+    .concept-island .sb-footer {
+      border-top: 1px solid var(--border);
+    }
+
+    .concept-island .sb-logout {
+      color: #B91C1C;
+    }
+
+    .concept-island .sb-logout:hover {
+      background: #FEF2F2;
+    }
+
+    /* =========================================================================
+       CONCEPT 04 — ELASTIC SELECTION
+       ========================================================================= */
+    .concept-elastic {
+      background: #FFFFFF;
+      border-right: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+
+    .concept-elastic .sb-head {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .concept-elastic .sb-item:hover:not(.is-active) {
+      color: var(--ink);
+    }
+
+    .concept-elastic .sb-item.is-active {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .concept-elastic .sb-item.is-active .sb-item-icon {
+      color: #4D7C0F;
+      transform: scale(1.08);
+    }
+
+    .concept-elastic .sb-indicator {
+      left: 10px;
+      right: 10px;
+      background: var(--lime-soft);
+      border: 1.5px solid var(--lime-strong);
+      border-radius: 12px;
+      will-change: top, height;
+    }
+
+    .concept-elastic .sb-indicator::before {
+      content: "";
+      position: absolute;
+      left: -10px;
+      top: 7px;
+      bottom: 7px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+      background: var(--lime-strong);
+    }
+
+    .concept-elastic.collapsed .sb-indicator {
+      left: 14px;
+      right: 14px;
+    }
+
+    .concept-elastic.collapsed .sb-indicator::before {
+      left: -14px;
+    }
+
+    .concept-elastic .sb-footer {
+      border-top: 1px solid var(--border);
+    }
+
+    .concept-elastic .sb-logout {
+      color: #B91C1C;
+    }
+
+    .concept-elastic .sb-logout:hover {
+      background: #FEF2F2;
+    }
+
+    /* =========================================================================
+       CONCEPT 05 — SPOTLIGHT SELECTION
+       ========================================================================= */
+    .concept-spotlight {
+      background: #101211;
+      color: #8E9690;
+      border-right: 1px solid #222723;
+    }
+
+    .concept-spotlight .sb-head {
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .concept-spotlight .sb-item:hover:not(.is-active) {
+      color: #E5ECE6;
+      background: radial-gradient(
+        130px circle at var(--mx, 50%) var(--my, 50%),
+        rgba(163, 230, 53, 0.14),
+        transparent 75%
+      );
+    }
+
+    .concept-spotlight .sb-item.is-active {
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .concept-spotlight .sb-item.is-active .sb-item-icon {
+      color: var(--lime);
+      filter: drop-shadow(0 0 6px rgba(163, 230, 53, 0.55));
+    }
+
+    .concept-spotlight .sb-indicator {
+      left: 10px;
+      right: 10px;
+      border-radius: 12px;
+      background: radial-gradient(
+        150px circle at 24px 50%,
+        rgba(163, 230, 53, 0.28) 0%,
+        rgba(163, 230, 53, 0.08) 55%,
+        rgba(255, 255, 255, 0.03) 100%
+      );
+      border: 1px solid rgba(163, 230, 53, 0.36);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 24px -8px rgba(163, 230, 53, 0.45);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    .concept-spotlight .sb-indicator::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 3px;
+      background: var(--lime);
+      box-shadow: 0 0 10px var(--lime);
+    }
+
+    .concept-spotlight.collapsed .sb-indicator {
+      left: 14px;
+      right: 14px;
+      background: radial-gradient(circle, rgba(163, 230, 53, 0.28), rgba(163, 230, 53, 0.08));
+    }
+
+    .concept-spotlight .sb-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .concept-spotlight .sb-logout {
+      color: #FCA5A5;
+    }
+
+    .concept-spotlight .sb-logout:hover {
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    /* =========================================================================
+       CONCEPT 06 — LAYERED PAPER
+       ========================================================================= */
+    .concept-paper {
+      background: #ECEEE8;
+      border-right: 1px solid #D9DDD4;
+      color: #5E6560;
+    }
+
+    .concept-paper .sb-head {
+      background: #F6F7F4;
+      border-bottom: 1px solid #DCDFD7;
+    }
+
+    .concept-paper .sb-item:hover:not(.is-active) {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.55);
+    }
+
+    .concept-paper .sb-item.is-active {
+      color: var(--ink);
+      font-weight: 700;
+      transform: translateY(-1px);
+    }
+
+    .concept-paper .sb-item.is-active .sb-item-icon {
+      color: #4D7C0F;
+    }
+
+    .concept-paper .sb-indicator {
+      left: 10px;
+      right: 10px;
+      background: #FFFFFF;
+      border-radius: 10px;
+      border: 1px solid #DFE3DA;
+      box-shadow:
+        0 1px 1px rgba(17, 24, 28, 0.04),
+        0 6px 14px -4px rgba(17, 24, 28, 0.13),
+        inset 0 1px 0 #FFFFFF;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    .concept-paper .sb-indicator::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 5px;
+      border-radius: 10px 0 0 10px;
+      background: var(--lime);
+    }
+
+    .concept-paper.collapsed .sb-indicator {
+      left: 14px;
+      right: 14px;
+    }
+
+    .concept-paper .sb-footer {
+      background: #F6F7F4;
+      border-top: 1px solid #DCDFD7;
+    }
+
+    .concept-paper .sb-logout {
+      color: #B91C1C;
+    }
+
+    .concept-paper .sb-logout:hover {
+      background: #FFFFFF;
+    }
+
+    /* =========================================================================
+       CONCEPT 07 — GEOMETRIC SELECTION (Chamfered / Angled Cut Silhouette)
+       ========================================================================= */
+    .concept-geometric {
+      background: #FFFFFF;
+      border-right: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+
+    .concept-geometric .sb-head {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .concept-geometric .sb-item {
+      border-radius: 0;
+    }
+
+    .concept-geometric .sb-item:hover:not(.is-active) {
+      color: var(--ink);
+      background: #F7F8F5;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    }
+
+    .concept-geometric .sb-item.is-active {
+      color: #FFFFFF;
+      font-weight: 700;
+    }
+
+    .concept-geometric .sb-item.is-active .sb-item-icon {
+      color: var(--lime);
+    }
+
+    .concept-geometric .sb-indicator {
+      left: 10px;
+      right: 10px;
+      background: #141715;
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    .concept-geometric .sb-indicator::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 10px;
+      height: 100%;
+      background: var(--lime);
+      clip-path: polygon(100% 0, 100% 100%, 0 100%, 6px 0);
+    }
+
+    .concept-geometric.collapsed .sb-indicator {
+      left: 14px;
+      right: 14px;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+    }
+
+    .concept-geometric.collapsed .sb-indicator::after {
+      display: none;
+    }
+
+    .concept-geometric .sb-footer {
+      border-top: 1px solid var(--border);
+    }
+
+    .concept-geometric .sb-logout {
+      color: #B91C1C;
+      border-radius: 4px;
+    }
+
+    .concept-geometric .sb-logout:hover {
+      background: #FEF2F2;
+    }
+
+    /* =========================================================================
+       CONCEPT 08 — SLIDING WINDOW (Framed Aperture Reveal)
+       ========================================================================= */
+    .concept-window {
+      background: #F9FAF8;
+      border-right: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+
+    .concept-window .sb-head {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .concept-window .sb-menu {
+      position: relative;
+    }
+
+    /* Subtle vertical recessed guide track behind items */
+    .concept-window .sb-menu::before {
+      content: "";
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      top: 0;
+      bottom: 0;
+      border-radius: 12px;
+      background: rgba(17, 24, 28, 0.03);
+      pointer-events: none;
+    }
+
+    .concept-window .sb-item:hover:not(.is-active) {
+      color: var(--ink);
+    }
+
+    .concept-window .sb-item.is-active {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .concept-window .sb-item.is-active .sb-item-icon {
+      color: #365314;
+    }
+
+    .concept-window .sb-indicator {
+      left: 10px;
+      right: 10px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(163, 230, 53, 0.32) 0%, rgba(163, 230, 53, 0.14) 65%, #FFFFFF 100%);
+      border: 1.5px solid #141715;
+      box-shadow: 0 6px 14px -6px rgba(17, 24, 28, 0.18);
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    .concept-window .sb-indicator::after {
+      content: "";
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #65A30D;
+    }
+
+    .concept-window.collapsed .sb-indicator {
+      left: 14px;
+      right: 14px;
+    }
+
+    .concept-window.collapsed .sb-indicator::after {
+      display: none;
+    }
+
+    .concept-window .sb-footer {
+      background: #FFFFFF;
+      border-top: 1px solid var(--border);
+    }
+
+    .concept-window .sb-logout {
+      color: #B91C1C;
+    }
+
+    .concept-window .sb-logout:hover {
+      background: #FEF2F2;
+    }
+
+    /* =========================================================================
+       CONCEPT 09 — TORN TICKET NAVIGATION (Detached Torn Admission Stub)
+       ========================================================================= */
+    .concept-torn {
+      background: #FFFFFF;
+      border-right: 1px solid #E2E5DC;
+      color: #4B5342;
+      overflow: visible;
+    }
+
+    .concept-torn .sb-head {
+      border-bottom: 1px dashed #D6DBD0;
+    }
+
+    .concept-torn .sb-item:hover:not(.is-active) {
+      color: #1E2612;
+      background: #F4F4F1;
+    }
+
+    .concept-torn .sb-item.is-active {
+      color: #1A220E;
+      font-weight: 800;
+      transform: translateX(6px);
+    }
+
+    .concept-torn .sb-item.is-active .sb-item-icon {
+      color: #1A220E;
+    }
+
+    .concept-torn .sb-indicator {
+      left: 8px;
+      right: -12px;
+      background: #A8DB32;
+      /* Jagged perforated tear mask on right edge + semicircular stub notches */
+      clip-path: polygon(
+        0% 4px, 4px 0%, calc(100% - 14px) 0%,
+        100% 7px, calc(100% - 7px) 14px, 100% 21px,
+        calc(100% - 6px) 28px, 100% 35px, calc(100% - 10px) 100%,
+        6px 100%, 0% calc(100% - 5px)
+      );
+      filter: drop-shadow(0 8px 14px rgba(30, 38, 18, 0.16));
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+    }
+
+    /* Perforated vertical tear line inside active stub */
+    .concept-torn .sb-indicator::before {
+      content: "";
+      position: absolute;
+      right: 16px;
+      top: 6px;
+      bottom: 6px;
+      border-left: 1.5px dashed rgba(26, 34, 14, 0.28);
+    }
+
+    .concept-torn .sb-indicator.is-tearing {
+      animation: ticketTearIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes ticketTearIn {
+      0% { opacity: 0.55; filter: drop-shadow(0 12px 18px rgba(30,38,18,0.26)); }
+      55% { transform: var(--tear-transform) rotate(-1.6deg) translateX(4px); }
+      100% { transform: var(--tear-transform) rotate(0deg) translateX(0); }
+    }
+
+    .concept-torn.collapsed .sb-indicator {
+      left: 10px;
+      right: -6px;
+    }
+
+    .concept-torn.collapsed .sb-indicator::before {
+      display: none;
+    }
+
+    .concept-torn .sb-footer {
+      border-top: 1px dashed #D6DBD0;
+    }
+
+    .concept-torn .sb-logout {
+      color: #B91C1C;
+    }
+
+    .concept-torn .sb-logout:hover {
+      background: #FEF2F2;
+    }
+
+    /* =========================================================================
+       CONCEPT 10 — TICKET PUNCH NAVIGATION (Punched Circular Cutouts)
+       ========================================================================= */
+    .concept-punch {
+      background: #F4F4F1;
+      border-right: 1px solid #DCDFD6;
+      color: #4E5644;
+    }
+
+    .concept-punch .sb-head {
+      background: #FFFFFF;
+      border-bottom: 1px solid #DCDFD6;
+    }
+
+    .concept-punch .sb-item:hover:not(.is-active) {
+      color: #1E2612;
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .concept-punch .sb-item.is-active {
+      color: #1A220E;
+      font-weight: 800;
+    }
+
+    .concept-punch .sb-item.is-active .sb-item-icon {
+      color: #1A220E;
+    }
+
+    .concept-punch .sb-indicator {
+      left: 10px;
+      right: 10px;
+      border-radius: 10px;
+      /* Real punched circular holes using radial-gradient mask cutouts */
+      background:
+        radial-gradient(circle 6px at 14px 0%, transparent 98%, #A8DB32 100%),
+        radial-gradient(circle 6px at 14px 100%, transparent 98%, #A8DB32 100%);
+      -webkit-mask:
+        radial-gradient(circle 9px at 100% 50%, transparent 98%, #000 100%) 0 0 / 100% 100% no-repeat,
+        radial-gradient(circle 4.5px at calc(100% - 20px) 22%, transparent 98%, #000 100%) 0 0 / 100% 100% no-repeat,
+        radial-gradient(circle 4.5px at calc(100% - 20px) 78%, transparent 98%, #000 100%) 0 0 / 100% 100% no-repeat;
+      -webkit-mask-composite: destination-in;
+      mask:
+        radial-gradient(circle 9px at 100% 50%, transparent 98%, #000 100%),
+        radial-gradient(circle 4.5px at calc(100% - 20px) 22%, transparent 98%, #000 100%),
+        radial-gradient(circle 4.5px at calc(100% - 20px) 78%, transparent 98%, #000 100%);
+      mask-composite: intersect;
+      background-color: #A8DB32;
+      filter: drop-shadow(0 6px 12px rgba(26, 34, 14, 0.14));
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    .concept-punch .sb-indicator.is-punching {
+      animation: punchStamp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes punchStamp {
+      0% { filter: drop-shadow(0 2px 4px rgba(26,34,14,0.1)); }
+      50% { transform: var(--punch-transform) scale(0.96); }
+      100% { transform: var(--punch-transform) scale(1); }
+    }
+
+    .concept-punch.collapsed .sb-indicator {
+      left: 12px;
+      right: 12px;
+      -webkit-mask: radial-gradient(circle 6px at 100% 50%, transparent 98%, #000 100%);
+      mask: radial-gradient(circle 6px at 100% 50%, transparent 98%, #000 100%);
+    }
+
+    .concept-punch .sb-footer {
+      background: #FFFFFF;
+      border-top: 1px solid #DCDFD6;
+    }
+
+    .concept-punch .sb-logout {
+      color: #B91C1C;
+    }
+
+    .concept-punch .sb-logout:hover {
+      background: #FEF2F2;
+    }
+
+    /* =========================================================================
+       CONCEPT 11 — TICKET STACK NAVIGATION (Overlapping Layered Ticket Cards)
+       ========================================================================= */
+    .concept-stack {
+      background: #EAEBE6;
+      border-right: 1px solid #D7DAD0;
+      color: #4B5342;
+      overflow: visible;
+    }
+
+    .concept-stack .sb-head {
+      background: #FFFFFF;
+      border-bottom: 1px solid #D7DAD0;
+    }
+
+    .concept-stack .sb-menu {
+      gap: 0;
+      padding: 4px 12px;
+    }
+
+    .concept-stack .sb-indicator {
+      display: none !important;
+    }
+
+    .concept-stack .sb-item {
+      height: 46px;
+      margin-top: -3px;
+      background: #FFFFFF;
+      border: 1px solid #DCDFD7;
+      border-radius: 10px;
+      box-shadow: 0 -1px 4px rgba(17, 24, 28, 0.04), 0 3px 6px rgba(17, 24, 28, 0.06);
+      transform: scale(0.98);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.24s ease, border-color 0.2s ease;
+    }
+
+    .concept-stack .sb-item:first-of-type {
+      margin-top: 0;
+    }
+
+    .concept-stack .sb-item:nth-of-type(even):not(.is-active) {
+      background: #FAFBF8;
+    }
+
+    .concept-stack .sb-item:hover:not(.is-active) {
+      transform: scale(1) translateX(2px);
+      z-index: 3;
+      color: #1E2612;
+    }
+
+    .concept-stack .sb-item.is-active {
+      z-index: 6;
+      background: #A8DB32;
+      border-color: #7FA81C;
+      color: #1A220E;
+      font-weight: 800;
+      transform: scale(1.035) translateX(7px);
+      box-shadow: 0 12px 24px -6px rgba(26, 34, 14, 0.26), 0 0 0 1px rgba(255,255,255,0.45) inset;
+    }
+
+    /* Perforation notches on stack cards */
+    .concept-stack .sb-item.is-active::before {
+      content: "";
+      position: absolute;
+      right: 12px;
+      top: 8px;
+      bottom: 8px;
+      border-right: 1.5px dashed rgba(26, 34, 14, 0.32);
+    }
+
+    .concept-stack.collapsed .sb-menu {
+      padding: 4px 10px;
+    }
+
+    .concept-stack.collapsed .sb-item {
+      width: 50px;
+      margin-top: 2px;
+      transform: scale(0.96);
+    }
+
+    .concept-stack.collapsed .sb-item.is-active {
+      transform: scale(1.06) translateX(4px);
+    }
+
+    .concept-stack.collapsed .sb-item.is-active::before {
+      display: none;
+    }
+
+    .concept-stack .sb-footer {
+      background: #FFFFFF;
+      border-top: 1px solid #D7DAD0;
+    }
+
+    .concept-stack .sb-logout {
+      color: #B91C1C;
+    }
+
+    /* =========================================================================
+       CONCEPT 12 — DETACHED CORNER NAVIGATION (Die-Cut & Folded Corner)
+       ========================================================================= */
+    .concept-corner {
+      background: #FFFFFF;
+      border-right: 1px solid var(--border);
+      color: #4E5644;
+    }
+
+    .concept-corner .sb-head {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .concept-corner .sb-item {
+      border-radius: 0;
+    }
+
+    .concept-corner .sb-item:hover:not(.is-active) {
+      color: #1E2612;
+      background: #F4F4F1;
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+    }
+
+    .concept-corner .sb-item.is-active {
+      color: #1A220E;
+      font-weight: 800;
+    }
+
+    .concept-corner .sb-indicator {
+      left: 10px;
+      right: 10px;
+      background: #A8DB32;
+      /* Die-cut ticket silhouette with folded top-right corner & bottom-left angled notch */
+      clip-path: polygon(
+        0 0,
+        calc(100% - 16px) 0,
+        100% 16px,
+        100% 100%,
+        12px 100%,
+        0 calc(100% - 10px)
+      );
+      filter: drop-shadow(0 6px 12px rgba(26, 34, 14, 0.14));
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    /* Folded paper dog-ear flap */
+    .concept-corner .sb-indicator::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 16px;
+      height: 16px;
+      background: #7FA81C;
+      clip-path: polygon(0 0, 0 100%, 100% 100%);
+      transform-origin: bottom left;
+      transition: transform 0.24s ease;
+    }
+
+    .concept-corner .sb-indicator.is-folding::after {
+      transform: scale(0.4) rotate(-18deg);
+    }
+
+    .concept-corner.collapsed .sb-indicator {
+      left: 14px;
+      right: 14px;
+      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+    }
+
+    .concept-corner.collapsed .sb-indicator::after {
+      width: 12px;
+      height: 12px;
+    }
+
+    .concept-corner .sb-footer {
+      border-top: 1px solid var(--border);
+    }
+
+    .concept-corner .sb-logout {
+      color: #B91C1C;
+    }
+
+    .concept-corner .sb-logout:hover {
+      background: #FEF2F2;
+    }
+
+    /* =========================================================================
+       CONCEPT 13 — ADMISSION WRISTBAND NAVIGATION (Tyvek Wristband & Clasp)
+       ========================================================================= */
+    .concept-wristband {
+      background: #FFFFFF;
+      border-right: 1px solid var(--border);
+      color: #4E5644;
+      overflow: visible;
+    }
+
+    .concept-wristband .sb-head {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .concept-wristband .sb-item:hover:not(.is-active) {
+      color: #1E2612;
+      background: #F4F4F1;
+    }
+
+    .concept-wristband .sb-item.is-active {
+      color: #1A220E;
+      font-weight: 800;
+    }
+
+    .concept-wristband .sb-indicator {
+      left: 6px;
+      right: -10px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #A8DB32,
+        #A8DB32 10px,
+        #B3E344 10px,
+        #B3E344 20px
+      );
+      border-radius: 999px 6px 6px 999px;
+      border: 1px solid #82AC20;
+      box-shadow: 0 7px 16px -4px rgba(130, 172, 32, 0.45);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    /* Locking clasp tab with snap rivet */
+    .concept-wristband .sb-indicator::after {
+      content: "";
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: #1E2612;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform 0.22s ease;
+    }
+
+    .concept-wristband .sb-indicator.is-snapping::after {
+      transform: translateY(-50%) scale(1.3);
+    }
+
+    /* Perforation stripe near clasp */
+    .concept-wristband .sb-indicator::before {
+      content: "";
+      position: absolute;
+      right: 27px;
+      top: 5px;
+      bottom: 5px;
+      border-left: 1.5px dashed rgba(30, 38, 18, 0.35);
+    }
+
+    .concept-wristband.collapsed .sb-indicator {
+      left: 10px;
+      right: -5px;
+      border-radius: 999px 5px 5px 999px;
+    }
+
+    .concept-wristband.collapsed .sb-indicator::before,
+    .concept-wristband.collapsed .sb-indicator::after {
+      display: none;
+    }
+
+    .concept-wristband .sb-footer {
+      border-top: 1px solid var(--border);
+    }
+
+    .concept-wristband .sb-logout {
+      color: #B91C1C;
+    }
+
+    .concept-wristband .sb-logout:hover {
+      background: #FEF2F2;
+    }
+
+    /* =========================================================================
+       CONCEPT 14 — TICKET WINDOW NAVIGATION (Negative-Space Cutout Window)
+       ========================================================================= */
+    .concept-ticket-window {
+      background: #1C2218;
+      color: #A6B09D;
+      overflow: visible;
+    }
+
+    .concept-ticket-window .sb-head {
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .concept-ticket-window .sb-menu {
+      padding: 0 0 0 10px;
+    }
+
+    .concept-ticket-window.collapsed .sb-menu {
+      padding: 0 0 0 10px;
+    }
+
+    .concept-ticket-window.collapsed .sb-item {
+      width: 100%;
+      padding-right: 10px;
+    }
+
+    .concept-ticket-window .sb-item:hover:not(.is-active) {
+      color: #FFFFFF;
+    }
+
+    .concept-ticket-window .sb-item.is-active {
+      color: #1A220E;
+      font-weight: 800;
+    }
+
+    .concept-ticket-window .sb-item.is-active .sb-item-icon {
+      color: #1A220E;
+    }
+
+    /* Ticket-shaped cutout window revealing continuous vibrant #A8DB32 lime layer beneath */
+    .concept-ticket-window .sb-indicator {
+      left: 10px;
+      right: -8px;
+      background: linear-gradient(90deg, #A8DB32 0%, #B8E74B 85%, #A8DB32 100%);
+      -webkit-mask:
+        radial-gradient(circle 7px at 0% 50%, transparent 98%, #000 100%),
+        radial-gradient(circle 5px at calc(100% - 14px) 0%, transparent 98%, #000 100%),
+        radial-gradient(circle 5px at calc(100% - 14px) 100%, transparent 98%, #000 100%);
+      -webkit-mask-composite: destination-in;
+      mask:
+        radial-gradient(circle 7px at 0% 50%, transparent 98%, #000 100%),
+        radial-gradient(circle 5px at calc(100% - 14px) 0%, transparent 98%, #000 100%),
+        radial-gradient(circle 5px at calc(100% - 14px) 100%, transparent 98%, #000 100%);
+      mask-composite: intersect;
+      border-radius: 6px 10px 10px 6px;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease;
+    }
+
+    .concept-ticket-window .sb-indicator::after {
+      content: "";
+      position: absolute;
+      right: 14px;
+      top: 7px;
+      bottom: 7px;
+      border-left: 1.5px dashed rgba(26, 34, 14, 0.34);
+    }
+
+    .concept-ticket-window.collapsed .sb-indicator {
+      left: 10px;
+      right: -6px;
+    }
+
+    .concept-ticket-window.collapsed .sb-indicator::after {
+      display: none;
+    }
+
+    .concept-ticket-window .sb-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .concept-ticket-window .sb-logout {
+      color: #FCA5A5;
+    }
+
+    .concept-ticket-window .sb-logout:hover {
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    /* Mobile Bottom Navigation Adaptation (Visible in Mobile Viewport Preview) */
+    .mobile-bottom-nav {
+      display: none;
+      height: 62px;
+      background: #FFFFFF;
+      border-top: 1px solid var(--border);
+      padding: 6px 8px;
+      align-items: center;
+      justify-content: space-around;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .preview-frame.vp-mobile .mobile-bottom-nav {
+      display: flex;
+    }
+
+    .mb-item {
+      position: relative;
+      flex: 1;
+      height: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      border-radius: 10px;
+      transition: all 0.2s ease;
+    }
+
+    .mb-item.is-active {
+      background: #A8DB32;
+      color: #1A220E;
+      font-weight: 800;
+    }
+
+    .mb-item.style-torn.is-active {
+      border-radius: 4px;
+      clip-path: polygon(0 0, 100% 0, 96% 35%, 100% 70%, 95% 100%, 5% 100%, 0 70%, 4% 35%);
+    }
+
+    .mb-item.style-punch.is-active {
+      -webkit-mask: radial-gradient(circle 4.5px at 50% 0%, transparent 98%, #000 100%);
+      mask: radial-gradient(circle 4.5px at 50% 0%, transparent 98%, #000 100%);
+    }
+
+    .mb-item.style-stack.is-active {
+      transform: translateY(-5px);
+      box-shadow: 0 6px 14px rgba(26, 34, 14, 0.22);
+    }
+
+    .mb-item.style-corner.is-active {
+      border-radius: 0;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    }
+
+    .mb-item.style-wristband.is-active {
+      border-radius: 999px;
+      border: 1.5px solid #7FA81C;
+    }
+
+    .mb-item.style-ticket-window.is-active {
+      -webkit-mask:
+        radial-gradient(circle 4px at 0% 50%, transparent 98%, #000 100%),
+        radial-gradient(circle 4px at 100% 50%, transparent 98%, #000 100%);
+      -webkit-mask-composite: destination-in;
+      mask:
+        radial-gradient(circle 4px at 0% 50%, transparent 98%, #000 100%),
+        radial-gradient(circle 4px at 100% 50%, transparent 98%, #000 100%);
+      mask-composite: intersect;
+    }
+
+    /* =========================================================================
+       CONCEPT 15 — CONNECTED CUTOUT (Asymmetric Sculpted SVG Transition)
+       ========================================================================= */
+    .concept-connected {
+      background: #1B2316;
+      color: #A2AC98;
+      overflow: visible;
+    }
+
+    .concept-connected .sb-head {
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .concept-connected .sb-menu {
+      padding: 0 0 0 12px;
+    }
+
+    .concept-connected.collapsed .sb-menu {
+      padding: 0 0 0 10px;
+    }
+
+    .concept-connected .sb-item {
+      height: 48px;
+      border-radius: 26px 0 0 18px;
+      color: #9AA590;
+    }
+
+    .concept-connected.collapsed .sb-item {
+      width: 100%;
+      padding-right: 10px;
+    }
+
+    .concept-connected .sb-item:hover:not(.is-active) {
+      color: #FFFFFF;
+    }
+
+    .concept-connected .sb-item.is-active {
+      color: #161E0E;
+      font-weight: 800;
+    }
+
+    .concept-connected .sb-item.is-active .sb-item-icon {
+      color: #161E0E;
+    }
+
+    /* Warm-white canvas extension merging seamlessly into the sidebar */
+    .concept-connected .sb-indicator {
+      left: 10px;
+      right: -1px;
+      background: var(--bg-canvas);
+      border-radius: 28px 0 0 18px;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+    }
+
+    /* Ticketwale lime inner ticket treatment + subtle punch hole detail */
+    .concept-connected .sb-indicator-inner {
+      display: none;
+    }
+
+    .concept-connected .sb-indicator .connected-svg-top,
+    .concept-connected .sb-indicator .connected-svg-bottom,
+    .concept-connected .sb-indicator .connected-lime-ticket {
+      display: block;
+    }
+
+    .connected-svg-top,
+    .connected-svg-bottom,
+    .connected-lime-ticket {
+      display: none;
+      pointer-events: none;
+      position: absolute;
+    }
+
+    /* Deep 34px asymmetric upper concave scoop */
+    .connected-svg-top {
+      right: 0;
+      top: -34px;
+      width: 34px;
+      height: 34px;
+    }
+
+    /* Shallower 22px asymmetric lower concave scoop */
+    .connected-svg-bottom {
+      right: 0;
+      bottom: -22px;
+      width: 24px;
+      height: 22px;
+    }
+
+    .connected-lime-ticket {
+      inset: 5px 10px 5px 5px;
+      background: #A8DB32;
+      border-radius: 22px 10px 10px 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    /* Subtle ticket punch dot on right edge of lime treatment */
+    .connected-lime-ticket::after {
+      content: "";
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 5px;
+      height: 5px;
+      border-radius: 999px;
+      background: #1B2316;
+      opacity: 0.35;
+    }
+
+    .concept-connected.collapsed .connected-lime-ticket {
+      inset: 5px 8px 5px 5px;
+      border-radius: 18px 8px 8px 12px;
+    }
+
+    .concept-connected.collapsed .connected-lime-ticket::after {
+      display: none;
+    }
+
+    .concept-connected .sb-footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .concept-connected .sb-logout {
+      color: #FCA5A5;
+    }
+
+    .concept-connected .sb-logout:hover {
+      background: rgba(239, 68, 68, 0.14);
+    }
+
+    /* Mobile connected cutout bottom bar */
+    .mobile-bottom-nav.theme-connected {
+      background: #1B2316;
+      border-top: 0;
+    }
+
+    .mobile-bottom-nav.theme-connected .mb-item {
+      color: #9AA590;
+    }
+
+    .mb-item.style-connected.is-active {
+      background: var(--bg-canvas);
+      color: #161E0E;
+      border-radius: 0 0 16px 16px;
+      margin-top: -12px;
+      padding-top: 10px;
+      height: 54px;
+      box-shadow: inset 0 -4px 0 0 #A8DB32;
+    }
+
+    /* =========================================================================
+       CONCEPT 16 — CONNECTED CANVAS NAVIGATION (Single Sculpted SVG Path)
+       ========================================================================= */
+    .concept-canvas {
+      width: 272px;
+      background: transparent;
+      color: #D2DBA7;
+    }
+
+    .concept-canvas.collapsed {
+      width: 80px;
+    }
+
+    .concept-canvas .sb-head,
+    .concept-canvas .sb-nav-scroll,
+    .concept-canvas .sb-footer {
+      position: relative;
+      z-index: 2;
+    }
+
+    .concept-canvas .sb-head {
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(230, 236, 197, 0.14);
+    }
+
+    .concept-canvas .sb-group-label {
+      color: #A8B574;
+      opacity: 1;
+    }
+
+    .concept-canvas .sb-menu {
+      padding: 0 12px 0 16px;
+      gap: 8px;
+    }
+
+    .concept-canvas.collapsed .sb-menu {
+      padding: 0 10px;
+    }
+
+    .concept-canvas .sb-indicator {
+      display: none !important;
+    }
+
+    .concept-canvas .sb-item {
+      height: 56px;
+      border-radius: 20px 0 0 20px;
+      color: #D5DFAC;
+      transition: color 0.2s ease;
+    }
+
+    .concept-canvas.collapsed .sb-item {
+      width: 100%;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .concept-canvas .sb-item:hover:not(.is-active) {
+      color: #FFFFFF;
+    }
+
+    .concept-canvas .sb-item.is-active {
+      color: #2D3600;
+      font-weight: 800;
+    }
+
+    .concept-canvas .sb-item.is-active .sb-item-icon {
+      color: #7D9100;
+    }
+
+    .concept-canvas .sb-footer {
+      border-top: 1px solid rgba(230, 236, 197, 0.14);
+    }
+
+    .concept-canvas .sb-logout {
+      color: #FCA5A5;
+    }
+
+    .concept-canvas .sb-logout:hover {
+      background: rgba(239, 68, 68, 0.16);
+    }
+
+    /* =========================================================================
+       CONCEPT 17 — PERFORATED TICKET CANVAS (Single Vector Path + Cutouts)
+       ========================================================================= */
+    .concept-perforated-ticket {
+      width: 272px;
+      background: transparent;
+      color: #D2DBA7;
+    }
+
+    .concept-perforated-ticket.collapsed {
+      width: 80px;
+    }
+
+    .concept-perforated-ticket .sb-head,
+    .concept-perforated-ticket .sb-nav-scroll,
+    .concept-perforated-ticket .sb-footer {
+      position: relative;
+      z-index: 2;
+    }
+
+    .concept-perforated-ticket .sb-head {
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(230, 236, 197, 0.14);
+    }
+
+    .concept-perforated-ticket .sb-group-label {
+      color: #A8B574;
+      opacity: 1;
+    }
+
+    .concept-perforated-ticket .sb-menu {
+      padding: 0 14px;
+      gap: 8px;
+    }
+
+    .concept-perforated-ticket.collapsed .sb-menu {
+      padding: 0 10px;
+    }
+
+    .concept-perforated-ticket .sb-indicator {
+      display: none !important;
+    }
+
+    .concept-perforated-ticket .sb-item {
+      height: 54px;
+      padding: 0 16px;
+      color: #D5DFAC;
+      transition: color 0.2s ease;
+    }
+
+    .concept-perforated-ticket.collapsed .sb-item {
+      width: 100%;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .concept-perforated-ticket .sb-item:hover:not(.is-active) {
+      color: #FFFFFF;
+    }
+
+    .concept-perforated-ticket .sb-item.is-active {
+      color: #2D3600;
+      font-weight: 800;
+    }
+
+    .concept-perforated-ticket .sb-item.is-active .sb-item-icon {
+      color: #2D3600;
+    }
+
+    .concept-perforated-ticket .sb-footer {
+      border-top: 1px solid rgba(230, 236, 197, 0.14);
+    }
+
+    .concept-perforated-ticket .sb-logout {
+      color: #FCA5A5;
+    }
+
+    .concept-perforated-ticket .sb-logout:hover {
+      background: rgba(239, 68, 68, 0.16);
+    }
+
+    /* Full-height SVG geometry layer inside Connected Canvas & Perforated Ticket */
+    .svg-canvas-layer {
+      display: none;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      overflow: visible;
+    }
+
+    .concept-canvas .svg-canvas-layer,
+    .concept-perforated-ticket .svg-canvas-layer {
+      display: block;
+    }
+
+    .preview-frame.theme-olive-canvas,
+    .preview-frame.theme-olive-canvas .preview-main,
+    .compare-card-stage.theme-olive-canvas,
+    .compare-card-stage.theme-olive-canvas .preview-main {
+      background: #F7F8F2;
+    }
+
+    .variant-bar {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .variant-bar.is-visible {
+      display: inline-flex;
+    }
+
+    .mobile-bottom-nav.theme-canvas,
+    .mobile-bottom-nav.theme-perforated-ticket {
+      background: #2D3600;
+      border-top: 0;
+    }
+
+    .mobile-bottom-nav.theme-canvas .mb-item,
+    .mobile-bottom-nav.theme-perforated-ticket .mb-item {
+      color: #D2DBA7;
+    }
+
+    .mb-item.style-canvas.is-active {
+      background: #F7F8F2;
+      color: #2D3600;
+      border-radius: 0 0 16px 16px;
+      margin-top: -10px;
+      padding-top: 8px;
+      height: 52px;
+    }
+
+    .mb-item.style-perforated-ticket.is-active {
+      background: #DFFF64;
+      color: #2D3600;
+      -webkit-mask:
+        radial-gradient(circle 4.5px at 0% 50%, transparent 98%, #000 100%),
+        radial-gradient(circle 4.5px at 100% 50%, transparent 98%, #000 100%);
+      -webkit-mask-composite: destination-in;
+      mask:
+        radial-gradient(circle 4.5px at 0% 50%, transparent 98%, #000 100%),
+        radial-gradient(circle 4.5px at 100% 50%, transparent 98%, #000 100%);
+      mask-composite: intersect;
+    }
+
+    /* =========================================================================
+       CONCEPT 18 — TICKET NAVIGATION CHIP (Flush Attached #F7F8F2 Ticket)
+       ========================================================================= */
+    .concept-ticket-chip {
+      width: 272px;
+      background: transparent;
+      color: #D2DBA7;
+    }
+
+    .concept-ticket-chip.collapsed {
+      width: 80px;
+    }
+
+    .concept-ticket-chip .sb-head,
+    .concept-ticket-chip .sb-nav-scroll,
+    .concept-ticket-chip .sb-footer {
+      position: relative;
+      z-index: 2;
+    }
+
+    .concept-ticket-chip .sb-head {
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(230, 236, 197, 0.14);
+    }
+
+    .concept-ticket-chip .sb-group-label {
+      color: #A8B574;
+      opacity: 1;
+    }
+
+    .concept-ticket-chip .sb-menu {
+      padding: 0 28px 0 14px;
+      gap: 4px;
+    }
+
+    .concept-ticket-chip.collapsed .sb-menu {
+      padding: 0 16px 0 10px;
+    }
+
+    .concept-ticket-chip .sb-indicator {
+      display: none !important;
+    }
+
+    .concept-ticket-chip .sb-item {
+      height: 72px;
+      padding: 0 18px 0 24px;
+      color: #D5DFAC;
+      transition: color 0.2s ease;
+    }
+
+    .concept-ticket-chip.collapsed .sb-item {
+      width: 100%;
+      padding: 0 6px 0 8px;
+      justify-content: center;
+    }
+
+    .concept-ticket-chip .sb-item:hover:not(.is-active) {
+      color: #FFFFFF;
+    }
+
+    .concept-ticket-chip .sb-item.is-active {
+      color: #2D3600;
+      font-weight: 800;
+    }
+
+    .concept-ticket-chip .sb-item.is-active .sb-item-icon {
+      color: #A8C000;
+    }
+
+    .concept-ticket-chip .sb-footer {
+      border-top: 1px solid rgba(230, 236, 197, 0.14);
+    }
+
+    .concept-ticket-chip .sb-logout {
+      color: #FCA5A5;
+    }
+
+    .concept-ticket-chip .sb-logout:hover {
+      background: rgba(239, 68, 68, 0.16);
+    }
+
+    .concept-ticket-chip .svg-canvas-layer {
+      display: block;
+    }
+
+    .mobile-bottom-nav.theme-ticket-chip {
+      background: #2D3600;
+      border-top: 0;
+    }
+
+    .mobile-bottom-nav.theme-ticket-chip .mb-item {
+      color: #D2DBA7;
+    }
+
+    .mb-item.style-ticket-chip.is-active {
+      background: #F7F8F2;
+      color: #2D3600;
+      border-radius: 0 0 14px 14px;
+      margin-top: -8px;
+      padding-top: 6px;
+      height: 50px;
+    }
+
+    /* ==================== PREVIEW DASHBOARD WORKSPACE ==================== */
+    .preview-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-canvas);
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .preview-header {
+      height: 62px;
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border);
+      padding: 0 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .preview-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .sb-toggle-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-muted);
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .sb-toggle-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+      background: var(--bg-canvas);
+    }
+
+    .preview-crumb {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .preview-crumb span.muted {
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .preview-account {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 5px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      background: #FFFFFF;
+    }
+
+    .preview-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--lime-soft);
+      border: 1px solid #BEE86D;
+      color: var(--lime-ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .preview-account-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .preview-account-meta strong {
+      font-size: 11px;
+      color: var(--ink);
+    }
+
+    .preview-account-meta span {
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+
+    .preview-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .preview-heading-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .preview-heading-row h3 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .preview-heading-row p {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .demo-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      border: 1px solid #FDE68A;
+      color: #92400E;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+
+    .kpi-val {
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    .events-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .events-card-head {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .events-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .events-table th {
+      text-align: left;
+      padding: 10px 16px;
+      background: var(--bg-canvas);
+      color: var(--ink-muted);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .events-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    .events-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .status-pill.pub {
+      background: #ECFDF5;
+      color: #047857;
+      border: 1px solid #A7F3D0;
+    }
+
+    .status-pill.draft {
+      background: #FFFBEB;
+      color: #B45309;
+      border: 1px solid #FDE68A;
+    }
+
+    /* Mobile Drawer Overlay inside preview frame */
+    .preview-frame.vp-mobile .tw-sidebar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      transform: translateX(-105%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 16px 0 36px rgba(0, 0, 0, 0.25);
+      margin: 0;
+      height: 100%;
+      border-radius: 0;
+    }
+
+    .preview-frame.vp-mobile.mobile-drawer-open .tw-sidebar {
+      transform: translateX(0);
+    }
+
+    .mobile-backdrop {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(17, 24, 28, 0.45);
+      z-index: 15;
+    }
+
+    .preview-frame.vp-mobile.mobile-drawer-open .mobile-backdrop {
+      display: block;
+    }
+
+    .preview-frame.vp-mobile .kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (max-width: 980px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .preview-frame {
+        height: auto;
+        min-height: 580px;
+      }
+      .tw-sidebar {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        transform: translateX(-105%);
+      }
+      .preview-frame.mobile-drawer-open .tw-sidebar {
+        transform: translateX(0);
+      }
+      .preview-frame.mobile-drawer-open .mobile-backdrop {
+        display: block;
+      }
+    }
+
+    /* ==================== COMPARISON GRID MODE ==================== */
+    .compare-grid {
+      display: none;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .compare-grid.is-visible {
+      display: grid;
+    }
+
+    .studio-only.is-hidden {
+      display: none;
+    }
+
+    @media (max-width: 1120px) {
+      .compare-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .compare-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .compare-card-top {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #FFFFFF;
+    }
+
+    .compare-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .compare-card-title h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .compare-card-stage {
+      height: 460px;
+      display: flex;
+      background: var(--bg-canvas);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .compare-card-stage .preview-body {
+      padding: 16px;
+    }
+
+    .compare-card-stage .kpi-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 90;
+      background: #141715;
+      color: #FFFFFF;
+      border: 1px solid rgba(163, 230, 53, 0.45);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="showcase-shell">
+    <!-- Top Showcase Bar -->
+    <header class="showcase-topbar">
+      <div class="topbar-inner">
+        <div class="brand-lockup">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#141715" />
+            <path
+              d="M9.5 14.2C9.5 13.0954 10.3954 12.2 11.5 12.2H24.5C25.6046 12.2 26.5 13.0954 26.5 14.2V16.1C25.3954 16.1 24.5 16.9954 24.5 18.1C24.5 19.2046 25.3954 20.1 26.5 20.1V22C26.5 23.1046 25.6046 24 24.5 24H11.5C10.3954 24 9.5 23.1046 9.5 22V20.1C10.6046 20.1 11.5 19.2046 11.5 18.1C11.5 16.9954 10.6046 16.1 9.5 16.1V14.2Z"
+              fill="#A3E635"
+            />
+            <path d="M15.5 15.2V21" stroke="#141715" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 2" />
+            <circle cx="20.5" cy="18.1" r="1.6" fill="#141715" />
+          </svg>
+          <div class="brand-titles">
+            <h1>TICKETWALE — SIDEBAR DESIGN PLAYGROUND</h1>
+            <p>Explore distinctive navigation experiences for the Ticketwale Organizer Workspace.</p>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="segmented" role="group" aria-label="Showcase mode">
+            <button type="button" class="seg-btn active" id="modeStudioBtn">Interactive Studio</button>
+            <button type="button" class="seg-btn" id="modeCompareBtn">Compare All 18</button>
+          </div>
+
+          <div class="segmented studio-only" id="viewportControls" role="group" aria-label="Viewport size">
+            <button type="button" class="seg-btn active" data-vp="desktop">Desktop</button>
+            <button type="button" class="seg-btn" data-vp="tablet">Tablet</button>
+            <button type="button" class="seg-btn" data-vp="mobile">Mobile</button>
+          </div>
+
+          <button type="button" class="action-pill lime" id="globalCollapseBtn">
+            Collapse / Expand Sidebar
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Top-Level Concept Selector -->
+    <div class="concept-strip-wrap studio-only" id="conceptStripWrap">
+      <div class="concept-strip" id="conceptStrip" role="tablist" aria-label="Sidebar design concepts"></div>
+    </div>
+
+    <main class="studio-container">
+      <!-- Active Concept Explanation -->
+      <section class="concept-meta-bar studio-only" id="conceptMetaBar">
+        <div class="concept-meta-copy">
+          <span class="eyebrow" id="metaNumber">CONCEPT 01</span>
+          <h2 id="metaTitle">Notched Active Sidebar</h2>
+          <p id="metaDesc"></p>
+        </div>
+        <div class="variant-bar segmented" id="variantBar" role="group" aria-label="Geometry variants"></div>
+        <div class="kbd-hints">
+          <span><span class="kbd">←</span><span class="kbd">→</span> Switch Concept</span>
+          <span><span class="kbd">↑</span><span class="kbd">↓</span> Navigate Menu</span>
+          <span><span class="kbd">C</span> Collapse / Expand</span>
+        </div>
+      </section>
+
+      <!-- Large Interactive Preview Stage -->
+      <section class="stage-wrapper studio-only" id="studioStageWrap">
+        <div class="preview-frame" id="studioFrame"></div>
+      </section>
+
+      <!-- All 8 Comparison Grid -->
+      <section class="compare-grid" id="compareGrid"></section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const ICONS = {
+        dashboard: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>',
+        events: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>',
+        analytics: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>',
+        tickets: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>',
+        team: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+        settings: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
+        logout: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>',
+        panelClose: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>',
+        panelOpen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>',
+        logoMark: '<svg width="28" height="28" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="9" fill="#141715" stroke="rgba(163,230,53,0.45)"/><path d="M9.5 14.2C9.5 13.0954 10.3954 12.2 11.5 12.2H24.5C25.6046 12.2 26.5 13.0954 26.5 14.2V16.1C25.3954 16.1 24.5 16.9954 24.5 18.1C24.5 19.2046 25.3954 20.1 26.5 20.1V22C26.5 23.1046 25.6046 24 24.5 24H11.5C10.3954 24 9.5 23.1046 9.5 22V20.1C10.6046 20.1 11.5 19.2046 11.5 18.1C11.5 16.9954 10.6046 16.1 9.5 16.1V14.2Z" fill="#A3E635"/><path d="M15.5 15.2V21" stroke="#141715" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 2"/><circle cx="20.5" cy="18.1" r="1.6" fill="#141715"/></svg>'
+      };
+
+      const CONCEPTS = [
+        {
+          id: 'notched',
+          num: '01',
+          name: 'Notched Active',
+          className: 'concept-notched',
+          desc: 'Continuous dark graphite rail where the active pill adopts the dashboard canvas surface and carves concave radial cutouts into the sidebar edge.'
+        },
+        {
+          id: 'blob',
+          num: '02',
+          name: 'Morphing Blob',
+          className: 'concept-blob',
+          desc: 'Organic Ticketwale-lime active capsule that fluidly stretches its asymmetric contour during travel before settling around the selected destination.'
+        },
+        {
+          id: 'island',
+          num: '03',
+          name: 'Floating Island',
+          className: 'concept-island',
+          desc: 'Detached floating sidebar card with elevated dark-graphite active island, crisp lime iconography, and soft ambient depth.'
+        },
+        {
+          id: 'elastic',
+          num: '04',
+          name: 'Elastic Selection',
+          className: 'concept-elastic',
+          desc: 'Velocity-driven spring physics: the leading edge races ahead while the trailing edge stretches and snaps cleanly onto the target item.'
+        },
+        {
+          id: 'spotlight',
+          num: '05',
+          name: 'Spotlight',
+          className: 'concept-spotlight',
+          desc: 'Dark architectural surface with focused lime radial illumination on the active destination plus subtle cursor-tracking hover glow.'
+        },
+        {
+          id: 'paper',
+          num: '06',
+          name: 'Layered Paper',
+          className: 'concept-paper',
+          desc: 'Tactile off-white recessed track where the selected item lifts like a crisp raised sheet of paper with a lime index edge.'
+        },
+        {
+          id: 'geometric',
+          num: '07',
+          name: 'Geometric',
+          className: 'concept-geometric',
+          desc: 'Precision chamfered polygon silhouette with diagonal corner cuts and an angled Ticketwale lime edge trim.'
+        },
+        {
+          id: 'window',
+          num: '08',
+          name: 'Sliding Window',
+          className: 'concept-window',
+          desc: 'Framed sliding aperture with a subtle vertical track behind the menu that reveals a crisp lime gradient backdrop as it moves.'
+        },
+        {
+          id: 'torn',
+          num: '09',
+          name: 'Torn Ticket',
+          className: 'concept-torn',
+          desc: 'Asymmetrical lime admission ticket with serrated perforated tear edges that detaches and extends past the sidebar boundary.'
+        },
+        {
+          id: 'punch',
+          num: '10',
+          name: 'Ticket Punch',
+          className: 'concept-punch',
+          desc: 'Physical ticket-punch silhouette with real circular cutouts stamped along the edge and offset perforation holes.'
+        },
+        {
+          id: 'stack',
+          num: '11',
+          name: 'Ticket Stack',
+          className: 'concept-stack',
+          desc: 'Overlapping vertical stack of physical event ticket layers where the active ticket steps forward in lime green.'
+        },
+        {
+          id: 'corner',
+          num: '12',
+          name: 'Detached Corner',
+          className: 'concept-corner',
+          desc: 'Custom die-cut ticket silhouette featuring angled notches and an animated folded paper corner.'
+        },
+        {
+          id: 'wristband',
+          num: '13',
+          name: 'Admission Wristband',
+          className: 'concept-wristband',
+          desc: 'Flexible Tyvek event wristband wrapping the active item with perforated stripes and a snap-clasp rivet tab.'
+        },
+        {
+          id: 'ticket-window',
+          num: '14',
+          name: 'Ticket Window',
+          className: 'concept-ticket-window',
+          desc: 'Negative-space ticket cutout sliding across a dark olive rail to reveal a continuous lime-green layer beneath.'
+        },
+        {
+          id: 'connected',
+          num: '15',
+          name: 'Connected Cutout',
+          className: 'concept-connected',
+          desc: 'Sculpted asymmetric Bezier concave curves merging the dark-olive sidebar seamlessly with the warm-white dashboard and lime ticket accent.'
+        },
+        {
+          id: 'canvas',
+          num: '16',
+          name: 'Connected Canvas',
+          className: 'concept-canvas',
+          desc: 'Single mathematical SVG path sculpting the #2D3600 dark-olive sidebar around the continuous #F7F8F2 dashboard surface (Variants A / B / C).'
+        },
+        {
+          id: 'perforated-ticket',
+          num: '17',
+          name: 'Perforated Ticket Canvas',
+          className: 'concept-perforated-ticket',
+          desc: 'Vector #DFFF64 lime ticket with left semicircular punch, offset right notches, and dashed perforation line (Contained vs Connected Canvas).'
+        },
+        {
+          id: 'ticket-chip',
+          num: '18',
+          name: 'Ticket Navigation Chip',
+          className: 'concept-ticket-chip',
+          desc: 'Flush #F7F8F2 ticket chip attached at sidebar right edge with 24px left corners, 14px left notch, 12px top/bottom punches, and dashed seam.'
+        }
+      ];
+
+      const WORKSPACE_ITEMS = [
+        { id: 'dashboard', label: 'Dashboard', icon: 'dashboard', subtitle: 'Illustrative Organizer metrics & event operations overview.' },
+        { id: 'events', label: 'Events', icon: 'events', subtitle: 'Illustrative events catalog, zones, and publishing status.' },
+        { id: 'analytics', label: 'Analytics', icon: 'analytics', subtitle: 'Illustrative organization revenue and zone capacity breakdown.' },
+        { id: 'tickets', label: 'Tickets', icon: 'tickets', subtitle: 'Illustrative global & event-filtered ticket inventory.' },
+        { id: 'team', label: 'Team', icon: 'team', subtitle: 'Illustrative Admin, Sub Admin, and Gate Staff hierarchy.' }
+      ];
+
+      const ACCOUNT_ITEMS = [
+        { id: 'settings', label: 'Settings', icon: 'settings', subtitle: 'Account security, profile, and app preferences.' }
+      ];
+
+      const state = {
+        mode: 'studio',
+        activeConceptId: 'ticket-chip',
+        canvasVariant: 'B',
+        ticketVersion: 'B',
+        viewport: 'desktop',
+        studioActiveNav: 'dashboard',
+        studioCollapsed: false,
+        studioMobileOpen: false,
+        compareStates: Object.fromEntries(
+          CONCEPTS.map((c) => [c.id, { activeNav: 'dashboard', collapsed: false, mobileOpen: false }])
+        )
+      };
+
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function buildInstanceHTML(concept, instanceState, isCompare) {
+        const activeMeta =
+          WORKSPACE_ITEMS.concat(ACCOUNT_ITEMS).find((i) => i.id === instanceState.activeNav) ||
+          WORKSPACE_ITEMS[0];
+
+        return `
+          <div class="mobile-backdrop" data-action="close-drawer"></div>
+          <aside class="tw-sidebar ${concept.className} ${instanceState.collapsed ? 'collapsed' : ''}" aria-label="${concept.name} navigation">
+            <svg class="svg-canvas-layer" aria-hidden="true">
+              <path class="svg-sidebar-bg" fill="#2D3600" />
+              <path class="svg-ticket-body" fill="#DFFF64" />
+              <line class="svg-ticket-perf" stroke="#2D3600" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="3 3" />
+            </svg>
+            <div class="sb-head">
+              <div class="sb-brand">
+                ${ICONS.logoMark}
+                <div class="sb-brand-text">
+                  <span class="sb-brand-name">TICKETWALE</span>
+                  <span class="sb-brand-sub">Organizer Workspace</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="sb-nav-scroll">
+              <div>
+                <div class="sb-group-label">WORKSPACE</div>
+                <div class="sb-menu" data-group="workspace">
+                  <div class="sb-indicator" aria-hidden="true">
+                    <svg class="connected-svg-top" viewBox="0 0 34 34" fill="none" aria-hidden="true"><path d="M34 0C34 22 20 34 0 34H34V0Z" fill="#F4F5F3"/></svg>
+                    <svg class="connected-svg-bottom" viewBox="0 0 24 22" fill="none" aria-hidden="true"><path d="M0 0C16 0 24 8 24 22V0H0Z" fill="#F4F5F3"/></svg>
+                    <div class="connected-lime-ticket"></div>
+                  </div>
+                  ${WORKSPACE_ITEMS.map(
+                    (item) => `
+                    <button
+                      type="button"
+                      class="sb-item ${instanceState.activeNav === item.id ? 'is-active' : ''}"
+                      data-nav="${item.id}"
+                      data-tooltip="${item.label}"
+                      aria-current="${instanceState.activeNav === item.id ? 'page' : 'false'}"
+                    >
+                      <span class="sb-item-icon">${ICONS[item.icon]}</span>
+                      <span class="sb-item-label">${item.label}</span>
+                    </button>`
+                  ).join('')}
+                </div>
+              </div>
+
+              <div>
+                <div class="sb-group-label">ACCOUNT</div>
+                <div class="sb-menu" data-group="account">
+                  <div class="sb-indicator" aria-hidden="true">
+                    <svg class="connected-svg-top" viewBox="0 0 34 34" fill="none" aria-hidden="true"><path d="M34 0C34 22 20 34 0 34H34V0Z" fill="#F4F5F3"/></svg>
+                    <svg class="connected-svg-bottom" viewBox="0 0 24 22" fill="none" aria-hidden="true"><path d="M0 0C16 0 24 8 24 22V0H0Z" fill="#F4F5F3"/></svg>
+                    <div class="connected-lime-ticket"></div>
+                  </div>
+                  ${ACCOUNT_ITEMS.map(
+                    (item) => `
+                    <button
+                      type="button"
+                      class="sb-item ${instanceState.activeNav === item.id ? 'is-active' : ''}"
+                      data-nav="${item.id}"
+                      data-tooltip="${item.label}"
+                      aria-current="${instanceState.activeNav === item.id ? 'page' : 'false'}"
+                    >
+                      <span class="sb-item-icon">${ICONS[item.icon]}</span>
+                      <span class="sb-item-label">${item.label}</span>
+                    </button>`
+                  ).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="sb-footer">
+              <button type="button" class="sb-logout" data-action="logout" data-tooltip="Logout">
+                <span class="sb-item-icon">${ICONS.logout}</span>
+                <span class="sb-item-label">Logout</span>
+              </button>
+            </div>
+          </aside>
+
+          <div class="preview-main">
+            <header class="preview-header">
+              <div class="preview-header-left">
+                <button
+                  type="button"
+                  class="sb-toggle-btn"
+                  data-action="toggle-sidebar"
+                  title="${instanceState.collapsed ? 'Expand sidebar' : 'Collapse sidebar'}"
+                  aria-label="${instanceState.collapsed ? 'Expand sidebar' : 'Collapse sidebar'}"
+                >
+                  ${instanceState.collapsed ? ICONS.panelOpen : ICONS.panelClose}
+                </button>
+                <div class="preview-crumb">
+                  <span class="muted">Organizer Workspace</span>
+                  <span class="muted">/</span>
+                  <span>${activeMeta.label}</span>
+                </div>
+              </div>
+
+              <div class="preview-account">
+                <div class="preview-avatar">OR</div>
+                <div class="preview-account-meta">
+                  <strong>Organizer</strong>
+                  <span>Administrator</span>
+                </div>
+              </div>
+            </header>
+
+            <div class="preview-body">
+              <div class="preview-heading-row">
+                <div>
+                  <h3>
+                    ${activeMeta.label}
+                    <span class="demo-tag">Illustrative Demo</span>
+                  </h3>
+                  <p>${activeMeta.subtitle}</p>
+                </div>
+              </div>
+
+              <div class="kpi-grid">
+                <div class="kpi-card">
+                  <div class="kpi-top"><span>Revenue</span></div>
+                  <div class="kpi-val">₹14.82L</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-top"><span>Tickets Sold</span></div>
+                  <div class="kpi-val">1,828</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-top"><span>Active Events</span></div>
+                  <div class="kpi-val">2</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-top"><span>Today's Check-ins</span></div>
+                  <div class="kpi-val">180</div>
+                </div>
+              </div>
+
+              ${
+                !isCompare
+                  ? `<div class="events-card">
+                      <div class="events-card-head">
+                        <span>Recent Events</span>
+                        <span class="demo-tag">Illustrative</span>
+                      </div>
+                      <table class="events-table">
+                        <thead>
+                          <tr>
+                            <th>Event Name</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                            <th>Zones</th>
+                            <th>Sales</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td><strong>City Champions Cricket Club</strong></td>
+                            <td>Sports</td>
+                            <td><span class="status-pill pub">Published</span></td>
+                            <td>2</td>
+                            <td><strong>₹9.82L</strong></td>
+                          </tr>
+                          <tr>
+                            <td><strong>The Music Carnival</strong></td>
+                            <td>Music</td>
+                            <td><span class="status-pill pub">Published</span></td>
+                            <td>2</td>
+                            <td><strong>₹5.00L</strong></td>
+                          </tr>
+                          <tr>
+                            <td><strong>Gujarat Tech &amp; Founders Summit</strong></td>
+                            <td>Conference</td>
+                            <td><span class="status-pill draft">Draft</span></td>
+                            <td>1</td>
+                            <td>₹0</td>
+                          </tr>
+                          <tr>
+                            <td><strong>Vadodara Winter Food &amp; Craft Expo</strong></td>
+                            <td>Festival</td>
+                            <td><span class="status-pill draft">Draft</span></td>
+                            <td>0</td>
+                            <td>₹0</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>`
+                  : `<div class="events-card">
+                      <div class="events-card-head">
+                        <span>Recent Events</span>
+                        <span class="demo-tag">Illustrative</span>
+                      </div>
+                      <table class="events-table">
+                        <tbody>
+                          <tr>
+                            <td><strong>City Champions Cricket Club</strong></td>
+                            <td><span class="status-pill pub">Published</span></td>
+                            <td><strong>₹9.82L</strong></td>
+                          </tr>
+                          <tr>
+                            <td><strong>The Music Carnival</strong></td>
+                            <td><span class="status-pill pub">Published</span></td>
+                            <td><strong>₹5.00L</strong></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>`
+              }
+            </div>
+
+            <nav class="mobile-bottom-nav theme-${concept.id}" aria-label="Mobile ticket navigation">
+              ${WORKSPACE_ITEMS.concat(ACCOUNT_ITEMS)
+                .map(
+                  (item) => `
+                  <button
+                    type="button"
+                    class="mb-item style-${concept.id} ${instanceState.activeNav === item.id ? 'is-active' : ''}"
+                    data-nav="${item.id}"
+                  >
+                    <span class="sb-item-icon">${ICONS[item.icon]}</span>
+                    <span>${item.label === 'Dashboard' ? 'Home' : item.label}</span>
+                  </button>`
+                )
+                .join('')}
+            </nav>
+          </div>
+        `;
+      }
+
+      // Position & animate each concept's active indicator
+      const elasticAnimations = new WeakMap();
+      const svgAnimations = new WeakMap();
+
+      function buildConnectedSidebarPath(w, sh, y, h, opts) {
+        const xIn = opts.xIn;
+        const rLeft = Math.min(opts.rLeft, h / 2, (w - xIn) / 2);
+        const rTop = Math.min(opts.rTop, Math.max(4, y - 62));
+        const rBot = Math.min(opts.rBot, Math.max(4, sh - (y + h) - 8));
+        const maxRightCurve = Math.max(4, w - xIn - rLeft);
+        const rt = Math.min(rTop, maxRightCurve);
+        const rb = Math.min(rBot, maxRightCurve);
+
+        return [
+          `M 0 0`,
+          `L ${w} 0`,
+          `L ${w} ${y - rt}`,
+          `A ${rt} ${rt} 0 0 1 ${w - rt} ${y}`,
+          `L ${xIn + rLeft} ${y}`,
+          `A ${rLeft} ${rLeft} 0 0 0 ${xIn} ${y + rLeft}`,
+          `L ${xIn} ${y + h - rLeft}`,
+          `A ${rLeft} ${rLeft} 0 0 0 ${xIn + rLeft} ${y + h}`,
+          `L ${w - rb} ${y + h}`,
+          `A ${rb} ${rb} 0 0 1 ${w} ${y + h + rb}`,
+          `L ${w} ${sh}`,
+          `L 0 ${sh}`,
+          `Z`
+        ].join(' ');
+      }
+
+      function buildPerforatedTicketPath(x0, x1, y0, y1, rCorner, rLeft, rTopRight, rBotRight) {
+        const midY = (y0 + y1) / 2;
+        const topNotchY = y0 + (y1 - y0) * 0.25;
+        const botNotchY = y0 + (y1 - y0) * 0.75;
+        return [
+          `M ${x0 + rCorner} ${y0}`,
+          `L ${x1 - rCorner} ${y0}`,
+          `Q ${x1} ${y0} ${x1} ${y0 + rCorner}`,
+          `L ${x1} ${topNotchY - rTopRight}`,
+          `A ${rTopRight} ${rTopRight} 0 0 0 ${x1} ${topNotchY + rTopRight}`,
+          `L ${x1} ${botNotchY - rBotRight}`,
+          `A ${rBotRight} ${rBotRight} 0 0 0 ${x1} ${botNotchY + rBotRight}`,
+          `L ${x1} ${y1 - rCorner}`,
+          `Q ${x1} ${y1} ${x1 - rCorner} ${y1}`,
+          `L ${x0 + rCorner} ${y1}`,
+          `Q ${x0} ${y1} ${x0} ${y1 - rCorner}`,
+          `L ${x0} ${midY + rLeft}`,
+          `A ${rLeft} ${rLeft} 0 0 0 ${x0} ${midY - rLeft}`,
+          `L ${x0} ${y0 + rCorner}`,
+          `Q ${x0} ${y0} ${x0 + rCorner} ${y0}`,
+          `Z`
+        ].join(' ');
+      }
+
+      function buildTicketChipPath(x0, w, y0, y1, rCorner, rLeftNotch, perfX, rRightPunch) {
+        const midY = (y0 + y1) / 2;
+        return [
+          `M ${x0 + rCorner} ${y0}`,
+          `L ${perfX - rRightPunch} ${y0}`,
+          `A ${rRightPunch} ${rRightPunch} 0 0 0 ${perfX + rRightPunch} ${y0}`,
+          `L ${w} ${y0}`,
+          `L ${w} ${y1}`,
+          `L ${perfX + rRightPunch} ${y1}`,
+          `A ${rRightPunch} ${rRightPunch} 0 0 0 ${perfX - rRightPunch} ${y1}`,
+          `L ${x0 + rCorner} ${y1}`,
+          `A ${rCorner} ${rCorner} 0 0 1 ${x0} ${y1 - rCorner}`,
+          `L ${x0} ${midY + rLeftNotch}`,
+          `A ${rLeftNotch} ${rLeftNotch} 0 0 0 ${x0} ${midY - rLeftNotch}`,
+          `L ${x0} ${y0 + rCorner}`,
+          `A ${rCorner} ${rCorner} 0 0 1 ${x0 + rCorner} ${y0}`,
+          `Z`
+        ].join(' ');
+      }
+
+      function drawSvgNavFrame(sidebar, conceptId, y, h) {
+        const svg = sidebar.querySelector('.svg-canvas-layer');
+        if (!svg) return;
+        const bgPath = svg.querySelector('.svg-sidebar-bg');
+        const ticketPath = svg.querySelector('.svg-ticket-body');
+        const perfLine = svg.querySelector('.svg-ticket-perf');
+
+        const w = sidebar.clientWidth || 272;
+        const sh = sidebar.clientHeight || 670;
+        const isCollapsed = sidebar.classList.contains('collapsed');
+
+        svg.setAttribute('viewBox', `0 0 ${w} ${sh}`);
+
+        if (conceptId === 'canvas') {
+          const variant = state.canvasVariant;
+          const opts =
+            variant === 'A'
+              ? { xIn: isCollapsed ? 10 : 16, rLeft: isCollapsed ? 16 : 20, rTop: isCollapsed ? 16 : 24, rBot: isCollapsed ? 16 : 24 }
+              : variant === 'B'
+                ? { xIn: isCollapsed ? 10 : 16, rLeft: isCollapsed ? 16 : 20, rTop: isCollapsed ? 22 : 34, rBot: isCollapsed ? 10 : 14 }
+                : { xIn: isCollapsed ? 6 : 8, rLeft: isCollapsed ? 16 : 22, rTop: isCollapsed ? 20 : 28, rBot: isCollapsed ? 20 : 28 };
+
+          bgPath.setAttribute('d', buildConnectedSidebarPath(w, sh, y, h, opts));
+          ticketPath.setAttribute('d', '');
+          perfLine.setAttribute('visibility', 'hidden');
+        } else if (conceptId === 'perforated-ticket') {
+          const connected = state.ticketVersion === 'B';
+          if (connected) {
+            bgPath.setAttribute(
+              'd',
+              buildConnectedSidebarPath(w, sh, y - 4, h + 8, {
+                xIn: isCollapsed ? 8 : 12,
+                rLeft: isCollapsed ? 14 : 16,
+                rTop: isCollapsed ? 16 : 24,
+                rBot: isCollapsed ? 16 : 24,
+              })
+            );
+          } else {
+            bgPath.setAttribute('d', `M 0 0 L ${w} 0 L ${w} ${sh} L 0 ${sh} Z`);
+          }
+
+          const x0 = isCollapsed ? 11 : 16;
+          const x1 = connected ? (isCollapsed ? w - 6 : w - 8) : (isCollapsed ? w - 11 : w - 14);
+          const ty0 = y + 2;
+          const ty1 = y + h - 2;
+          const rLeft = isCollapsed ? 4.5 : 7;
+          const rUR = isCollapsed ? 4 : 7;
+          const rLR = isCollapsed ? 3 : 5;
+          ticketPath.setAttribute('d', buildPerforatedTicketPath(x0, x1, ty0, ty1, 10, rLeft, rUR, rLR));
+
+          if (!isCollapsed) {
+            const perfX = x1 - 12;
+            perfLine.setAttribute('visibility', 'visible');
+            perfLine.setAttribute('x1', String(perfX));
+            perfLine.setAttribute('x2', String(perfX));
+            perfLine.setAttribute('y1', String(ty0 + 8));
+            perfLine.setAttribute('y2', String(ty1 - 8));
+          } else {
+            perfLine.setAttribute('visibility', 'hidden');
+          }
+        } else if (conceptId === 'ticket-chip') {
+          bgPath.setAttribute('d', `M 0 0 L ${w} 0 L ${w} ${sh} L 0 ${sh} Z`);
+          const x0 = isCollapsed ? 10 : 14;
+          const rCorner = isCollapsed ? 16 : 24;
+          const rLeftNotch = isCollapsed ? 9 : 14;
+          const rRightPunch = isCollapsed ? 7 : 12;
+          const perfInset = isCollapsed ? 16 : 28;
+          const perfX = w - perfInset;
+
+          ticketPath.setAttribute('fill', '#F7F8F2');
+          ticketPath.setAttribute(
+            'd',
+            buildTicketChipPath(x0, w + 1, y, y + h, rCorner, rLeftNotch, perfX, rRightPunch)
+          );
+
+          perfLine.setAttribute('visibility', 'visible');
+          perfLine.setAttribute('stroke', '#2D3600');
+          perfLine.setAttribute('stroke-opacity', '0.55');
+          perfLine.setAttribute('stroke-width', '1.75');
+          perfLine.setAttribute('stroke-dasharray', '4 4');
+          perfLine.setAttribute('x1', String(perfX));
+          perfLine.setAttribute('x2', String(perfX));
+          perfLine.setAttribute('y1', String(y + rRightPunch + 4));
+          perfLine.setAttribute('y2', String(y + h - rRightPunch - 4));
+        }
+
+        if (conceptId === 'perforated-ticket') {
+          ticketPath.setAttribute('fill', '#DFFF64');
+        }
+      }
+
+      function syncIndicators(container, conceptId, animate) {
+        const sidebar = container.querySelector('.tw-sidebar');
+        if (!sidebar) return;
+
+        const isSvgConcept =
+          conceptId === 'canvas' ||
+          conceptId === 'perforated-ticket' ||
+          conceptId === 'ticket-chip';
+
+        container.classList.toggle('theme-olive-canvas', isSvgConcept);
+
+        if (isSvgConcept) {
+          const activeItem = sidebar.querySelector('.sb-item.is-active');
+          if (!activeItem) return;
+          const sbRect = sidebar.getBoundingClientRect();
+          const itemRect = activeItem.getBoundingClientRect();
+          const targetY = itemRect.top - sbRect.top;
+          const targetH = itemRect.height;
+          const prevY = parseFloat(sidebar.dataset.lastSvgY || String(targetY));
+
+          const prevRaf = svgAnimations.get(sidebar);
+          if (prevRaf) cancelAnimationFrame(prevRaf);
+
+          if (animate && Math.abs(targetY - prevY) > 0.5) {
+            const start = performance.now();
+            const duration = 280;
+            const step = (now) => {
+              const t = Math.min(1, (now - start) / duration);
+              const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+              const curY = prevY + (targetY - prevY) * eased;
+              const liveRect = activeItem.getBoundingClientRect();
+              const liveSbRect = sidebar.getBoundingClientRect();
+              drawSvgNavFrame(sidebar, conceptId, curY, liveRect.height || targetH);
+              if (t < 1) {
+                svgAnimations.set(sidebar, requestAnimationFrame(step));
+              } else {
+                const finalY = activeItem.getBoundingClientRect().top - liveSbRect.top;
+                drawSvgNavFrame(sidebar, conceptId, finalY, targetH);
+                sidebar.dataset.lastSvgY = String(finalY);
+              }
+            };
+            svgAnimations.set(sidebar, requestAnimationFrame(step));
+          } else {
+            drawSvgNavFrame(sidebar, conceptId, targetY, targetH);
+            sidebar.dataset.lastSvgY = String(targetY);
+          }
+          return;
+        }
+
+        const menus = sidebar.querySelectorAll('.sb-menu');
+        menus.forEach((menu) => {
+          const indicator = menu.querySelector('.sb-indicator');
+          const activeItem = menu.querySelector('.sb-item.is-active');
+          if (!indicator) return;
+
+          if (!activeItem) {
+            indicator.style.opacity = '0';
+            return;
+          }
+
+          const targetTop = activeItem.offsetTop;
+          const targetHeight = activeItem.offsetHeight;
+          const prevTop = parseFloat(indicator.dataset.lastTop || String(targetTop));
+
+          indicator.style.opacity = '1';
+
+          if (conceptId === 'elastic' && animate && prevTop !== targetTop) {
+            const prevFrame = elasticAnimations.get(indicator);
+            if (prevFrame) cancelAnimationFrame(prevFrame);
+
+            const movingDown = targetTop > prevTop;
+            const distance = Math.abs(targetTop - prevTop);
+            const start = performance.now();
+            const duration = 360;
+
+            const step = (now) => {
+              const t = Math.min(1, (now - start) / duration);
+              // Two-phase elastic stretch then settle
+              const lead = 1 - Math.pow(1 - Math.min(1, t * 1.45), 3);
+              const trail = 1 - Math.pow(1 - Math.max(0, (t - 0.14) / 0.86), 3);
+
+              let top, height;
+              if (movingDown) {
+                const currentTrail = prevTop + distance * trail;
+                const currentLead = prevTop + distance * lead;
+                top = currentTrail;
+                height = Math.max(targetHeight, currentLead - currentTrail + targetHeight);
+              } else {
+                const currentLead = prevTop - distance * lead;
+                const currentTrail = prevTop - distance * trail;
+                top = currentLead;
+                height = Math.max(targetHeight, currentTrail - currentLead + targetHeight);
+              }
+
+              indicator.style.top = `${top}px`;
+              indicator.style.height = `${height}px`;
+              indicator.style.transform = 'none';
+
+              if (t < 1) {
+                elasticAnimations.set(indicator, requestAnimationFrame(step));
+              } else {
+                indicator.style.top = `${targetTop}px`;
+                indicator.style.height = `${targetHeight}px`;
+              }
+            };
+            elasticAnimations.set(indicator, requestAnimationFrame(step));
+          } else if (conceptId === 'elastic') {
+            indicator.style.top = `${targetTop}px`;
+            indicator.style.height = `${targetHeight}px`;
+            indicator.style.transform = 'none';
+          } else {
+            indicator.style.top = '0px';
+            indicator.style.height = `${targetHeight}px`;
+            const transformStr = `translateY(${targetTop}px)`;
+            indicator.style.setProperty('--blob-transform', transformStr);
+            indicator.style.setProperty('--tear-transform', transformStr);
+            indicator.style.setProperty('--punch-transform', transformStr);
+            indicator.style.transform = transformStr;
+
+            if (conceptId === 'blob' && animate && prevTop !== targetTop) {
+              indicator.classList.add('is-moving');
+              setTimeout(() => indicator.classList.remove('is-moving'), 240);
+            } else if (conceptId === 'torn' && animate && prevTop !== targetTop) {
+              indicator.classList.remove('is-tearing');
+              void indicator.offsetWidth;
+              indicator.classList.add('is-tearing');
+              setTimeout(() => indicator.classList.remove('is-tearing'), 300);
+            } else if (conceptId === 'punch' && animate && prevTop !== targetTop) {
+              indicator.classList.remove('is-punching');
+              void indicator.offsetWidth;
+              indicator.classList.add('is-punching');
+              setTimeout(() => indicator.classList.remove('is-punching'), 260);
+            } else if (conceptId === 'corner' && animate && prevTop !== targetTop) {
+              indicator.classList.add('is-folding');
+              setTimeout(() => indicator.classList.remove('is-folding'), 220);
+            } else if (conceptId === 'wristband' && animate && prevTop !== targetTop) {
+              indicator.classList.add('is-snapping');
+              setTimeout(() => indicator.classList.remove('is-snapping'), 240);
+            }
+          }
+
+          indicator.dataset.lastTop = String(targetTop);
+        });
+      }
+
+      function attachInteractions(container, conceptId, getInstanceState, onUpdate) {
+        container.addEventListener('click', (e) => {
+          const navBtn = e.target.closest('[data-nav]');
+          if (navBtn) {
+            const nextNav = navBtn.getAttribute('data-nav');
+            const st = getInstanceState();
+            if (st.activeNav !== nextNav) {
+              onUpdate({ activeNav: nextNav, mobileOpen: false }, true);
+            }
+            return;
+          }
+
+          const actionBtn = e.target.closest('[data-action]');
+          if (!actionBtn) return;
+          const action = actionBtn.getAttribute('data-action');
+          const st = getInstanceState();
+
+          if (action === 'toggle-sidebar') {
+            const isMobileContext =
+              container.classList.contains('vp-mobile') || window.innerWidth <= 720;
+            if (isMobileContext) {
+              onUpdate({ mobileOpen: !st.mobileOpen }, false);
+            } else {
+              onUpdate({ collapsed: !st.collapsed }, false);
+            }
+          } else if (action === 'close-drawer') {
+            onUpdate({ mobileOpen: false }, false);
+          } else if (action === 'logout') {
+            const activeId = typeof conceptId === 'function' ? conceptId() : conceptId;
+            showToast(`Logout clicked in "${CONCEPTS.find((c) => c.id === activeId).name}" preview`);
+          }
+        });
+
+        // Spotlight hover coordinate tracking
+        if (conceptId === 'spotlight') {
+          container.addEventListener('mousemove', (e) => {
+            const item = e.target.closest('.sb-item');
+            if (!item) return;
+            const rect = item.getBoundingClientRect();
+            item.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+            item.style.setProperty('--my', `${e.clientY - rect.top}px`);
+          });
+        }
+      }
+
+      // Render top concept selector pills
+      const conceptStrip = document.getElementById('conceptStrip');
+      CONCEPTS.forEach((c) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'concept-chip';
+        btn.setAttribute('role', 'tab');
+        btn.dataset.concept = c.id;
+        btn.innerHTML = `<span class="concept-num">${c.num}</span><span>${c.name}</span>`;
+        btn.addEventListener('click', () => selectStudioConcept(c.id));
+        conceptStrip.appendChild(btn);
+      });
+
+      const studioFrame = document.getElementById('studioFrame');
+
+      function updateStudioDOM(animateIndicator) {
+        const concept = CONCEPTS.find((c) => c.id === state.activeConceptId) || CONCEPTS[0];
+        const prevIndicatorPositions = {};
+
+        // Capture old top for smooth animation across nav updates without full DOM nuke when same concept
+        const existingSidebar = studioFrame.querySelector('.tw-sidebar');
+        const sameConceptRendered =
+          existingSidebar && existingSidebar.classList.contains(concept.className);
+
+        if (!sameConceptRendered) {
+          studioFrame.innerHTML = buildInstanceHTML(
+            concept,
+            {
+              activeNav: state.studioActiveNav,
+              collapsed: state.studioCollapsed,
+              mobileOpen: state.studioMobileOpen,
+            },
+            false
+          );
+          requestAnimationFrame(() => syncIndicators(studioFrame, concept.id, false));
+        } else {
+          // Update classes in-place so CSS transitions run smoothly!
+          existingSidebar.classList.toggle('collapsed', state.studioCollapsed);
+          studioFrame.classList.toggle('mobile-drawer-open', state.studioMobileOpen);
+
+          const toggleBtn = studioFrame.querySelector('[data-action="toggle-sidebar"]');
+          if (toggleBtn) {
+            toggleBtn.innerHTML = state.studioCollapsed ? ICONS.panelOpen : ICONS.panelClose;
+            const lbl = state.studioCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
+            toggleBtn.setAttribute('title', lbl);
+            toggleBtn.setAttribute('aria-label', lbl);
+          }
+
+          studioFrame.querySelectorAll('[data-nav]').forEach((btn) => {
+            const isActive = btn.getAttribute('data-nav') === state.studioActiveNav;
+            btn.classList.toggle('is-active', isActive);
+            btn.setAttribute('aria-current', isActive ? 'page' : 'false');
+          });
+
+          const activeMeta =
+            WORKSPACE_ITEMS.concat(ACCOUNT_ITEMS).find((i) => i.id === state.studioActiveNav) ||
+            WORKSPACE_ITEMS[0];
+          const crumb = studioFrame.querySelector('.preview-crumb span:last-child');
+          const titleH3 = studioFrame.querySelector('.preview-heading-row h3');
+          const subP = studioFrame.querySelector('.preview-heading-row p');
+          if (crumb) crumb.textContent = activeMeta.label;
+          if (titleH3) titleH3.innerHTML = `${activeMeta.label} <span class="demo-tag">Illustrative Demo</span>`;
+          if (subP) subP.textContent = activeMeta.subtitle;
+
+          syncIndicators(studioFrame, concept.id, animateIndicator);
+        }
+
+        studioFrame.classList.remove('vp-desktop', 'vp-tablet', 'vp-mobile');
+        studioFrame.classList.add(`vp-${state.viewport}`);
+        studioFrame.classList.toggle('mobile-drawer-open', state.studioMobileOpen);
+
+        document.querySelectorAll('.concept-chip').forEach((chip) => {
+          chip.classList.toggle('active', chip.dataset.concept === concept.id);
+        });
+
+        document.getElementById('metaNumber').textContent = `CONCEPT ${concept.num}`;
+        document.getElementById('metaTitle').textContent = concept.name;
+        document.getElementById('metaDesc').textContent = concept.desc;
+
+        const variantBar = document.getElementById('variantBar');
+        if (concept.id === 'canvas') {
+          variantBar.classList.add('is-visible');
+          variantBar.innerHTML = [
+            { id: 'A', label: 'A: Classic Twin-Scoop' },
+            { id: 'B', label: 'B: Asymmetric Scoop' },
+            { id: 'C', label: 'C: Extended Canvas' }
+          ]
+            .map(
+              (v) =>
+                `<button type="button" class="seg-btn ${state.canvasVariant === v.id ? 'active' : ''}" data-canvas-variant="${v.id}">${v.label}</button>`
+            )
+            .join('');
+        } else if (concept.id === 'perforated-ticket') {
+          variantBar.classList.add('is-visible');
+          variantBar.innerHTML = [
+            { id: 'A', label: 'A: Contained Lime Ticket' },
+            { id: 'B', label: 'B: Connected Ticket Canvas' }
+          ]
+            .map(
+              (v) =>
+                `<button type="button" class="seg-btn ${state.ticketVersion === v.id ? 'active' : ''}" data-ticket-version="${v.id}">${v.label}</button>`
+            )
+            .join('');
+        } else {
+          variantBar.classList.remove('is-visible');
+          variantBar.innerHTML = '';
+        }
+      }
+
+      attachInteractions(
+        studioFrame,
+        () => state.activeConceptId,
+        () => ({
+          activeNav: state.studioActiveNav,
+          collapsed: state.studioCollapsed,
+          mobileOpen: state.studioMobileOpen,
+        }),
+        (patch, animate) => {
+          if (patch.activeNav !== undefined) state.studioActiveNav = patch.activeNav;
+          if (patch.collapsed !== undefined) state.studioCollapsed = patch.collapsed;
+          if (patch.mobileOpen !== undefined) state.studioMobileOpen = patch.mobileOpen;
+          updateStudioDOM(animate);
+          if (
+            patch.collapsed !== undefined &&
+            (state.activeConceptId === 'canvas' ||
+              state.activeConceptId === 'perforated-ticket' ||
+              state.activeConceptId === 'ticket-chip')
+          ) {
+            const t0 = performance.now();
+            const trackWidth = (now) => {
+              syncIndicators(studioFrame, state.activeConceptId, false);
+              if (now - t0 < 270) requestAnimationFrame(trackWidth);
+            };
+            requestAnimationFrame(trackWidth);
+          }
+        }
+      );
+
+      document.getElementById('variantBar').addEventListener('click', (e) => {
+        const cv = e.target.closest('[data-canvas-variant]');
+        if (cv) {
+          state.canvasVariant = cv.getAttribute('data-canvas-variant');
+          updateStudioDOM(false);
+          return;
+        }
+        const tv = e.target.closest('[data-ticket-version]');
+        if (tv) {
+          state.ticketVersion = tv.getAttribute('data-ticket-version');
+          updateStudioDOM(false);
+        }
+      });
+
+      // Re-hook conceptId for spotlight hover inside studioFrame dynamically
+      studioFrame.addEventListener('mousemove', (e) => {
+        if (state.activeConceptId !== 'spotlight') return;
+        const item = e.target.closest('.sb-item');
+        if (!item) return;
+        const rect = item.getBoundingClientRect();
+        item.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+        item.style.setProperty('--my', `${e.clientY - rect.top}px`);
+      });
+
+      function selectStudioConcept(id) {
+        state.activeConceptId = id;
+        state.studioMobileOpen = false;
+        updateStudioDOM(false);
+      }
+
+      // Render All-8 Comparison Cards
+      const compareGrid = document.getElementById('compareGrid');
+      CONCEPTS.forEach((concept) => {
+        const card = document.createElement('article');
+        card.className = 'compare-card';
+        card.innerHTML = `
+          <div class="compare-card-top">
+            <div class="compare-card-title">
+              <span class="concept-num">${concept.num}</span>
+              <h3>${concept.name}</h3>
+            </div>
+            <button type="button" class="action-pill" data-focus-concept="${concept.id}">
+              Open in Studio
+            </button>
+          </div>
+          <div class="compare-card-stage" id="compare-stage-${concept.id}"></div>
+        `;
+        compareGrid.appendChild(card);
+
+        const stage = card.querySelector(`#compare-stage-${concept.id}`);
+        stage.innerHTML = buildInstanceHTML(concept, state.compareStates[concept.id], true);
+        requestAnimationFrame(() => syncIndicators(stage, concept.id, false));
+
+        attachInteractions(
+          stage,
+          concept.id,
+          () => state.compareStates[concept.id],
+          (patch, animate) => {
+            Object.assign(state.compareStates[concept.id], patch);
+            const st = state.compareStates[concept.id];
+            const sb = stage.querySelector('.tw-sidebar');
+            sb.classList.toggle('collapsed', st.collapsed);
+
+            const toggleBtn = stage.querySelector('[data-action="toggle-sidebar"]');
+            if (toggleBtn) toggleBtn.innerHTML = st.collapsed ? ICONS.panelOpen : ICONS.panelClose;
+
+            stage.querySelectorAll('[data-nav]').forEach((btn) => {
+              btn.classList.toggle('is-active', btn.getAttribute('data-nav') === st.activeNav);
+            });
+
+            const activeMeta =
+              WORKSPACE_ITEMS.concat(ACCOUNT_ITEMS).find((i) => i.id === st.activeNav) ||
+              WORKSPACE_ITEMS[0];
+            const crumb = stage.querySelector('.preview-crumb span:last-child');
+            const titleH3 = stage.querySelector('.preview-heading-row h3');
+            if (crumb) crumb.textContent = activeMeta.label;
+            if (titleH3) titleH3.innerHTML = `${activeMeta.label} <span class="demo-tag">Illustrative Demo</span>`;
+
+            syncIndicators(stage, concept.id, animate);
+            if (
+              patch.collapsed !== undefined &&
+              (concept.id === 'canvas' ||
+                concept.id === 'perforated-ticket' ||
+                concept.id === 'ticket-chip')
+            ) {
+              const t0 = performance.now();
+              const track = (now) => {
+                syncIndicators(stage, concept.id, false);
+                if (now - t0 < 270) requestAnimationFrame(track);
+              };
+              requestAnimationFrame(track);
+            }
+          }
+        );
+
+        card.querySelector('[data-focus-concept]').addEventListener('click', () => {
+          setShowcaseMode('studio');
+          selectStudioConcept(concept.id);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      // Top Controls
+      const modeStudioBtn = document.getElementById('modeStudioBtn');
+      const modeCompareBtn = document.getElementById('modeCompareBtn');
+
+      function setShowcaseMode(mode) {
+        state.mode = mode;
+        modeStudioBtn.classList.toggle('active', mode === 'studio');
+        modeCompareBtn.classList.toggle('active', mode === 'compare');
+
+        document.querySelectorAll('.studio-only').forEach((el) => {
+          el.classList.toggle('is-hidden', mode !== 'studio');
+        });
+        compareGrid.classList.toggle('is-visible', mode === 'compare');
+
+        if (mode === 'compare') {
+          requestAnimationFrame(() => {
+            CONCEPTS.forEach((c) => {
+              const stage = document.getElementById(`compare-stage-${c.id}`);
+              syncIndicators(stage, c.id, false);
+            });
+          });
+        } else {
+          requestAnimationFrame(() => syncIndicators(studioFrame, state.activeConceptId, false));
+        }
+      }
+
+      modeStudioBtn.addEventListener('click', () => setShowcaseMode('studio'));
+      modeCompareBtn.addEventListener('click', () => setShowcaseMode('compare'));
+
+      document.querySelectorAll('#viewportControls [data-vp]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.viewport = btn.getAttribute('data-vp');
+          document.querySelectorAll('#viewportControls [data-vp]').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+          if (state.viewport !== 'mobile') state.studioMobileOpen = false;
+          updateStudioDOM(false);
+        });
+      });
+
+      function trackStudioCollapse() {
+        if (
+          state.activeConceptId !== 'canvas' &&
+          state.activeConceptId !== 'perforated-ticket' &&
+          state.activeConceptId !== 'ticket-chip'
+        )
+          return;
+        const t0 = performance.now();
+        const track = (now) => {
+          syncIndicators(studioFrame, state.activeConceptId, false);
+          if (now - t0 < 270) requestAnimationFrame(track);
+        };
+        requestAnimationFrame(track);
+      }
+
+      document.getElementById('globalCollapseBtn').addEventListener('click', () => {
+        if (state.mode === 'studio') {
+          state.studioCollapsed = !state.studioCollapsed;
+          updateStudioDOM(false);
+          trackStudioCollapse();
+        } else {
+          const allCollapsed = CONCEPTS.every((c) => state.compareStates[c.id].collapsed);
+          CONCEPTS.forEach((c) => {
+            state.compareStates[c.id].collapsed = !allCollapsed;
+            const stage = document.getElementById(`compare-stage-${c.id}`);
+            stage.querySelector('.tw-sidebar').classList.toggle('collapsed', !allCollapsed);
+            const btn = stage.querySelector('[data-action="toggle-sidebar"]');
+            if (btn) btn.innerHTML = !allCollapsed ? ICONS.panelOpen : ICONS.panelClose;
+            syncIndicators(stage, c.id, false);
+            if (
+              c.id === 'canvas' ||
+              c.id === 'perforated-ticket' ||
+              c.id === 'ticket-chip'
+            ) {
+              const t0 = performance.now();
+              const track = (now) => {
+                syncIndicators(stage, c.id, false);
+                if (now - t0 < 270) requestAnimationFrame(track);
+              };
+              requestAnimationFrame(track);
+            }
+          });
+        }
+      });
+
+      // Keyboard Shortcuts (1-8 concept switch, Up/Down menu items, C collapse toggle)
+      const allNavOrder = WORKSPACE_ITEMS.concat(ACCOUNT_ITEMS).map((i) => i.id);
+      document.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          if (state.mode !== 'studio') return;
+          const idx = CONCEPTS.findIndex((c) => c.id === state.activeConceptId);
+          const next =
+            e.key === 'ArrowRight'
+              ? (idx + 1) % CONCEPTS.length
+              : (idx - 1 + CONCEPTS.length) % CONCEPTS.length;
+          selectStudioConcept(CONCEPTS[next].id);
+        } else if (e.key >= '1' && e.key <= '9') {
+          const idx = Number(e.key) - 1;
+          if (CONCEPTS[idx]) {
+            if (state.mode !== 'studio') setShowcaseMode('studio');
+            selectStudioConcept(CONCEPTS[idx].id);
+          }
+        } else if (e.key.toLowerCase() === 'c' && state.mode === 'studio') {
+          state.studioCollapsed = !state.studioCollapsed;
+          updateStudioDOM(false);
+          trackStudioCollapse();
+        } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && state.mode === 'studio') {
+          e.preventDefault();
+          const curIdx = allNavOrder.indexOf(state.studioActiveNav);
+          const nextIdx =
+            e.key === 'ArrowDown'
+              ? (curIdx + 1) % allNavOrder.length
+              : (curIdx - 1 + allNavOrder.length) % allNavOrder.length;
+          state.studioActiveNav = allNavOrder[nextIdx];
+          updateStudioDOM(true);
+        }
+      });
+
+      // Initialize
+      updateStudioDOM(false);
+    })();
+  </script>
+</body>
+</html>
