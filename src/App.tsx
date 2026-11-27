@@ -181,7 +181,7 @@ export function App() {
               path="/events/:eventId/edit"
               element={
                 <RequireAuth>
-                  <RequireModule module="events">
+                  <RequireModule module="create_event">
                     <EventCreationPage />
                   </RequireModule>
                 </RequireAuth>
@@ -191,7 +191,7 @@ export function App() {
               path="/events/:eventId/edit/location"
               element={
                 <RequireAuth>
-                  <RequireModule module="events">
+                  <RequireModule module="create_event">
                     <EventLocationPickerPage />
                   </RequireModule>
                 </RequireAuth>
@@ -329,9 +329,9 @@ export function App() {
               <Route
                 path="tickets/:ticketId"
                 element={
-                  <Suspense fallback={<PageFallback />}>
+                  <RequireModule module="tickets">
                     <TicketDetailsPage />
-                  </Suspense>
+                  </RequireModule>
                 }
               />
               <Route
@@ -417,9 +417,9 @@ export function App() {
               <Route
                 path="settings"
                 element={
-                  <Suspense fallback={<PageFallback />}>
+                  <RequireModule module="settings">
                     <SettingsPage />
-                  </Suspense>
+                  </RequireModule>
                 }
               />
               <Route path="access-denied" element={<AccessDeniedPage />} />

@@ -24,8 +24,12 @@ const SIDEBAR_STORAGE_KEY = 'ticketwale.organizer.sidebarCollapsed'
 
 function getInitialCollapsed(): boolean {
   if (typeof window === 'undefined') return false
-  const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY)
-  if (saved !== null) return saved === 'true'
+  try {
+    const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY)
+    if (saved !== null) return saved === 'true'
+  } catch {
+    // Ignore storage read failure
+  }
   return window.innerWidth < 1180
 }
 
@@ -39,8 +43,12 @@ export function DashboardShell() {
 
   useEffect(() => {
     const handleResize = () => {
-      const hasSaved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY) !== null
-      if (!hasSaved) {
+      try {
+        const hasSaved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY) !== null
+        if (!hasSaved) {
+          setCollapsed(window.innerWidth < 1180)
+        }
+      } catch {
         setCollapsed(window.innerWidth < 1180)
       }
     }
@@ -51,7 +59,11 @@ export function DashboardShell() {
   const toggleCollapse = useCallback(() => {
     setCollapsed((prev) => {
       const next = !prev
-      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next))
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next))
+      } catch {
+        // Ignore storage write failure
+      }
       return next
     })
   }, [])
@@ -102,6 +114,13 @@ export function DashboardShell() {
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-tw-canvas text-tw-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-xl focus:bg-tw-charcoal focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       <AppSidebar
         collapsed={collapsed}
         mobileOpen={mobileOpen}
@@ -115,7 +134,11 @@ export function DashboardShell() {
           onOpenMobileSidebar={() => setMobileOpen(true)}
         />
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6 lg:p-8 pb-24 min-[900px]:pb-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 overflow-y-auto overflow-x-hidden p-5 sm:p-6 lg:p-8 pb-24 min-[900px]:pb-8 focus:outline-none"
+        >
           <div className="w-full space-y-6">
             {!isOnline && (
               <StateBanner
@@ -128,25 +151,17 @@ export function DashboardShell() {
             {currentUser.mustChangePassword && !pwBannerDismissed && (
               <StateBanner
                 tone="warning"
-                title="Initial password active — Security update recommended"
-                description="Your account is using its initial seeded password. Change it from Settings before production deployment."
+                title="Temporary password active"
+                description="Update your initial password in Settings to keep your account secure."
+                onDismiss={() => setPwBannerDismissed(true)}
                 action={
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => navigate('/settings?action=change-password')}
-                    >
-                      Change password
-                    </Button>
-                    <button
-                      type="button"
-                      onClick={() => setPwBannerDismissed(true)}
-                      className="text-xs font-semibold underline px-1.5"
-                    >
-                      Dismiss
-                    </button>
-                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => navigate('/settings?action=change-password')}
+                  >
+                    Change password
+                  </Button>
                 }
               />
             )}
@@ -167,13 +182,15 @@ export function DashboardShell() {
       {/* Mobile Bottom Navigation (< 900px) */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 flex h-[72px] min-[900px]:hidden items-center justify-around border-t border-white/[0.08] bg-[#141715] px-2 shadow-lg"
+        className="fixed bottom-0 left-0 right-0 z-40 flex min-h-[72px] min-[900px]:hidden items-center justify-around border-t border-white/[0.08] bg-tw-charcoal px-2 pb-[env(safe-area-inset-bottom)] shadow-lg"
       >
         {mobileNavItems.map((item) => {
           const Icon = item.icon
           const isActive =
-            location.pathname === item.to ||
-            (item.to !== homeRoute && location.pathname.startsWith(`${item.to}/`))
+            item.to === '/scanner'
+              ? location.pathname === '/scanner' || location.pathname === '/scanner/manual'
+              : location.pathname === item.to ||
+                (item.to !== homeRoute && location.pathname.startsWith(`${item.to}/`))
 
           return (
             <NavLink
@@ -182,14 +199,14 @@ export function DashboardShell() {
               className={cn(
                 'relative flex flex-1 flex-col items-center justify-center transition-all duration-150',
                 isActive
-                  ? '-mt-2 h-[52px] rounded-b-xl bg-[#F4F5F3] pt-1 font-semibold text-[#141715]'
+                  ? '-mt-2 h-[52px] rounded-b-xl bg-tw-canvas pt-1 font-semibold text-tw-charcoal'
                   : 'h-[48px] font-medium text-[#D4DAD5] hover:text-white'
               )}
             >
               <Icon
                 className={cn(
                   'h-4 w-4',
-                  isActive ? 'text-[#A8C000]' : 'text-[#A5ADA6]'
+                  isActive ? 'text-tw-olive-accent' : 'text-[#A5ADA6]'
                 )}
               />
               <span className="mt-1 text-[10px] tracking-tight">{item.label}</span>

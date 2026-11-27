@@ -71,6 +71,7 @@ interface ServiceUnavailableStateProps {
   variant: UnavailableFeatureVariant
   customHeading?: string
   customDescription?: string
+  retrying?: boolean
   onBack?: () => void
   onRetry?: () => void
 }
@@ -82,6 +83,7 @@ export function ServiceUnavailableState({
   variant,
   customHeading,
   customDescription,
+  retrying = false,
   onBack,
   onRetry,
 }: ServiceUnavailableStateProps) {
@@ -95,8 +97,10 @@ export function ServiceUnavailableState({
           <Icon className="h-6 w-6" />
         </div>
         <div className="space-y-1.5 max-w-md">
-          <h3 className="text-base font-bold text-tw-ink">{customHeading ?? meta.heading}</h3>
-          <p className="text-xs leading-relaxed text-tw-ink-muted">
+          <h3 className="text-base font-bold text-tw-ink break-words">
+            {customHeading ?? meta.heading}
+          </h3>
+          <p className="text-xs leading-relaxed text-tw-ink-muted break-words">
             {customDescription ?? meta.description}
           </p>
         </div>
@@ -109,9 +113,9 @@ export function ServiceUnavailableState({
               </Button>
             )}
             {onRetry && (
-              <Button type="button" size="sm" onClick={onRetry}>
-                <RefreshCw className="h-3.5 w-3.5" />
-                Retry
+              <Button type="button" size="sm" loading={retrying} onClick={onRetry}>
+                {!retrying ? <RefreshCw className="h-3.5 w-3.5" /> : null}
+                {retrying ? 'Retrying...' : 'Retry'}
               </Button>
             )}
           </div>

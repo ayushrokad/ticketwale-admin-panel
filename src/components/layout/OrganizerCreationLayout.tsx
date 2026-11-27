@@ -18,6 +18,8 @@ interface OrganizerCreationLayoutProps {
   backLabel: string
   backTo: string
   activeStepIndex: number
+  steps?: CreationStep[]
+  allowForwardNavigation?: boolean
   onSelectStep?: (step: CreationStep, index: number) => void
   hasUnsavedChanges?: boolean
   headerActions?: React.ReactNode
@@ -31,6 +33,8 @@ export function OrganizerCreationLayout({
   backLabel,
   backTo,
   activeStepIndex,
+  steps,
+  allowForwardNavigation = false,
   onSelectStep,
   hasUnsavedChanges = false,
   headerActions,
@@ -52,12 +56,12 @@ export function OrganizerCreationLayout({
     <div className="flex min-h-dvh w-full flex-col bg-tw-canvas text-tw-ink">
       {/* Focused Creation Header — No Management Sidebar */}
       <header className="sticky top-0 z-30 border-b border-tw-border bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-[60px] max-w-5xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex min-h-[60px] max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:flex-nowrap sm:gap-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => handleRequestLeave('/events')}
-              className="flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tw-charcoal"
+              className="flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tw-charcoal shrink-0"
               title="Ticketwale Events"
             >
               <TicketwaleMark className="h-7.5 w-7.5" />
@@ -66,14 +70,14 @@ export function OrganizerCreationLayout({
               </span>
             </button>
 
-            <div className="h-4 w-px bg-tw-border" aria-hidden="true" />
+            <div className="h-4 w-px bg-tw-border shrink-0" aria-hidden="true" />
 
             <button
               type="button"
               onClick={() => handleRequestLeave(backTo)}
-              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-tw-ink-muted hover:bg-tw-canvas hover:text-tw-ink transition-colors"
+              className="inline-flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-tw-ink-muted hover:bg-tw-canvas hover:text-tw-ink transition-colors"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{backLabel}</span>
             </button>
           </div>
@@ -97,6 +101,8 @@ export function OrganizerCreationLayout({
         <div className="border-t border-tw-border bg-white px-4 py-2.5 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-5xl">
             <CreationProgress
+              steps={steps}
+              allowForwardNavigation={allowForwardNavigation}
               activeStepIndex={activeStepIndex}
               onSelectStep={onSelectStep}
             />

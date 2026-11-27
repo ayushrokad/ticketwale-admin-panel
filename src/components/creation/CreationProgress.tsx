@@ -18,12 +18,14 @@ interface CreationProgressProps {
   steps?: CreationStep[]
   activeStepIndex: number
   onSelectStep?: (step: CreationStep, index: number) => void
+  allowForwardNavigation?: boolean
 }
 
 export function CreationProgress({
   steps = EVENT_CREATION_STEPS,
   activeStepIndex,
   onSelectStep,
+  allowForwardNavigation = false,
 }: CreationProgressProps) {
   return (
     <nav aria-label="Creation progress" className="w-full">
@@ -32,16 +34,19 @@ export function CreationProgress({
         {steps.map((step, index) => {
           const isCompleted = index < activeStepIndex
           const isCurrent = index === activeStepIndex
-          const clickable = Boolean(onSelectStep && index <= activeStepIndex)
+          const clickable = Boolean(
+            onSelectStep && (allowForwardNavigation || index <= activeStepIndex)
+          )
 
           return (
             <li key={step.id} className="flex flex-1 items-center gap-2 last:flex-none">
               <button
                 type="button"
                 disabled={!clickable}
+                aria-current={isCurrent ? 'step' : undefined}
                 onClick={() => clickable && onSelectStep?.(step, index)}
                 className={cn(
-                  'group flex items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors',
+                  'group flex items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tw-charcoal',
                   clickable ? 'cursor-pointer hover:bg-tw-canvas' : 'cursor-default'
                 )}
               >

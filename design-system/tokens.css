@@ -8,27 +8,30 @@
   --tw-color-graphite: #141715;
   --tw-color-graphite-elevated: #202522;
   --tw-color-graphite-hover: #292F2B;
-  --tw-color-canvas: #F7F8F2;
+  --tw-color-canvas: #F4F5F3;
   --tw-color-sidebar-canvas: #F4F5F3;
   --tw-color-surface: #FFFFFF;
   --tw-color-surface-soft: #EBEEEA;
   --tw-color-border: #E0E4DF;
   --tw-color-border-lime: #E6ECC5;
   --tw-color-border-subtle: #E9ECE8;
+  --tw-color-border-strong: #CBD0C5;
   --tw-color-electric-lime: #DFFF64;
+  --tw-color-lime-hover: #D4F74A;
   --tw-color-primary-light: #F4FFB8;
   --tw-color-olive-accent: #A8C000;
   --tw-color-deep-olive: #2D3600;
   --tw-color-accessible-olive: #556600;
 
   /* Feedback Semantics */
-  --tw-color-success: #3FB950;
-  --tw-color-warning: #F6C344;
-  --tw-color-error: #E5484D;
+  --tw-color-success: #15803D;
+  --tw-color-warning: #B45309;
+  --tw-color-error: #DC2626;
+  --tw-color-info: #2563EB;
 
   /* Typography Stack */
   --tw-font-sans: 'Google Sans', 'Google Sans Flex', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --tw-font-mono: 'Google Sans Flex', ui-monospace, SFMono-Regular, monospace;
+  --tw-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* 4px Modular Spacing Grid */
   --tw-space-1: 4px;

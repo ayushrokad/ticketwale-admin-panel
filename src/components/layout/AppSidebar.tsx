@@ -42,7 +42,7 @@ export function AppSidebar({
   mobileOpen,
   onCloseMobile,
 }: AppSidebarProps) {
-  const { currentUser } = useAppSession()
+  const { currentUser, notifications } = useAppSession()
   const location = useLocation()
 
   const sidebarRef = useRef<HTMLElement>(null)
@@ -96,6 +96,12 @@ export function AppSidebar({
     { label: 'Profile', to: '/profile', module: 'profile', icon: UserCircle2 },
     { label: 'Settings', to: '/settings', module: 'settings', icon: Settings },
   ]
+
+  const unreadCount = currentUser
+    ? notifications.filter(
+        (n) => !n.read && (!n.targetRoles || n.targetRoles.includes(currentUser.role))
+      ).length
+    : 0
 
   const navItems = currentUser
     ? allNavItems.filter((item) => canAccessModule(currentUser.role, item.module))
@@ -202,8 +208,13 @@ export function AppSidebar({
             )}
           />
           {!isRail && (
-            <span className="relative z-10 ml-[10px] truncate text-[14px] leading-5">
-              {item.label}
+            <span className="relative z-10 ml-[10px] flex flex-1 items-center justify-between gap-2 min-w-0">
+              <span className="truncate text-[14px] leading-5">{item.label}</span>
+              {item.to === '/notifications' && unreadCount > 0 && (
+                <span className="tw-tabular shrink-0 rounded-full bg-tw-lime px-1.5 py-0.5 text-[10px] font-bold leading-none text-tw-charcoal">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </span>
           )}
         </NavLink>
@@ -326,12 +337,21 @@ export function AppSidebar({
 
       {/* Mobile Drawer (< 900px) */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex min-[900px]:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation drawer"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onCloseMobile()
+          }}
+          className="fixed inset-0 z-50 flex min-[900px]:hidden"
+        >
           <div
+            aria-hidden="true"
             className="fixed inset-0 bg-neutral-950/50 backdrop-blur-[1px]"
             onClick={onCloseMobile}
           />
-          <div className="relative z-10 h-full w-[248px] max-w-[85vw] bg-[#141715] shadow-xl">
+          <div className="relative z-10 h-full w-[248px] max-w-[85vw] bg-tw-charcoal shadow-xl">
             {renderSidebarBody(true)}
           </div>
         </div>

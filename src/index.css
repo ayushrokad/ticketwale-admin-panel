@@ -3,23 +3,37 @@
 @import "../design-system/semantic-tokens.css";
 
 @theme {
-  --font-sans: "Google Sans Flex", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Google Sans Flex", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Google Sans Flex", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Google Sans", "Google Sans Flex", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Google Sans", "Google Sans Flex", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --color-tw-canvas: #F4F5F3;
   --color-tw-surface: #FFFFFF;
-  --color-tw-subtle: #ECEEE9;
-  --color-tw-border: #E2E5DE;
+  --color-tw-subtle: #EBEEEA;
+  --color-tw-border: #E0E4DF;
+  --color-tw-border-subtle: #E9ECE8;
   --color-tw-border-strong: #CBD0C5;
   --color-tw-ink: #11181C;
   --color-tw-ink-muted: #5A625E;
+  --color-tw-ink-subtle: #7D867F;
   --color-tw-lime: #DFFF64;
   --color-tw-lime-hover: #D4F74A;
   --color-tw-lime-soft: #F4FFB8;
   --color-tw-lime-border: #E6ECC5;
   --color-tw-lime-ink: #2D3600;
+  --color-tw-olive: #556600;
+  --color-tw-olive-accent: #A8C000;
   --color-tw-charcoal: #141715;
+  --color-tw-graphite-elevated: #202522;
+  --color-tw-graphite-hover: #292F2B;
+  --color-tw-success: #15803D;
+  --color-tw-success-soft: #ECFDF3;
+  --color-tw-warning: #B45309;
+  --color-tw-warning-soft: #FFFAEB;
+  --color-tw-error: #DC2626;
+  --color-tw-error-soft: #FEF2F2;
+  --color-tw-info: #2563EB;
+  --color-tw-info-soft: #EFF6FF;
 }
 
 @layer base {

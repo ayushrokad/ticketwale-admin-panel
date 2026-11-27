@@ -152,7 +152,7 @@ export function hasBookingStarted(
 }
 
 export function canEditEvent(role: UserRole, event: EventRecord, now = new Date()): boolean {
-  if (!canAccessModule(role, 'events')) return false
+  if (!canAccessModule(role, 'create_event')) return false
   return !hasBookingStarted(event, now)
 }
 
