@@ -110,6 +110,33 @@ export function EventDetailsPage() {
 
   return (
     <div className="w-full space-y-6">
+      {(event.galleryImageUrl || event.mainImageUrl) && (
+        <section className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(180px,1fr)]">
+          {event.galleryImageUrl ? (
+            <img
+              src={event.galleryImageUrl}
+              alt={`${event.name} gallery`}
+              className="h-52 w-full rounded-2xl border border-tw-border object-cover md:h-64"
+            />
+          ) : (
+            <div className="flex min-h-40 items-center justify-center rounded-2xl border border-tw-border bg-tw-canvas text-sm text-tw-ink-muted">
+              No gallery image uploaded
+            </div>
+          )}
+          {event.mainImageUrl ? (
+            <img
+              src={event.mainImageUrl}
+              alt={`${event.name} main artwork`}
+              className="h-52 w-full rounded-2xl border border-tw-border object-cover md:h-64"
+            />
+          ) : (
+            <div className="flex min-h-40 items-center justify-center rounded-2xl border border-tw-border bg-tw-canvas text-sm text-tw-ink-muted">
+              No main image uploaded
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Top Action Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-2">
@@ -284,6 +311,9 @@ export function EventDetailsPage() {
                   key={zone.id}
                   className="rounded-2xl border border-tw-border bg-tw-canvas p-4 space-y-3"
                 >
+                  {zone.imageUrl ? (
+                    <img src={zone.imageUrl} alt={zone.name} className="h-36 w-full rounded-xl object-cover" />
+                  ) : null}
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-bold text-tw-ink">{zone.name}</h3>
