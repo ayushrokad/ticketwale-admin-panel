@@ -59,7 +59,7 @@ export function EventCreationPage() {
   const { eventId } = useParams<{ eventId?: string }>()
   const isEditMode = Boolean(eventId)
   const navigate = useNavigate()
-  const { currentUser, events, createEvent, updateEvent } = useAppSession()
+  const { currentUser, events, createEvent, updateEvent, backendConfigured } = useAppSession()
 
   const existingEvent = eventId ? events.find((e) => e.id === eventId) : undefined
 
@@ -93,6 +93,7 @@ export function EventCreationPage() {
     return DEFAULT_FORM
   })
 
+  const [imageFiles, setImageFiles] = useState<{ main?: File; gallery?: File }>({})
   const [activeStepIndex, setActiveStepIndex] = useState(0)
   const [isDirty, setIsDirty] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -186,6 +187,7 @@ export function EventCreationPage() {
       return
     }
     setFormError(null)
+    setImageFiles((prev) => ({ ...prev, [key === 'mainPreviewUrl' ? 'main' : 'gallery']: file }))
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -245,8 +247,10 @@ export function EventCreationPage() {
         address: form.address.trim(),
         locationLink: form.locationLink.trim(),
         refundPolicy: form.refundPolicy,
-        mainImageUrl: form.mainPreviewUrl || undefined,
-        galleryImageUrl: form.galleryPreviewUrl || undefined,
+        mainImageUrl: backendConfigured ? undefined : form.mainPreviewUrl || undefined,
+        galleryImageUrl: backendConfigured ? undefined : form.galleryPreviewUrl || undefined,
+        mainImageFile: imageFiles.main,
+        galleryImageFile: imageFiles.gallery,
       })
       setSubmitting(false)
       if (!res.ok) {
@@ -273,8 +277,10 @@ export function EventCreationPage() {
       address: form.address,
       locationLink: form.locationLink,
       refundPolicy: form.refundPolicy,
-      mainImageUrl: form.mainPreviewUrl || undefined,
-      galleryImageUrl: form.galleryPreviewUrl || undefined,
+      mainImageUrl: backendConfigured ? undefined : form.mainPreviewUrl || undefined,
+      galleryImageUrl: backendConfigured ? undefined : form.galleryPreviewUrl || undefined,
+      mainImageFile: imageFiles.main,
+      galleryImageFile: imageFiles.gallery,
     })
     setSubmitting(false)
 
