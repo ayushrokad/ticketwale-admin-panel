@@ -20,7 +20,6 @@ export interface TicketNavChipOverlayProps {
 /**
  * Full-height vector overlay rendering the active ticket silhouette and perforated stub seam.
  * Translates vertically as one cohesive SVG group across navigation slots.
- * Features balanced concave transition fillets connecting cleanly to the dashboard canvas.
  */
 export const TicketNavChipOverlay: React.FC<TicketNavChipOverlayProps> = ({
   sidebarWidth,
@@ -31,8 +30,8 @@ export const TicketNavChipOverlay: React.FC<TicketNavChipOverlayProps> = ({
 }) => {
   const metrics = getTicketMetrics(isCollapsed)
   const perfX = sidebarWidth - metrics.perfInset
-  const perfY1 = TICKET_Y0 + 4
-  const perfY2 = TICKET_Y1 - 4
+  const perfY1 = TICKET_Y0 + metrics.rRightPunch + 1
+  const perfY2 = TICKET_Y1 - metrics.rRightPunch - 1
   const { colors, dimensions, animation } = SIDEBAR_V3_TOKENS
 
   return (
@@ -60,7 +59,6 @@ export const TicketNavChipOverlay: React.FC<TicketNavChipOverlayProps> = ({
           x2={perfX}
           y2={perfY2}
           stroke={colors.perforation}
-          strokeOpacity="0.16"
           strokeWidth={dimensions.perforationStroke}
           strokeDasharray={`${dimensions.perforationDash} ${dimensions.perforationGap}`}
         />
