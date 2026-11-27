@@ -122,7 +122,7 @@ export function AppHeader({
           <div className="h-4 w-px bg-tw-border hidden sm:block" aria-hidden="true" />
 
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 min-w-0 text-sm">
-            <span className="hidden sm:inline max-w-[160px] md:max-w-[240px] truncate text-xs font-medium text-tw-ink-muted">
+            <span className="hidden sm:inline truncate text-xs font-medium text-tw-ink-muted">
               {workspaceLabel}
             </span>
             <ChevronRight className="hidden sm:inline h-3.5 w-3.5 shrink-0 text-tw-border-strong" />
@@ -142,8 +142,8 @@ export function AppHeader({
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
-                  <span className="tw-tabular absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-tw-lime px-1 text-[10px] font-bold text-tw-ink">
-                    {unreadCount > 99 ? '99+' : unreadCount}
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-tw-lime px-1 text-[10px] font-bold text-tw-ink">
+                    {unreadCount}
                   </span>
                 )}
               </button>

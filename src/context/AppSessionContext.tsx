@@ -15,14 +15,11 @@ import {
   canAccessModule,
   canCreateZoneForEvent,
   canDeleteEvent,
-  canEditEvent,
   canManageMember,
   canPublishEvent,
   getCreatableMemberRoles,
-  hasBookingStarted,
 } from '@/lib/permissions'
 import {
-  ApiHttpError,
   isBackendConfigured,
   setApiAuthToken,
   setApiUnauthorizedHandler,
@@ -63,22 +60,6 @@ const NOTIFICATIONS_STORAGE_KEY = 'ticketwale.organizer.notifications'
 
 export type FetchStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-export type WorkspaceDomain =
-  | 'organization'
-  | 'zones'
-  | 'team'
-  | 'assignments'
-  | 'tickets'
-  | 'analytics'
-  | 'orders'
-  | 'freeTickets'
-  | 'scanHistory'
-  | 'notifications'
-
-function errorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message.trim() ? err.message : fallback
-}
-
 interface StoredSession {
   user: UserProfile
   token: string
@@ -107,8 +88,6 @@ interface AppSessionContextValue {
   metrics: DashboardMetrics | null
   dashboardStatus: FetchStatus
   dashboardError: string | null
-  domainErrors: Partial<Record<WorkspaceDomain, string>>
-  clearDomainError: (domain: WorkspaceDomain) => void
   retryFetch: () => Promise<void>
   verifyStoredSession: () => Promise<{
     state: 'signed_out' | 'valid' | 'expired' | 'offline_error'
@@ -134,16 +113,14 @@ interface AppSessionContextValue {
   lookupOrganization: () => Promise<Organization | null>
   createEvent: (
     payload: CreateEventPayload
-  ) => Promise<{ ok: boolean; event?: EventRecord; partialCreated?: boolean; error?: string }>
+  ) => Promise<{ ok: boolean; event?: EventRecord; error?: string }>
   updateEvent: (
     eventId: string,
     updates: UpdateEventPayload
   ) => Promise<{ ok: boolean; event?: EventRecord; error?: string }>
   togglePublishEvent: (eventId: string) => Promise<{ ok: boolean; error?: string }>
   deleteEvent: (eventId: string) => Promise<{ ok: boolean; error?: string }>
-  createZoneWithCategories: (
-    input: CreateZonePayload
-  ) => Promise<{ ok: boolean; zoneId?: string; partialCreated?: boolean; error?: string }>
+  createZoneWithCategories: (input: CreateZonePayload) => Promise<{ ok: boolean; error?: string }>
   updateZone: (
     eventId: string,
     zoneId: string,
@@ -311,16 +288,6 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   const [scanHistory, setScanHistory] = useState<ScanHistoryRecord[]>([])
   const [dashboardStatus, setDashboardStatus] = useState<FetchStatus>('ready')
   const [dashboardError, setDashboardError] = useState<string | null>(null)
-  const [domainErrors, setDomainErrors] = useState<Partial<Record<WorkspaceDomain, string>>>({})
-
-  const clearDomainError = useCallback((domain: WorkspaceDomain) => {
-    setDomainErrors((prev) => {
-      if (!prev[domain]) return prev
-      const next = { ...prev }
-      delete next[domain]
-      return next
-    })
-  }, [])
 
   const clearAuthStorage = useCallback(() => {
     if (typeof window === 'undefined') return
@@ -372,32 +339,18 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         setAuthToken(session.token)
         let hasOrg = Boolean(res.user.organizationName)
         if (res.user.role === 'ORGANIZER') {
-          try {
-            const org = await ticketwaleApi.organizations.getOne()
-            if (org) {
-              setOrganization(org)
-              hasOrg = true
-            } else {
-              hasOrg = false
-            }
-          } catch (orgErr) {
-            if (orgErr instanceof ApiHttpError && orgErr.status === 404) {
-              hasOrg = false
-            } else {
-              setDomainErrors((prev) => ({
-                ...prev,
-                organization: errorMessage(orgErr, 'Unable to verify organization profile.'),
-              }))
-            }
+          const org = await ticketwaleApi.organizations.getOne().catch(() => null)
+          if (org) {
+            setOrganization(org)
+            hasOrg = true
+          } else {
+            hasOrg = false
           }
         }
         return { state: 'valid', user: res.user, hasOrganization: hasOrg }
-      } catch (err) {
-        if (err instanceof ApiHttpError && (err.status === 401 || err.status === 403)) {
-          expireSession('Session could not be validated. Please sign in again.')
-          return { state: 'expired' }
-        }
-        return { state: 'offline_error' }
+      } catch {
+        expireSession('Session could not be validated. Please sign in again.')
+        return { state: 'expired' }
       }
     }
 
@@ -427,7 +380,6 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
             hasOrganization: Boolean(existingOrg),
           }
         }
-        return { state: 'offline_error' }
       } catch {
         return { state: 'offline_error' }
       }
@@ -436,9 +388,9 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     return {
       state: 'valid',
       user: session.user,
-      hasOrganization: Boolean(session.user.organizationName),
+      hasOrganization: Boolean(organization || session.user.organizationName),
     }
-  }, [backendConfigured, expireSession, isOnline])
+  }, [backendConfigured, expireSession, isOnline, organization])
 
   // Verify initial session on mount without forcing splash redirect
   useEffect(() => {
@@ -612,82 +564,27 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         setEvents(liveEvents)
       }
 
-      const nextDomainErrors: Partial<Record<WorkspaceDomain, string>> = {}
-
       if (liveEvents.length > 0) {
         const zoneResults = await Promise.allSettled(
           liveEvents.map((e) => ticketwaleApi.zones.getAllByEvent(e.id))
         )
         const mergedZones: EventZone[] = []
-        let failedZoneCalls = 0
         for (const zr of zoneResults) {
           if (zr.status === 'fulfilled') mergedZones.push(...zr.value)
-          else failedZoneCalls += 1
         }
         setZones(mergedZones)
-        if (failedZoneCalls > 0) {
-          nextDomainErrors.zones = `Unable to refresh zones for ${failedZoneCalls} event(s).`
-        }
       } else {
         setZones([])
       }
 
-      if (teamRes.status === 'rejected') {
-        nextDomainErrors.team = errorMessage(teamRes.reason, 'Failed to load team members.')
-      }
-      if (assignRes.status === 'rejected') {
-        nextDomainErrors.assignments = errorMessage(
-          assignRes.reason,
-          'Failed to load gate staff assignments.'
-        )
-      }
-      if (orgRes.status === 'fulfilled') {
-        setOrganization(orgRes.value)
-      } else if (!(orgRes.reason instanceof ApiHttpError && orgRes.reason.status === 404)) {
-        nextDomainErrors.organization = errorMessage(
-          orgRes.reason,
-          'Failed to load organization details.'
-        )
-      }
+      if (orgRes.status === 'fulfilled') setOrganization(orgRes.value)
       if (ticketsRes.status === 'fulfilled') setTickets(ticketsRes.value)
-      else nextDomainErrors.tickets = errorMessage(ticketsRes.reason, 'Failed to load tickets.')
-
       if (analyticsRes.status === 'fulfilled') setAnalyticsOverview(analyticsRes.value)
-      else {
-        nextDomainErrors.analytics = errorMessage(
-          analyticsRes.reason,
-          'Failed to load live analytics summary.'
-        )
-      }
-
       if (ordersRes.status === 'fulfilled') setOrders(ordersRes.value)
-      else nextDomainErrors.orders = errorMessage(ordersRes.reason, 'Failed to load orders.')
-
       if (allocRes.status === 'fulfilled') setAllocations(allocRes.value)
-      else {
-        nextDomainErrors.freeTickets = errorMessage(
-          allocRes.reason,
-          'Failed to load complimentary ticket allocations.'
-        )
-      }
-
       if (historyRes.status === 'fulfilled') setScanHistory(historyRes.value)
-      else {
-        nextDomainErrors.scanHistory = errorMessage(
-          historyRes.reason,
-          'Failed to load gate scan history.'
-        )
-      }
-
       if (notifRes.status === 'fulfilled') setNotifications(notifRes.value)
-      else {
-        nextDomainErrors.notifications = errorMessage(
-          notifRes.reason,
-          'Failed to load notifications.'
-        )
-      }
 
-      setDomainErrors(nextDomainErrors)
       setDashboardStatus('ready')
     } catch (err) {
       setDashboardStatus('error')
@@ -959,7 +856,6 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     setNotifications([])
     setAnalyticsOverview(null)
     setDashboardError(null)
-    setDomainErrors({})
   }
 
   const lookupOrganization = async () => {
@@ -969,20 +865,10 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       if (backendConfigured) {
         const org = await ticketwaleApi.organizations.getOne()
         setOrganization(org)
-        clearDomainError('organization')
         return org
       }
       return organization
-    } catch (err) {
-      if (err instanceof ApiHttpError && err.status === 404) {
-        setOrganization(null)
-        clearDomainError('organization')
-        return null
-      }
-      setDomainErrors((prev) => ({
-        ...prev,
-        organization: errorMessage(err, 'Unable to verify existing organization profile.'),
-      }))
+    } catch {
       return organization
     } finally {
       setOrganizationLoading(false)
@@ -1057,38 +943,12 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     }
 
     if (backendConfigured) {
-      let created: EventRecord | null = null
       try {
-        const { mainImageFile, galleryImageFile, ...eventPayload } = payload
-        created = await ticketwaleApi.events.create(eventPayload)
-        const uploadedUrls: Partial<Pick<EventRecord, 'mainImageUrl' | 'galleryImageUrl'>> = {}
-        if (mainImageFile) {
-          const up = await ticketwaleApi.events.uploadImage(created.id, 'main', mainImageFile)
-          const resolvedUrl = up.imageUrl || up.url
-          if (resolvedUrl) uploadedUrls.mainImageUrl = resolvedUrl
-        }
-        if (galleryImageFile) {
-          const up = await ticketwaleApi.events.uploadImage(created.id, 'gallery', galleryImageFile)
-          const resolvedUrl = up.imageUrl || up.url
-          if (resolvedUrl) uploadedUrls.galleryImageUrl = resolvedUrl
-        }
-        const saved =
-          Object.keys(uploadedUrls).length > 0
-            ? await ticketwaleApi.events.update(created.id, uploadedUrls)
-            : created
+        const created = await ticketwaleApi.events.create(payload)
         await fetchLiveWorkspaceData()
-        return { ok: true, event: saved }
+        return { ok: true, event: created }
       } catch (err) {
-        if (created) {
-          await fetchLiveWorkspaceData()
-          return {
-            ok: false,
-            event: created,
-            partialCreated: true,
-            error: `Event created, but media upload failed: ${errorMessage(err, 'Upload failed. Retry uploading artwork without recreating the event.')}`,
-          }
-        }
-        return { ok: false, error: errorMessage(err, 'Failed to create event.') }
+        return { ok: false, error: err instanceof Error ? err.message : 'Failed to create event.' }
       }
     }
 
@@ -1122,37 +982,22 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   }
 
   const updateEvent: AppSessionContextValue['updateEvent'] = async (eventId, updates) => {
+    if (!currentUser || !canAccessModule(currentUser.role, 'events')) {
+      return { ok: false, error: 'Unauthorized to edit events.' }
+    }
     const target = events.find((e) => e.id === eventId)
     if (!target) return { ok: false, error: 'Event not found.' }
-    if (!currentUser || !canAccessModule(currentUser.role, 'create_event')) {
-      return { ok: false, error: 'Only an Organizer can edit event configurations.' }
-    }
-    if (!canEditEvent(currentUser.role, target)) {
+    if (Date.now() >= new Date(target.bookingStartsAt).getTime()) {
       return { ok: false, error: 'Event editing is locked after booking has started.' }
     }
 
     if (backendConfigured) {
       try {
-        const { mainImageFile, galleryImageFile, ...eventUpdates } = updates
-        let saved = await ticketwaleApi.events.update(eventId, eventUpdates)
-        const uploadedUrls: Partial<Pick<EventRecord, 'mainImageUrl' | 'galleryImageUrl'>> = {}
-        if (mainImageFile) {
-          const up = await ticketwaleApi.events.uploadImage(eventId, 'main', mainImageFile)
-          const resolvedUrl = up.imageUrl || up.url
-          if (resolvedUrl) uploadedUrls.mainImageUrl = resolvedUrl
-        }
-        if (galleryImageFile) {
-          const up = await ticketwaleApi.events.uploadImage(eventId, 'gallery', galleryImageFile)
-          const resolvedUrl = up.imageUrl || up.url
-          if (resolvedUrl) uploadedUrls.galleryImageUrl = resolvedUrl
-        }
-        if (Object.keys(uploadedUrls).length > 0) {
-          saved = await ticketwaleApi.events.update(eventId, uploadedUrls)
-        }
+        const updated = await ticketwaleApi.events.update(eventId, updates)
         await fetchLiveWorkspaceData()
-        return { ok: true, event: saved }
+        return { ok: true, event: updated }
       } catch (err) {
-        return { ok: false, error: errorMessage(err, 'Failed to update event.') }
+        return { ok: false, error: err instanceof Error ? err.message : 'Failed to update event.' }
       }
     }
 
@@ -1256,30 +1101,12 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     }
 
     if (backendConfigured) {
-      let created: EventZone | null = null
       try {
-        const { imageFile, ...zonePayload } = input
-        created = await ticketwaleApi.zones.create(zonePayload)
-        if (imageFile) {
-          const uploaded = await ticketwaleApi.zones.uploadImage(event.id, created.id, imageFile)
-          const resolvedUrl = uploaded.imageUrl || uploaded.url
-          if (resolvedUrl) {
-            await ticketwaleApi.zones.update(created.id, { imageUrl: resolvedUrl })
-          }
-        }
+        await ticketwaleApi.zones.create(input)
         await fetchLiveWorkspaceData()
-        return { ok: true, zoneId: created.id }
+        return { ok: true }
       } catch (err) {
-        if (created) {
-          await fetchLiveWorkspaceData()
-          return {
-            ok: false,
-            zoneId: created.id,
-            partialCreated: true,
-            error: `Zone created, but image upload failed: ${errorMessage(err, 'Retry uploading zone image.')}`,
-          }
-        }
-        return { ok: false, error: errorMessage(err, 'Failed to create zone.') }
+        return { ok: false, error: err instanceof Error ? err.message : 'Failed to create zone.' }
       }
     }
 
@@ -1346,19 +1173,11 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     if (backendConfigured) {
       try {
-        const { imageFile, ...zoneUpdates } = updates
-        await ticketwaleApi.zones.update(zoneId, zoneUpdates)
-        if (imageFile) {
-          const uploaded = await ticketwaleApi.zones.uploadImage(eventId, zoneId, imageFile)
-          const resolvedUrl = uploaded.imageUrl || uploaded.url
-          if (resolvedUrl) {
-            await ticketwaleApi.zones.update(zoneId, { imageUrl: resolvedUrl })
-          }
-        }
+        await ticketwaleApi.zones.update(zoneId, updates)
         await fetchLiveWorkspaceData()
         return { ok: true }
       } catch (err) {
-        return { ok: false, error: errorMessage(err, 'Failed to update zone.') }
+        return { ok: false, error: err instanceof Error ? err.message : 'Failed to update zone.' }
       }
     }
 
@@ -1399,14 +1218,8 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     const zone = zones.find((z) => z.id === zoneId && z.eventId === eventId)
     const event = events.find((e) => e.id === eventId)
     if (!zone || !event) return { ok: false, error: 'Zone not found.' }
-    if (hasBookingStarted(event)) {
-      return { ok: false, error: 'Zone deletion is disabled once event booking has started.' }
-    }
-    if (zone.sold > 0 || zone.hold > 0) {
-      return {
-        ok: false,
-        error: 'Cannot delete a zone that has sold or held tickets.',
-      }
+    if (zone.sold > 0) {
+      return { ok: false, error: 'Cannot delete a zone that already has sold tickets.' }
     }
     if (actorPassword !== undefined) {
       if (!actorPassword.trim()) {
@@ -1495,13 +1308,9 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     if (!currentUser || !canAccessModule(currentUser.role, 'zones')) {
       return { ok: false, error: 'Unauthorized to update ticket categories.' }
     }
-    const event = events.find((e) => e.id === eventId)
     const zone = zones.find((z) => z.id === zoneId && z.eventId === eventId)
     const cat = zone?.categories.find((c) => c.id === categoryId)
-    if (!event || !zone || !cat) return { ok: false, error: 'Category not found.' }
-    if (hasBookingStarted(event)) {
-      return { ok: false, error: 'Zone categories are locked after booking starts.' }
-    }
+    if (!zone || !cat) return { ok: false, error: 'Category not found.' }
 
     const nextQty = payload.totalQuantity !== undefined ? Number(payload.totalQuantity) : cat.totalQuantity
     if (nextQty < cat.soldQuantity + cat.holdQuantity) {
@@ -1524,13 +1333,9 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     if (!currentUser || !canAccessModule(currentUser.role, 'zones')) {
       return { ok: false, error: 'Unauthorized to delete ticket categories.' }
     }
-    const event = events.find((e) => e.id === eventId)
     const zone = zones.find((z) => z.id === zoneId && z.eventId === eventId)
     const cat = zone?.categories.find((c) => c.id === categoryId)
-    if (!event || !zone || !cat) return { ok: false, error: 'Category not found.' }
-    if (hasBookingStarted(event)) {
-      return { ok: false, error: 'Zone categories are locked after booking starts.' }
-    }
+    if (!zone || !cat) return { ok: false, error: 'Category not found.' }
     if (cat.soldQuantity > 0) {
       return { ok: false, error: 'Cannot delete a category with sold tickets.' }
     }
@@ -1849,16 +1654,6 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
             : z
         )
       )
-    } else {
-      let remainingToDeduct = payload.quantity
-      setZones((prev) =>
-        prev.map((z) => {
-          if (z.eventId !== event.id || remainingToDeduct <= 0 || z.available <= 0) return z
-          const deduct = Math.min(z.available, remainingToDeduct)
-          remainingToDeduct -= deduct
-          return { ...z, available: z.available - deduct, hold: z.hold + deduct }
-        })
-      )
     }
     return { ok: true, allocation: record }
   }
@@ -1986,40 +1781,30 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   }
 
   const metrics: DashboardMetrics | null = useMemo(() => {
-    if (dashboardStatus === 'error' && events.length === 0) {
-      return null
-    }
     if (!backendConfigured && events.length === 0) {
       return null
     }
     if (isDemoMode && !backendConfigured) {
       return computeDemoMetrics(events)
     }
-    const todayKey = new Date().toDateString()
-    const validScans = scanHistory.filter(
-      (s) => s.status === 'CONFIRMED' || s.status === 'VALID'
-    )
-    const todaysValidScans = validScans.filter((s) => {
-      const dt = new Date(s.scannedAt)
-      return !Number.isNaN(dt.getTime()) && dt.toDateString() === todayKey
-    })
     return {
       revenue: events.reduce((acc, e) => acc + e.revenue, 0),
       ticketsSold: events.reduce((acc, e) => acc + e.ticketsSold, 0),
       activeEvents: events.filter((e) => e.status === 'PUBLISHED').length,
-      todaysCheckIns: todaysValidScans.length,
-      checkedIn: validScans.length,
+      todaysCheckIns: scanHistory.filter((s) => s.status === 'CONFIRMED' || s.status === 'VALID')
+        .length,
+      checkedIn: scanHistory.filter((s) => s.status === 'CONFIRMED' || s.status === 'VALID').length,
       totalTickets: tickets.length || events.reduce((acc, e) => acc + e.ticketsSold, 0),
       pendingCheckIns: Math.max(
         0,
         (tickets.length || events.reduce((acc, e) => acc + e.ticketsSold, 0)) -
-          validScans.length
+          scanHistory.filter((s) => s.status === 'CONFIRMED' || s.status === 'VALID').length
       ),
       invalidScans: scanHistory.filter(
         (s) => s.status === 'INVALID' || s.status === 'REJECTED'
       ).length,
     }
-  }, [backendConfigured, dashboardStatus, isDemoMode, events, tickets.length, scanHistory])
+  }, [backendConfigured, isDemoMode, events, tickets.length, scanHistory])
 
   const value: AppSessionContextValue = {
     currentUser,
@@ -2043,8 +1828,6 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     metrics,
     dashboardStatus,
     dashboardError,
-    domainErrors,
-    clearDomainError,
     retryFetch: fetchLiveWorkspaceData,
     verifyStoredSession,
     login,

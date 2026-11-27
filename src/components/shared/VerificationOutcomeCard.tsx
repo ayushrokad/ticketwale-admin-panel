@@ -13,12 +13,6 @@ interface VerificationOutcomeCardProps {
   onRetryNetwork?: () => void
 }
 
-function safeFormatStamp(iso?: string): string {
-  if (!iso) return '—'
-  const dt = new Date(iso)
-  return Number.isNaN(dt.getTime()) ? '—' : dt.toLocaleString('en-IN')
-}
-
 /**
  * Page 9 & Page 11 — Reusable Gate Validation Outcome Sheet.
  * Supports VALID, INVALID, ALREADY_USED, WRONG_EVENT, EXPIRED, CANCELLED, and NETWORK_ERROR states.
@@ -35,13 +29,13 @@ export function VerificationOutcomeCard({
 }: VerificationOutcomeCardProps) {
   if (result.status === 'NETWORK_ERROR') {
     return (
-      <div className="space-y-4 rounded-2xl border border-amber-200 bg-tw-warning-soft p-4 text-xs text-amber-950">
+      <div className="space-y-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950">
         <div className="flex items-center gap-2 font-bold">
-          <AlertCircle className="h-4 w-4 text-tw-warning" />
+          <AlertCircle className="h-4 w-4 text-amber-700" />
           Connection Error While Verifying Ticket
         </div>
-        <p className="break-words">{result.message || 'Check network connectivity and retry ticket validation.'}</p>
-        <div className="flex flex-wrap gap-2">
+        <p>{result.message || 'Check network connectivity and retry ticket validation.'}</p>
+        <div className="flex gap-2">
           {onRetryNetwork && (
             <Button size="sm" onClick={onRetryNetwork}>
               <RefreshCw className="h-3.5 w-3.5" />
@@ -62,36 +56,36 @@ export function VerificationOutcomeCard({
   const isWrongEvent = result.status === 'WRONG_EVENT'
 
   const bannerTone = isValid
-    ? 'border-emerald-300 bg-tw-success-soft text-emerald-950'
+    ? 'border-[#3FB950]/40 bg-[#ECFDF3] text-emerald-950'
     : isAlreadyUsed || isExpired
-      ? 'border-amber-300 bg-tw-warning-soft text-amber-950'
-      : 'border-red-300 bg-tw-error-soft text-red-950'
+      ? 'border-amber-300 bg-amber-50 text-amber-950'
+      : 'border-red-300 bg-red-50 text-red-950'
 
   return (
     <div className={`space-y-4 rounded-2xl border p-4 text-xs ${bannerTone}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-bold text-sm">
           {isValid ? (
-            <CheckCircle2 className="h-4.5 w-4.5 text-tw-success" />
+            <CheckCircle2 className="h-4.5 w-4.5 text-[#3FB950]" />
           ) : isAlreadyUsed || isExpired ? (
-            <Clock className="h-4.5 w-4.5 text-tw-warning" />
+            <Clock className="h-4.5 w-4.5 text-amber-600" />
           ) : isWrongEvent ? (
-            <ShieldAlert className="h-4.5 w-4.5 text-tw-error" />
+            <ShieldAlert className="h-4.5 w-4.5 text-red-600" />
           ) : (
-            <XCircle className="h-4.5 w-4.5 text-tw-error" />
+            <XCircle className="h-4.5 w-4.5 text-red-600" />
           )}
-          <span>{result.status.replace(/_/g, ' ')}</span>
+          <span>{result.status.replace('_', ' ')}</span>
         </div>
-        <span className="font-mono font-bold text-tw-ink break-all">{result.ticketId}</span>
+        <span className="font-mono font-bold text-tw-ink">{result.ticketId}</span>
       </div>
 
-      {result.message && <p className="font-medium leading-relaxed break-words">{result.message}</p>}
+      {result.message && <p className="font-medium leading-relaxed">{result.message}</p>}
 
       {isAlreadyUsed && result.previousCheckInAt && (
-        <div className="rounded-xl border border-amber-200 bg-white/85 p-3 text-[11px] space-y-1 text-tw-ink">
+        <div className="rounded-xl border border-amber-200 bg-white/80 p-3 text-[11px] space-y-1 text-tw-ink">
           <p className="font-semibold">Previous Check-In Record</p>
-          <p className="break-words">
-            Time: {safeFormatStamp(result.previousCheckInAt)}
+          <p>
+            Time: {new Date(result.previousCheckInAt).toLocaleString('en-IN')}
             {result.previousOperator ? ` • Operator: ${result.previousOperator}` : ''}
           </p>
         </div>
@@ -99,56 +93,54 @@ export function VerificationOutcomeCard({
 
       {result.eventName && (
         <div className="rounded-xl border border-tw-border bg-white p-3.5 space-y-2 text-tw-ink">
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-tw-ink-muted shrink-0">Event</span>
-            <span className="font-bold text-right break-words min-w-0">{result.eventName}</span>
+          <div className="flex justify-between">
+            <span className="text-tw-ink-muted">Event</span>
+            <span className="font-bold">{result.eventName}</span>
           </div>
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-tw-ink-muted shrink-0">Zone / Category</span>
-            <span className="font-semibold text-right break-words min-w-0">
+          <div className="flex justify-between">
+            <span className="text-tw-ink-muted">Zone / Category</span>
+            <span className="font-semibold">
               {result.zoneName} &bull; {result.categoryName}
             </span>
           </div>
-          <div className="flex items-start justify-between gap-3">
-            <span className="text-tw-ink-muted shrink-0">Attendee</span>
-            <span className="font-semibold text-right break-words min-w-0">
+          <div className="flex justify-between">
+            <span className="text-tw-ink-muted">Attendee</span>
+            <span className="font-semibold">
               {result.holderName} ({result.holderPhoneMasked})
             </span>
           </div>
-          <div className="flex items-center justify-between gap-3 tw-tabular">
+          <div className="flex justify-between tw-tabular">
             <span className="text-tw-ink-muted">Allowed / Remaining</span>
             <Badge variant={result.entriesRemaining > 0 ? 'published' : 'neutral'}>
               {result.entriesRemaining} / {result.peopleAllowed}
             </Badge>
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex justify-between">
             <span className="text-tw-ink-muted">Valid Until</span>
-            <span className="font-mono text-right">{safeFormatStamp(result.validUntil)}</span>
+            <span className="font-mono">{new Date(result.validUntil).toLocaleString('en-IN')}</span>
           </div>
         </div>
       )}
 
       {isValid && result.entriesRemaining > 0 && (
         <div className="space-y-3 pt-1">
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-tw-border bg-white px-4 py-2.5 text-tw-ink">
+          <div className="flex items-center justify-between rounded-xl border border-tw-border bg-white px-4 py-2.5 text-tw-ink">
             <span className="font-semibold">Select entry quantity</span>
             <div className="flex items-center gap-2 tw-tabular">
               <Button
                 type="button"
                 variant="secondary"
-                size="touch"
-                aria-label="Decrease entry count"
+                size="sm"
                 disabled={admitCount <= 1 || confirming}
                 onClick={() => onChangeAdmitCount(Math.max(1, admitCount - 1))}
               >
                 -
               </Button>
-              <span className="w-8 text-center font-bold text-base">{admitCount}</span>
+              <span className="w-8 text-center font-bold text-sm">{admitCount}</span>
               <Button
                 type="button"
                 variant="secondary"
-                size="touch"
-                aria-label="Increase entry count"
+                size="sm"
                 disabled={admitCount >= result.entriesRemaining || confirming}
                 onClick={() =>
                   onChangeAdmitCount(Math.min(result.entriesRemaining, admitCount + 1))
@@ -161,8 +153,8 @@ export function VerificationOutcomeCard({
           <Button
             type="button"
             size="lg"
-            loading={confirming}
             className="w-full"
+            disabled={confirming}
             onClick={onConfirmEntry}
           >
             {confirming ? 'Confirming Entry...' : `Confirm Entry (${admitCount})`}
@@ -170,7 +162,7 @@ export function VerificationOutcomeCard({
         </div>
       )}
 
-      <Button type="button" variant="secondary" size="lg" className="w-full" onClick={onScanAnother}>
+      <Button type="button" variant="secondary" className="w-full" onClick={onScanAnother}>
         Scan Another Ticket
       </Button>
     </div>

@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Info, WifiOff, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Info, WifiOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface StateBannerProps {
@@ -6,33 +6,32 @@ interface StateBannerProps {
   title: string
   description?: string
   action?: React.ReactNode
-  onDismiss?: () => void
   className?: string
 }
 
 const TONE_MAP = {
   info: {
-    wrapper: 'border-sky-200 bg-tw-info-soft text-sky-950',
+    wrapper: 'border-sky-200 bg-sky-50/90 text-sky-950',
     icon: Info,
-    iconColor: 'text-tw-info',
+    iconColor: 'text-sky-700',
   },
   warning: {
-    wrapper: 'border-amber-200 bg-tw-warning-soft text-amber-950',
+    wrapper: 'border-amber-200 bg-amber-50/95 text-amber-950',
     icon: AlertTriangle,
-    iconColor: 'text-tw-warning',
+    iconColor: 'text-amber-700',
   },
   error: {
-    wrapper: 'border-red-200 bg-tw-error-soft text-red-950',
+    wrapper: 'border-red-200 bg-red-50 text-red-950',
     icon: AlertTriangle,
-    iconColor: 'text-tw-error',
+    iconColor: 'text-red-700',
   },
   success: {
-    wrapper: 'border-emerald-200 bg-tw-success-soft text-emerald-950',
+    wrapper: 'border-emerald-200 bg-emerald-50 text-emerald-950',
     icon: CheckCircle2,
-    iconColor: 'text-tw-success',
+    iconColor: 'text-emerald-700',
   },
   offline: {
-    wrapper: 'border-white/15 bg-tw-charcoal text-white',
+    wrapper: 'border-neutral-300 bg-neutral-900 text-white',
     icon: WifiOff,
     iconColor: 'text-tw-lime',
   },
@@ -43,7 +42,6 @@ export function StateBanner({
   title,
   description,
   action,
-  onDismiss,
   className,
 }: StateBannerProps) {
   const cfg = TONE_MAP[tone]
@@ -57,30 +55,16 @@ export function StateBanner({
         className
       )}
     >
-      <div className="flex items-start gap-3 min-w-0">
-        <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', cfg.iconColor)} aria-hidden="true" />
-        <div className="space-y-0.5 min-w-0">
-          <p className="text-xs font-semibold sm:text-sm break-words">{title}</p>
+      <div className="flex items-start gap-3">
+        <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', cfg.iconColor)} />
+        <div className="space-y-0.5">
+          <p className="text-xs font-semibold sm:text-sm">{title}</p>
           {description ? (
-            <p className="text-xs opacity-85 leading-relaxed break-words">{description}</p>
+            <p className="text-xs opacity-85 leading-relaxed">{description}</p>
           ) : null}
         </div>
       </div>
-      {(action || onDismiss) ? (
-        <div className="flex shrink-0 items-center gap-2">
-          {action}
-          {onDismiss ? (
-            <button
-              type="button"
-              onClick={onDismiss}
-              aria-label="Dismiss notice"
-              className="rounded-lg p-1 opacity-75 hover:bg-black/5 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tw-charcoal"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   )
 }

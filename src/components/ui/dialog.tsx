@@ -14,17 +14,17 @@ export function DialogContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-neutral-950/45 backdrop-blur-[2px]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-neutral-950/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-tw-border bg-tw-surface p-6 shadow-2xl focus:outline-none max-h-[90dvh] overflow-y-auto',
+          'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-tw-border bg-tw-canvas p-6 shadow-2xl focus:outline-none max-h-[90vh] overflow-y-auto',
           className
         )}
         {...props}
       >
         {children}
         <DialogPrimitive.Close
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-tw-ink-muted hover:bg-tw-subtle hover:text-tw-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tw-charcoal"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-tw-ink-muted hover:bg-white hover:text-tw-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tw-charcoal"
           aria-label="Close dialog"
         >
           <X className="h-4 w-4" />
@@ -57,15 +57,6 @@ export function DialogDescription({
   return (
     <DialogPrimitive.Description
       className={cn('text-sm text-tw-ink-muted', className)}
-      {...props}
-    />
-  )
-}
-
-export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn('mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
       {...props}
     />
   )

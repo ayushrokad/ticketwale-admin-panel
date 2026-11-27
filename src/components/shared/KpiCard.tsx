@@ -8,7 +8,6 @@ interface KpiCardProps {
   hint?: string
   icon: LucideIcon
   highlight?: boolean
-  loading?: boolean
   className?: string
 }
 
@@ -18,27 +17,13 @@ export function KpiCard({
   hint,
   icon: Icon,
   highlight = false,
-  loading = false,
   className,
 }: KpiCardProps) {
-  if (loading) {
-    return (
-      <Card className={cn('p-5', className)}>
-        <div className="animate-pulse space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="h-3 w-20 rounded bg-tw-subtle" />
-            <div className="h-8.5 w-8.5 rounded-xl bg-tw-subtle" />
-          </div>
-          <div className="h-7 w-24 rounded bg-tw-subtle" />
-        </div>
-      </Card>
-    )
-  }
-
   return (
     <Card
       className={cn(
-        highlight && 'border-tw-lime-border bg-tw-surface',
+        'transition-colors hover:border-tw-border-strong',
+        highlight && 'border-tw-lime-border',
         className
       )}
     >
@@ -51,7 +36,7 @@ export function KpiCard({
             <Icon className="h-4 w-4 stroke-[2]" />
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+        <div className="mt-3 flex items-baseline justify-between gap-2">
           <p className="tw-tabular text-2xl font-bold tracking-tight text-tw-ink sm:text-[28px]">
             {value}
           </p>

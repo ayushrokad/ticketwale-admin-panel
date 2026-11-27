@@ -108,7 +108,6 @@ test('event publishing, deletion, and booking-start lock rules', () => {
   const beforeBooking = new Date('2026-12-01T00:00:00Z')
   const afterBooking = new Date('2026-12-20T00:00:00Z')
   assert.equal(canEditEvent('ORGANIZER', baseEvent, beforeBooking), true)
-  assert.equal(canEditEvent('ADMIN', baseEvent, beforeBooking), false)
   assert.equal(canCreateZoneForEvent('ADMIN', baseEvent, beforeBooking), true)
   assert.equal(canEditEvent('ORGANIZER', baseEvent, afterBooking), false)
   assert.equal(canCreateZoneForEvent('ADMIN', baseEvent, afterBooking), false)

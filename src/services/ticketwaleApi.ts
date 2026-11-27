@@ -33,15 +33,6 @@ export function isBackendConfigured(): boolean {
   return API_BASE_URL.length > 0
 }
 
-export class ApiHttpError extends Error {
-  status: number
-  constructor(status: number, message: string) {
-    super(message)
-    this.name = 'ApiHttpError'
-    this.status = status
-  }
-}
-
 export function getApiBaseUrl(): string {
   return API_BASE_URL
 }
@@ -75,10 +66,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => '')
-    throw new ApiHttpError(
-      response.status,
-      errorText || `Request failed with status ${response.status}`
-    )
+    throw new Error(errorText || `Request failed with status ${response.status}`)
   }
 
   if (response.status === 204) {
@@ -132,8 +120,6 @@ export interface CreateEventPayload {
   refundPolicy: 'Refundable' | 'Non-refundable'
   mainImageUrl?: string
   galleryImageUrl?: string
-  mainImageFile?: File
-  galleryImageFile?: File
 }
 
 export type UpdateEventPayload = Partial<CreateEventPayload>
@@ -143,7 +129,6 @@ export interface CreateZonePayload {
   name: string
   description: string
   imageUrl?: string
-  imageFile?: File
   capacity: number
   categories: Array<Omit<TicketCategory, 'id' | 'zoneId' | 'soldQuantity' | 'holdQuantity'>>
 }
@@ -152,7 +137,6 @@ export interface UpdateZonePayload {
   name?: string
   description?: string
   imageUrl?: string
-  imageFile?: File
   capacity?: number
   categories?: TicketCategory[]
 }
@@ -252,16 +236,6 @@ export const ticketwaleApi = {
         method: 'PUT',
         body: JSON.stringify({ status: publish ? 'PUBLISHED' : 'DRAFT' }),
       }),
-    uploadImage: (eventId: string, slot: 'main' | 'gallery', file: File) => {
-      const fd = new FormData()
-      fd.append('file', file)
-      fd.append('eventId', eventId)
-      fd.append('slot', slot)
-      return requestJson<{ imageUrl?: string; url?: string }>('/upload/file/Event', {
-        method: 'POST',
-        body: fd,
-      })
-    },
   },
 
   zones: {
@@ -281,16 +255,6 @@ export const ticketwaleApi = {
       requestJson<{ deleted: boolean }>(`/zone/delete/${zoneId}`, {
         method: 'DELETE',
       }),
-    uploadImage: (eventId: string, zoneId: string, file: File) => {
-      const fd = new FormData()
-      fd.append('file', file)
-      fd.append('eventId', eventId)
-      fd.append('zoneId', zoneId)
-      return requestJson<{ imageUrl?: string; url?: string }>('/upload/file/Zone', {
-        method: 'POST',
-        body: fd,
-      })
-    },
   },
 
   tickets: {
