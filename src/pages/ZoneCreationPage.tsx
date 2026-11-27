@@ -34,7 +34,7 @@ const DEFAULT_ZONE_DRAFT: ZoneDraftState = {
 export function ZoneCreationPage() {
   const { eventId } = useParams<{ eventId: string }>()
   const navigate = useNavigate()
-  const { currentUser, events, createZoneWithCategories } = useAppSession()
+  const { currentUser, events, createZoneWithCategories, backendConfigured } = useAppSession()
 
   const event = eventId ? events.find((e) => e.id === eventId) : undefined
   const storageKey = eventId ? `ticketwale.createZone.draft.${eventId}` : ''
@@ -50,6 +50,7 @@ export function ZoneCreationPage() {
     return DEFAULT_ZONE_DRAFT
   })
 
+  const [imageFile, setImageFile] = useState<File | undefined>(undefined)
   const [isDirty, setIsDirty] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [zoneError, setZoneError] = useState<string | null>(null)
@@ -138,6 +139,7 @@ export function ZoneCreationPage() {
       return
     }
     setZoneError(null)
+    setImageFile(file)
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -183,7 +185,8 @@ export function ZoneCreationPage() {
       eventId: event.id,
       name: draft.name,
       description: draft.description,
-      imageUrl: draft.imagePreviewUrl || undefined,
+      imageUrl: backendConfigured ? undefined : draft.imagePreviewUrl || undefined,
+      imageFile,
       capacity: cap,
       categories: activeCategories.map((c) => ({
         name: c.name.trim(),
