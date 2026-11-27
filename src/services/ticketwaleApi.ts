@@ -110,6 +110,8 @@ export interface CreateEventPayload {
   refundPolicy: 'Refundable' | 'Non-refundable'
   mainImageUrl?: string
   galleryImageUrl?: string
+  mainImageFile?: File
+  galleryImageFile?: File
 }
 
 export type UpdateEventPayload = Partial<CreateEventPayload>
@@ -119,6 +121,7 @@ export interface CreateZonePayload {
   name: string
   description: string
   imageUrl?: string
+  imageFile?: File
   capacity: number
   categories: Array<Omit<TicketCategory, 'id' | 'zoneId' | 'soldQuantity' | 'holdQuantity'>>
 }
