@@ -36,12 +36,13 @@ const baseEvent: EventRecord = {
   assignedGateStaffIds: [],
 }
 
-test('role module capability matrix matches Ticketwale specification', () => {
+test('role module capability matrix matches Ticketwale Figma specification', () => {
   // Organizer
   assert.equal(canAccessModule('ORGANIZER', 'organization_setup'), true)
   assert.equal(canAccessModule('ORGANIZER', 'analytics'), true)
   assert.equal(canAccessModule('ORGANIZER', 'orders'), true)
   assert.equal(canAccessModule('ORGANIZER', 'notifications'), true)
+  assert.equal(canAccessModule('ORGANIZER', 'profile'), true)
   assert.equal(canAccessModule('ORGANIZER', 'create_event'), true)
   assert.equal(canAccessModule('ORGANIZER', 'scanner'), false)
 
@@ -51,21 +52,28 @@ test('role module capability matrix matches Ticketwale specification', () => {
   assert.equal(canAccessModule('ADMIN', 'tickets'), true)
   assert.equal(canAccessModule('ADMIN', 'orders'), true)
   assert.equal(canAccessModule('ADMIN', 'notifications'), true)
+  assert.equal(canAccessModule('ADMIN', 'profile'), true)
+  assert.equal(canAccessModule('ADMIN', 'assign_gate_staff'), true)
   assert.equal(canAccessModule('ADMIN', 'analytics'), false)
   assert.equal(canAccessModule('ADMIN', 'create_event'), false)
   assert.equal(canAccessModule('ADMIN', 'scanner'), false)
 
-  // Sub Admin: Scanner, Scan History, Team, Free Ticket history/return; assign_gate_staff reconciled false
+  // Sub Admin: Scanner, Scan History, Team, Gate Staff Assignment, Free Ticket history/return
   assert.equal(canAccessModule('SUB_ADMIN', 'scanner'), true)
+  assert.equal(canAccessModule('SUB_ADMIN', 'scan_history'), true)
   assert.equal(canAccessModule('SUB_ADMIN', 'team'), true)
-  assert.equal(canAccessModule('SUB_ADMIN', 'assign_gate_staff'), false)
+  assert.equal(canAccessModule('SUB_ADMIN', 'assign_gate_staff'), true)
   assert.equal(canAccessModule('SUB_ADMIN', 'orders'), false)
   assert.equal(canAccessModule('SUB_ADMIN', 'events'), false)
   assert.equal(canAccessModule('SUB_ADMIN', 'notifications'), true)
+  assert.equal(canAccessModule('SUB_ADMIN', 'profile'), true)
 
-  // Gate Staff: Dashboard, Scanner, Scan History, Notifications, Settings only
+  // Gate Staff: Dashboard, Scanner, Scan History, Notifications, Profile, Settings only
   assert.equal(canAccessModule('GATE_STAFF', 'scanner'), true)
+  assert.equal(canAccessModule('GATE_STAFF', 'scan_history'), true)
   assert.equal(canAccessModule('GATE_STAFF', 'notifications'), true)
+  assert.equal(canAccessModule('GATE_STAFF', 'profile'), true)
+  assert.equal(canAccessModule('GATE_STAFF', 'assign_gate_staff'), false)
   assert.equal(canAccessModule('GATE_STAFF', 'team'), false)
   assert.equal(canAccessModule('GATE_STAFF', 'orders'), false)
   assert.equal(canAccessModule('GATE_STAFF', 'events'), false)
@@ -89,17 +97,14 @@ test('team tabs and creatable member roles enforce role hierarchy', () => {
 })
 
 test('event publishing, deletion, and booking-start lock rules', () => {
-  // Cannot publish without at least 1 zone
   assert.equal(canPublishEvent('ORGANIZER', { zonesCount: 0 }), false)
   assert.equal(canPublishEvent('ORGANIZER', { zonesCount: 1 }), true)
   assert.equal(canPublishEvent('ADMIN', { zonesCount: 1 }), true)
 
-  // Event deletion is Organizer-only and requires 0 zones
   assert.equal(canDeleteEvent('ORGANIZER', { zonesCount: 0 }), true)
   assert.equal(canDeleteEvent('ORGANIZER', { zonesCount: 1 }), false)
   assert.equal(canDeleteEvent('ADMIN', { zonesCount: 0 }), false)
 
-  // Editing & zone creation allowed before booking starts, locked once booking starts
   const beforeBooking = new Date('2026-12-01T00:00:00Z')
   const afterBooking = new Date('2026-12-20T00:00:00Z')
   assert.equal(canEditEvent('ORGANIZER', baseEvent, beforeBooking), true)

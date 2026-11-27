@@ -15,6 +15,7 @@ export type AppModule =
   | 'scanner'
   | 'scan_history'
   | 'notifications'
+  | 'profile'
   | 'settings'
 
 export interface UserProfile {
@@ -26,27 +27,35 @@ export interface UserProfile {
   role: UserRole
   organizationId: string
   organizationName: string
+  assignedGateName?: string
   mustChangePassword?: boolean
 }
 
 export interface Organization {
   id: string
   name: string
+  contactPerson?: string
+  phone?: string
+  termsAndConditions?: string
+  notes?: string
   logoUrl?: string
   supportEmail: string
   supportPhone?: string
   city?: string
   description?: string
+  status?: 'ACTIVE' | 'PENDING'
   createdAt: string
 }
 
 export type EventStatus = 'DRAFT' | 'PUBLISHED'
 
+export type TicketTypeOption = 'Regular' | 'Couple' | 'Early Bird' | 'Season Pass'
+
 export interface TicketCategory {
   id: string
   zoneId: string
   name: string
-  ticketType: 'Regular' | 'VIP' | 'Early Bird' | 'Group'
+  ticketType: TicketTypeOption
   description: string
   price: number
   personsPerTicket: number
@@ -54,6 +63,8 @@ export interface TicketCategory {
   soldQuantity: number
   holdQuantity: number
   isActive: boolean
+  seasonPassStartsAt?: string
+  seasonPassEndsAt?: string
 }
 
 export interface EventZone {
@@ -97,6 +108,12 @@ export interface EventRecord {
   assignedGateStaffIds: string[]
 }
 
+export interface StaffAssignmentRecord {
+  assignmentId: string
+  eventId: string
+  assignedAt: string
+}
+
 export interface TeamMember {
   id: string
   name: string
@@ -104,6 +121,7 @@ export interface TeamMember {
   phone: string
   role: Exclude<UserRole, 'ORGANIZER'>
   assignedEventIds: string[]
+  assignmentRecords?: StaffAssignmentRecord[]
   createdAt: string
   createdByRole: UserRole
 }
@@ -121,19 +139,41 @@ export interface DashboardMetrics {
   invalidScans: number
 }
 
+export type TicketLifecycleStatus =
+  | 'VALID'
+  | 'USED'
+  | 'INVALID'
+  | 'CANCELLED'
+  | 'REFUNDED'
+  | 'NOT_FOUND'
+
+export interface TicketEntryHistoryItem {
+  id: string
+  timestamp: string
+  operatorName: string
+  gate: string
+  admittedCount: number
+}
+
 export interface TicketInventoryItem {
   id: string
   eventId: string
   eventName: string
+  eventImageUrl?: string
   zoneName: string
   categoryName: string
+  orderId?: string
+  orderNumber?: string
   attendeeName: string
   attendeePhone: string
-  paymentStatus: 'PAID' | 'FREE_ALLOCATION' | 'PENDING'
+  paymentStatus: 'PAID' | 'FREE_ALLOCATION' | 'PENDING' | 'REFUNDED'
   entryStatus: 'NOT_ENTERED' | 'PARTIALLY_ENTERED' | 'CHECKED_IN'
+  ticketStatus?: TicketLifecycleStatus
   peopleAllowed: number
   entriesRemaining: number
   validUntil: string
+  qrPayload?: string
+  entryHistory?: TicketEntryHistoryItem[]
 }
 
 export interface OrderRecord {
@@ -143,13 +183,22 @@ export interface OrderRecord {
   eventName: string
   customerName: string
   customerEmailMasked: string
+  attendeeName?: string
+  attendeePhoneMasked?: string
   zoneName: string
   categoryName: string
   ticketCount: number
+  ticketIds?: string[]
+  subtotal?: number
+  fees?: number
+  taxes?: number
+  discounts?: number
   totalAmount: number
   paymentStatus: 'PAID' | 'PENDING' | 'REFUNDED' | 'FAILED'
   orderStatus: 'CONFIRMED' | 'PENDING' | 'CANCELLED'
   createdAt: string
+  refundSupported?: boolean
+  timeline?: Array<{ label: string; timestamp: string }>
 }
 
 export interface FreeTicketAllocation {
@@ -171,16 +220,34 @@ export interface FreeTicketAllocation {
   syncStatus: 'LOCAL_ONLY' | 'SYNCED'
 }
 
+export type NotificationCategory =
+  | 'EVENT'
+  | 'TICKET'
+  | 'BOOKING'
+  | 'PAYMENT'
+  | 'STAFF'
+  | 'SCANNER'
+  | 'SECURITY'
+
 export interface NotificationItem {
   id: string
   title: string
   message: string
-  category: 'EVENT' | 'TEAM' | 'TICKETS' | 'SYSTEM'
+  category: NotificationCategory
   createdAt: string
   read: boolean
   actionTo?: string
   targetRoles?: UserRole[]
 }
+
+export type VerificationOutcomeStatus =
+  | 'VALID'
+  | 'INVALID'
+  | 'ALREADY_USED'
+  | 'WRONG_EVENT'
+  | 'EXPIRED'
+  | 'CANCELLED'
+  | 'NETWORK_ERROR'
 
 export interface VerifiedTicketPayload {
   ticketId: string
@@ -193,39 +260,51 @@ export interface VerifiedTicketPayload {
   peopleAllowed: number
   entriesRemaining: number
   validUntil: string
-  status: 'VALID' | 'INVALID' | 'ALREADY_USED' | 'WRONG_EVENT' | 'EXPIRED' | 'CANCELLED'
+  status: VerificationOutcomeStatus
+  previousCheckInAt?: string
+  previousOperator?: string
   message?: string
 }
 
 export interface ScanHistoryRecord {
   id: string
   ticketId: string
+  eventId?: string
   eventName: string
   zoneName: string
   holderName: string
   admittedCount: number
   operatorName: string
-  status: 'CONFIRMED' | 'REJECTED'
+  gate?: string
+  status: 'VALID' | 'CONFIRMED' | 'INVALID' | 'ALREADY_USED' | 'WRONG_EVENT' | 'EXPIRED' | 'REJECTED'
   scannedAt: string
 }
 
 export interface AnalyticsOverview {
   totalEvents: number
   totalZones: number
+  totalCapacity: number
+  totalSold: number
+  totalAvailable: number
+  totalHeld: number
+  totalFreeTickets: number
   events: Array<{
     eventId: string
     eventName: string
+    status: EventStatus
     zonesCount: number
+    capacity: number
     sold: number
     available: number
     hold: number
+    freeAllocated: number
   }>
 }
 
 export type DataSourceMode = 'preview' | 'live'
 
 export interface ApiPendingResult {
-  status: 'PENDING_BACKEND_API'
+  status: 'SERVICE_UNAVAILABLE'
   feature: string
   message: string
   rawPayload?: string

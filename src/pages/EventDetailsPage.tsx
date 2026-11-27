@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { KpiCard } from '@/components/shared/KpiCard'
+import { StaffAssignmentSheet } from '@/components/shared/StaffAssignmentSheet'
 import { StateBanner } from '@/components/shared/StateBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -45,7 +46,6 @@ export function EventDetailsPage() {
     teamMembers,
     togglePublishEvent,
     deleteEvent,
-    assignGateStaffToEvent,
     removeGateStaffFromEvent,
   } = useAppSession()
 
@@ -53,11 +53,10 @@ export function EventDetailsPage() {
     null
   )
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
-  const [selectedStaffId, setSelectedStaffId] = useState('')
+  const [assignSheetOpen, setAssignSheetOpen] = useState(false)
 
   const event = eventId ? events.find((e) => e.id === eventId) : undefined
   const eventZones = event ? zones.filter((z) => z.eventId === event.id) : []
-  const gateStaffList = teamMembers.filter((m) => m.role === 'GATE_STAFF')
 
   if (!currentUser) return null
 
@@ -244,7 +243,7 @@ export function EventDetailsPage() {
 
       {/* Event Zones Overview (Full-Page Link to Create Zone) */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-tw-border">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-tw-border">
           <div>
             <CardTitle>Event Zones ({eventZones.length})</CardTitle>
             <CardDescription>
@@ -252,13 +251,20 @@ export function EventDetailsPage() {
               publishing.
             </CardDescription>
           </div>
-          <Button
-            disabled={!canAddZone}
-            onClick={() => navigate(`/events/${event.id}/zones/create`)}
-          >
-            <Plus className="h-4 w-4" />
-            Create Zone
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/events/${event.id}/zones`)}
+            >
+              View All Zones
+            </Button>
+            {canAddZone && (
+              <Button onClick={() => navigate(`/events/${event.id}/zones/create`)}>
+                <Plus className="h-4 w-4" />
+                Create Zone
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="p-5">
           {eventZones.length === 0 ? (
@@ -349,15 +355,21 @@ export function EventDetailsPage() {
         </CardContent>
       </Card>
 
-      {/* Assigned Gate Staff */}
+      {/* Assigned Gate Staff (Page 19 Reusable StaffAssignmentSheet) */}
       <Card>
-        <CardHeader className="border-b border-tw-border">
-          <CardTitle className="text-sm">
-            Assigned Gate Staff ({event.assignedGateStaffIds.length})
-          </CardTitle>
-          <CardDescription>
-            Bidirectional assignment synced with Team Member details.
-          </CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-tw-border">
+          <div>
+            <CardTitle className="text-sm">
+              Assigned Gate Staff ({event.assignedGateStaffIds.length})
+            </CardTitle>
+            <CardDescription>
+              Bidirectional assignment synced with Team Member details.
+            </CardDescription>
+          </div>
+          <Button size="sm" onClick={() => setAssignSheetOpen(true)}>
+            <UserPlus className="h-3.5 w-3.5" />
+            Assign Staff
+          </Button>
         </CardHeader>
         <CardContent className="p-5 space-y-3">
           {event.assignedGateStaffIds.length === 0 ? (
@@ -366,14 +378,22 @@ export function EventDetailsPage() {
             <div className="space-y-2">
               {event.assignedGateStaffIds.map((staffId) => {
                 const staff = teamMembers.find((m) => m.id === staffId)
+                const rec = staff?.assignmentRecords?.find((r) => r.eventId === event.id)
                 return (
                   <div
                     key={staffId}
-                    className="flex items-center justify-between rounded-xl border border-tw-border bg-tw-canvas px-3.5 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-tw-border bg-tw-canvas px-3.5 py-2.5 text-xs"
                   >
-                    <span className="font-semibold text-tw-ink">
-                      {staff ? `${staff.name} (${staff.email})` : staffId}
-                    </span>
+                    <div>
+                      <p className="font-semibold text-tw-ink">
+                        {staff ? `${staff.name} (${staff.email})` : staffId}
+                      </p>
+                      {rec?.assignedAt && (
+                        <p className="text-[11px] text-tw-ink-muted">
+                          Assigned {new Date(rec.assignedAt).toLocaleDateString('en-IN')}
+                        </p>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={async () => {
@@ -392,41 +412,15 @@ export function EventDetailsPage() {
               })}
             </div>
           )}
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <select
-              value={selectedStaffId}
-              onChange={(e) => setSelectedStaffId(e.target.value)}
-              className="h-9 flex-1 rounded-xl border border-tw-border bg-white px-3 text-xs text-tw-ink"
-              aria-label="Select Gate Staff to assign"
-            >
-              <option value="">Select Gate Staff to assign...</option>
-              {gateStaffList
-                .filter((s) => !event.assignedGateStaffIds.includes(s.id))
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.email})
-                  </option>
-                ))}
-            </select>
-            <Button
-              size="sm"
-              disabled={!selectedStaffId}
-              onClick={async () => {
-                if (!selectedStaffId) return
-                const res = await assignGateStaffToEvent(selectedStaffId, event.id)
-                if (!res.ok) {
-                  setFeedback({ tone: 'error', text: res.error ?? 'Assignment failed.' })
-                }
-                setSelectedStaffId('')
-              }}
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              Assign Gate Staff
-            </Button>
-          </div>
         </CardContent>
       </Card>
+
+      <StaffAssignmentSheet
+        open={assignSheetOpen}
+        onOpenChange={setAssignSheetOpen}
+        mode="assign-staff-to-event"
+        eventId={event.id}
+      />
 
       {/* Delete Confirmation */}
       <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>

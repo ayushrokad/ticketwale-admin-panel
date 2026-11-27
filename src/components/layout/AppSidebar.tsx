@@ -12,6 +12,7 @@ import {
   Settings,
   Ticket,
   TicketCheck,
+  UserCircle2,
   Users,
   X,
 } from 'lucide-react'
@@ -81,12 +82,18 @@ export function AppSidebar({
     { label: 'Team', to: '/team', module: 'team', icon: Users },
     { label: 'Free Tickets', to: '/free-tickets', module: 'free_tickets', icon: TicketCheck },
     { label: 'Scanner', to: '/scanner', module: 'scanner', icon: QrCode },
-    { label: 'Scan History', to: '/scan-history', module: 'scan_history', icon: History },
+    { label: 'Scan History', to: '/scanner/history', module: 'scan_history', icon: History },
   ]
 
   const allAccountItems: SidebarNavItem[] = [
-    { label: 'Organization', to: '/organization', module: 'organization_setup', icon: Building2 },
+    {
+      label: 'Organization',
+      to: '/organizations/create',
+      module: 'organization_setup',
+      icon: Building2,
+    },
     { label: 'Notifications', to: '/notifications', module: 'notifications', icon: Bell },
+    { label: 'Profile', to: '/profile', module: 'profile', icon: UserCircle2 },
     { label: 'Settings', to: '/settings', module: 'settings', icon: Settings },
   ]
 
@@ -154,7 +161,11 @@ export function AppSidebar({
     const isRail = !isMobileDrawer && isCollapsed
     const isActive =
       location.pathname === item.to ||
-      (item.to !== homeRoute && location.pathname.startsWith(`${item.to}/`))
+      (item.to === '/scanner/history' && location.pathname === '/scan-history') ||
+      (item.to === '/organizations/create' && location.pathname === '/organization') ||
+      (item.to !== homeRoute &&
+        location.pathname.startsWith(`${item.to}/`) &&
+        !(item.to === '/scanner' && location.pathname.startsWith('/scanner/history')))
 
     const linkContent = (
       <div

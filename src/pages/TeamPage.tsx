@@ -13,6 +13,7 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { StaffAssignmentSheet } from '@/components/shared/StaffAssignmentSheet'
 import { StateBanner } from '@/components/shared/StateBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -51,7 +52,6 @@ export function TeamPage() {
     createMember,
     updateMemberPassword,
     deleteMember,
-    assignGateStaffToEvent,
     removeGateStaffFromEvent,
   } = useAppSession()
 
@@ -78,7 +78,7 @@ export function TeamPage() {
   // Member Detail Modal Actions
   const [subPassword, setSubPassword] = useState('')
   const [deletePassword, setDeletePassword] = useState('')
-  const [assignEventId, setAssignEventId] = useState('')
+  const [assignSheetOpen, setAssignSheetOpen] = useState(false)
   const [detailFeedback, setDetailFeedback] = useState<{
     tone: 'success' | 'error'
     text: string
@@ -181,21 +181,7 @@ export function TeamPage() {
     setSelectedMemberId(member.id)
     setSubPassword('')
     setDeletePassword('')
-    setAssignEventId('')
     setDetailFeedback(null)
-  }
-
-  const handleAssignEvent = async () => {
-    if (!selectedMember || !assignEventId) return
-    setSubmitting(true)
-    const res = await assignGateStaffToEvent(selectedMember.id, assignEventId)
-    setSubmitting(false)
-    if (!res.ok) {
-      setDetailFeedback({ tone: 'error', text: res.error ?? 'Assignment failed.' })
-      return
-    }
-    setAssignEventId('')
-    setDetailFeedback({ tone: 'success', text: 'Gate Staff assigned to event.' })
   }
 
   const handleRemoveAssignment = async (eventId: string) => {
@@ -548,17 +534,27 @@ export function TeamPage() {
                   <StateBanner tone={detailFeedback.tone} title={detailFeedback.text} />
                 ) : null}
 
-                {/* Bidirectional Gate Staff Assignment (Organizer & Admin) */}
+                {/* Bidirectional Gate Staff Assignment (Organizer, Admin, & Sub Admin) */}
                 {selectedMember.role === 'GATE_STAFF' &&
                 canAccessModule(currentUser.role, 'assign_gate_staff') ? (
                   <div className="rounded-2xl border border-tw-border bg-white p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold uppercase tracking-wide text-tw-ink">
-                        Assigned Events ({selectedMember.assignedEventIds.length})
-                      </p>
-                      <span className="text-[11px] text-tw-ink-muted">
-                        Duplicates prevented
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wide text-tw-ink">
+                          Assigned Events ({selectedMember.assignedEventIds.length})
+                        </p>
+                        <p className="text-[11px] text-tw-ink-muted">
+                          Assignment ID synced across venue gates
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setAssignSheetOpen(true)}
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5" />
+                        Assign Event
+                      </Button>
                     </div>
 
                     {selectedMember.assignedEventIds.length === 0 ? (
@@ -569,17 +565,27 @@ export function TeamPage() {
                       <div className="space-y-2">
                         {selectedMember.assignedEventIds.map((evtId) => {
                           const evt = events.find((e) => e.id === evtId)
+                          const rec = selectedMember.assignmentRecords?.find(
+                            (r) => r.eventId === evtId
+                          )
                           return (
                             <div
                               key={evtId}
                               className="flex items-center justify-between rounded-xl border border-tw-border bg-tw-canvas px-3 py-2"
                             >
-                              <span className="text-xs font-semibold text-tw-ink">
-                                {evt?.name ?? evtId}
-                              </span>
+                              <div>
+                                <p className="text-xs font-semibold text-tw-ink">
+                                  {evt?.name ?? evtId}
+                                </p>
+                                {rec?.assignedAt && (
+                                  <p className="text-[10px] text-tw-ink-muted">
+                                    Assigned {new Date(rec.assignedAt).toLocaleDateString('en-IN')}
+                                  </p>
+                                )}
+                              </div>
                               <button
                                 type="button"
-                                onClick={() => handleRemoveAssignment(evtId)}
+                                onClick={() => void handleRemoveAssignment(evtId)}
                                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
                               >
                                 <X className="h-3.5 w-3.5" />
@@ -590,33 +596,6 @@ export function TeamPage() {
                         })}
                       </div>
                     )}
-
-                    <div className="flex gap-2 pt-1">
-                      <select
-                        value={assignEventId}
-                        onChange={(e) => setAssignEventId(e.target.value)}
-                        className="h-9 flex-1 rounded-xl border border-tw-border bg-white px-3 text-xs text-tw-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tw-lime"
-                        aria-label="Select event to assign"
-                      >
-                        <option value="">Select an event to assign...</option>
-                        {events
-                          .filter((e) => !selectedMember.assignedEventIds.includes(e.id))
-                          .map((evt) => (
-                            <option key={evt.id} value={evt.id}>
-                              {evt.name}
-                            </option>
-                          ))}
-                      </select>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={!assignEventId}
-                        onClick={handleAssignEvent}
-                      >
-                        <CalendarPlus className="h-3.5 w-3.5" />
-                        Assign
-                      </Button>
-                    </div>
                   </div>
                 ) : null}
 
@@ -677,6 +656,13 @@ export function TeamPage() {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <StaffAssignmentSheet
+        open={assignSheetOpen}
+        onOpenChange={setAssignSheetOpen}
+        mode="assign-event-to-staff"
+        staffId={selectedMember?.id}
+      />
     </div>
   )
 }

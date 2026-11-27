@@ -164,7 +164,7 @@ export function DashboardPage() {
           title="Complete your Organization Setup"
           description="Set your official organization name, support email, and logo before launching public events."
           action={
-            <Button size="sm" onClick={() => navigate('/organization')}>
+            <Button size="sm" onClick={() => navigate('/organizations/create')}>
               <Building2 className="h-3.5 w-3.5" />
               Setup Organization
             </Button>

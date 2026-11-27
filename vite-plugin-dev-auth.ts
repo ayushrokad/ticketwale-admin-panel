@@ -139,8 +139,10 @@ function sendJson(
 export function devAuthPlugin(): Plugin {
   const activeSessions = loadPersistedSessions()
 
-  const getValidSession = (authHeader: string | undefined) => {
-    const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim()
+  const getValidSession = (headers: Record<string, string | string[] | undefined>) => {
+    const customJwt = typeof headers['jwt'] === 'string' ? headers['jwt'] : ''
+    const authHeader = typeof headers.authorization === 'string' ? headers.authorization : ''
+    const token = (customJwt || authHeader.replace(/^Bearer\s+/i, '')).trim()
     if (!token) return null
     const session = activeSessions.get(token)
     if (!session || session.expiresAt < Date.now()) {
@@ -202,7 +204,7 @@ export function devAuthPlugin(): Plugin {
           }
 
           if (req.url === '/__dev-auth/session' && req.method === 'GET') {
-            const found = getValidSession(req.headers.authorization)
+            const found = getValidSession(req.headers)
             if (!found) {
               return sendJson(res, 401, { error: 'Session expired or invalid.' })
             }
@@ -217,7 +219,7 @@ export function devAuthPlugin(): Plugin {
           }
 
           if (req.url === '/__dev-auth/verify-password' && req.method === 'POST') {
-            const found = getValidSession(req.headers.authorization)
+            const found = getValidSession(req.headers)
             if (!found) {
               return sendJson(res, 401, { error: 'Session expired. Please sign in again.' })
             }
@@ -231,7 +233,7 @@ export function devAuthPlugin(): Plugin {
           }
 
           if (req.url === '/__dev-auth/profile' && req.method === 'PATCH') {
-            const found = getValidSession(req.headers.authorization)
+            const found = getValidSession(req.headers)
             if (!found) {
               return sendJson(res, 401, { error: 'Session expired. Please sign in again.' })
             }
@@ -249,7 +251,7 @@ export function devAuthPlugin(): Plugin {
           }
 
           if (req.url === '/__dev-auth/change-password' && req.method === 'POST') {
-            const found = getValidSession(req.headers.authorization)
+            const found = getValidSession(req.headers)
             if (!found) {
               return sendJson(res, 401, { error: 'Session expired. Please sign in again.' })
             }

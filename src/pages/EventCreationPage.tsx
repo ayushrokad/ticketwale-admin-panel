@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { ImagePlus, Link2, Save } from 'lucide-react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ImagePlus, Link2, MapPin, Save } from 'lucide-react'
 import { OrganizerCreationLayout } from '@/components/layout/OrganizerCreationLayout'
 import { StateBanner } from '@/components/shared/StateBanner'
 import { Button } from '@/components/ui/button'
@@ -58,12 +58,24 @@ function toDatetimeLocal(iso: string): string {
 export function EventCreationPage() {
   const { eventId } = useParams<{ eventId?: string }>()
   const isEditMode = Boolean(eventId)
+  const draftStorageKey = eventId
+    ? `ticketwale.organizer.editEventDraft.${eventId}`
+    : 'ticketwale.organizer.createEventDraft'
   const navigate = useNavigate()
+  const location = useLocation()
   const { currentUser, events, createEvent, updateEvent } = useAppSession()
 
   const existingEvent = eventId ? events.find((e) => e.id === eventId) : undefined
 
   const [form, setForm] = useState<EventFormState>(() => {
+    try {
+      const saved = window.sessionStorage.getItem(draftStorageKey)
+      if (saved) {
+        return { ...DEFAULT_FORM, ...(JSON.parse(saved) as Partial<EventFormState>) }
+      }
+    } catch {
+      // Ignore corrupted draft
+    }
     if (isEditMode && existingEvent) {
       return {
         name: existingEvent.name,
@@ -84,12 +96,6 @@ export function EventCreationPage() {
         mainPreviewUrl: existingEvent.mainImageUrl || '',
       }
     }
-    try {
-      const saved = window.sessionStorage.getItem(DRAFT_STORAGE_KEY)
-      if (saved) return { ...DEFAULT_FORM, ...(JSON.parse(saved) as Partial<EventFormState>) }
-    } catch {
-      // Ignore corrupted draft
-    }
     return DEFAULT_FORM
   })
 
@@ -100,14 +106,39 @@ export function EventCreationPage() {
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!isEditMode && isDirty) {
+    const picked = (
+      location.state as {
+        pickedLocation?: {
+          locationLink?: string
+          address?: string
+          city?: string
+          state?: string
+          pinCode?: string
+        }
+      } | null
+    )?.pickedLocation
+    if (picked) {
+      setForm((prev) => ({
+        ...prev,
+        locationLink: picked.locationLink || prev.locationLink,
+        address: picked.address || prev.address,
+        city: picked.city || prev.city,
+        state: picked.state || prev.state,
+        pinCode: picked.pinCode || prev.pinCode,
+      }))
+      setIsDirty(true)
+    }
+  }, [location.state])
+
+  useEffect(() => {
+    if (isDirty) {
       try {
-        window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(form))
+        window.sessionStorage.setItem(draftStorageKey, JSON.stringify(form))
       } catch {
         // Ignore storage quota errors
       }
     }
-  }, [form, isEditMode, isDirty])
+  }, [form, isDirty, draftStorageKey])
 
   useEffect(() => {
     if (!isDirty) return
@@ -283,6 +314,7 @@ export function EventCreationPage() {
       return
     }
 
+    window.sessionStorage.removeItem(draftStorageKey)
     window.sessionStorage.removeItem(DRAFT_STORAGE_KEY)
     setIsDirty(false)
 
@@ -583,16 +615,33 @@ export function EventCreationPage() {
 
           <div>
             <Label htmlFor="create-loc-link">Location link (HTTPS)</Label>
-            <div className="relative">
-              <Link2 className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-tw-ink-muted" />
-              <Input
-                id="create-loc-link"
-                type="url"
-                placeholder="https://maps.google.com/..."
-                className="pl-10"
-                value={form.locationLink}
-                onChange={(e) => updateField('locationLink', e.target.value)}
-              />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="relative flex-1">
+                <Link2 className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-tw-ink-muted" />
+                <Input
+                  id="create-loc-link"
+                  type="url"
+                  placeholder="https://www.openstreetmap.org/..."
+                  className="pl-10"
+                  value={form.locationLink}
+                  onChange={(e) => updateField('locationLink', e.target.value)}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  try {
+                    window.sessionStorage.setItem(draftStorageKey, JSON.stringify(form))
+                  } catch {
+                    // Ignore storage quota error
+                  }
+                  navigate(isEditMode && eventId ? `/events/${eventId}/edit/location` : '/events/create/location')
+                }}
+              >
+                <MapPin className="h-4 w-4" />
+                Pick on Map
+              </Button>
             </div>
           </div>
         </section>

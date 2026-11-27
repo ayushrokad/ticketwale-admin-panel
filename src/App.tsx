@@ -1,12 +1,12 @@
 import React, { Suspense, lazy } from 'react'
 import { MotionConfig } from 'motion/react'
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { OrganizerManagementLayout } from '@/components/layout/OrganizerManagementLayout'
-import { StateBanner } from '@/components/shared/StateBanner'
-import { Button } from '@/components/ui/button'
 import { AppSessionProvider, useAppSession } from '@/context/AppSessionContext'
 import { canAccessModule, getRoleHomeRoute, ROLE_LABELS } from '@/lib/permissions'
+import { AccessDeniedPage } from '@/pages/AccessDeniedPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { SplashPage } from '@/pages/SplashPage'
 import type { AppModule, UserRole } from '@/types/ticketwale'
 
 const DashboardPage = lazy(() =>
@@ -30,6 +30,12 @@ const EventDetailsPage = lazy(() =>
 const EventCreationPage = lazy(() =>
   import('@/pages/EventCreationPage').then((m) => ({ default: m.EventCreationPage }))
 )
+const EventLocationPickerPage = lazy(() =>
+  import('@/pages/EventLocationPickerPage').then((m) => ({ default: m.EventLocationPickerPage }))
+)
+const EventZonesPage = lazy(() =>
+  import('@/pages/EventZonesPage').then((m) => ({ default: m.EventZonesPage }))
+)
 const ZoneCreationPage = lazy(() =>
   import('@/pages/ZoneCreationPage').then((m) => ({ default: m.ZoneCreationPage }))
 )
@@ -39,11 +45,26 @@ const ZoneDetailsPage = lazy(() =>
 const OrganizationPage = lazy(() =>
   import('@/pages/OrganizationPage').then((m) => ({ default: m.OrganizationPage }))
 )
+const TicketDetailsPage = lazy(() =>
+  import('@/pages/TicketDetailsPage').then((m) => ({ default: m.TicketDetailsPage }))
+)
 const OrdersPage = lazy(() =>
   import('@/pages/OrdersPage').then((m) => ({ default: m.OrdersPage }))
 )
+const OrderDetailsPage = lazy(() =>
+  import('@/pages/OrderDetailsPage').then((m) => ({ default: m.OrderDetailsPage }))
+)
 const NotificationsPage = lazy(() =>
   import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
+)
+const ManualVerificationPage = lazy(() =>
+  import('@/pages/ManualVerificationPage').then((m) => ({ default: m.ManualVerificationPage }))
+)
+const ProfilePage = lazy(() =>
+  import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+)
+const SettingsPage = lazy(() =>
+  import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 )
 const TeamPage = lazy(() =>
   import('@/pages/TeamPage').then((m) => ({ default: m.TeamPage }))
@@ -62,9 +83,6 @@ const ScannerPage = lazy(() =>
 )
 const ScanHistoryPage = lazy(() =>
   import('@/pages/SecondaryPages').then((m) => ({ default: m.ScanHistoryPage }))
-)
-const SettingsPage = lazy(() =>
-  import('@/pages/SecondaryPages').then((m) => ({ default: m.SettingsPage }))
 )
 
 function PageFallback() {
@@ -89,29 +107,6 @@ function RoleRedirect() {
   return <Navigate to={getRoleHomeRoute(currentUser.role)} replace />
 }
 
-function UnauthorizedState({ message }: { message: string }) {
-  const { currentUser } = useAppSession()
-  const navigate = useNavigate()
-  return (
-    <StateBanner
-      tone="error"
-      title="Unauthorized Access"
-      description={message}
-      action={
-        currentUser ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => navigate(getRoleHomeRoute(currentUser.role), { replace: true })}
-          >
-            Go to {ROLE_LABELS[currentUser.role]} Dashboard
-          </Button>
-        ) : null
-      }
-    />
-  )
-}
-
 function RequireRole({
   allowedRole,
   children,
@@ -123,7 +118,7 @@ function RequireRole({
   if (!currentUser) return <Navigate to="/login" replace />
   if (currentUser.role !== allowedRole) {
     return (
-      <UnauthorizedState
+      <AccessDeniedPage
         message={`Your role (${ROLE_LABELS[currentUser.role]}) is not authorized to open the ${ROLE_LABELS[allowedRole]} workspace.`}
       />
     )
@@ -142,7 +137,7 @@ function RequireModule({
   if (!currentUser) return <Navigate to="/login" replace />
   if (!canAccessModule(currentUser.role, module)) {
     return (
-      <UnauthorizedState
+      <AccessDeniedPage
         message={`Your current role (${ROLE_LABELS[currentUser.role]}) does not have permission to access this route.`}
       />
     )
@@ -156,15 +151,28 @@ export function App() {
       <AppSessionProvider>
         <BrowserRouter>
           <Routes>
+            {/* Page 1: Splash & Session Recovery Entry */}
+            <Route path="/" element={<SplashPage />} />
+            <Route path="/splash" element={<SplashPage />} />
             <Route path="/login" element={<LoginPage />} />
 
-            {/* Dedicated Full-Page Creation Layout (No Management Sidebar) */}
+            {/* Dedicated Full-Page Creation & Map Picker Layouts (No Management Sidebar) */}
             <Route
               path="/events/create"
               element={
                 <RequireAuth>
                   <RequireModule module="create_event">
                     <EventCreationPage />
+                  </RequireModule>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/events/create/location"
+              element={
+                <RequireAuth>
+                  <RequireModule module="create_event">
+                    <EventLocationPickerPage />
                   </RequireModule>
                 </RequireAuth>
               }
@@ -180,7 +188,27 @@ export function App() {
               }
             />
             <Route
+              path="/events/:eventId/edit/location"
+              element={
+                <RequireAuth>
+                  <RequireModule module="events">
+                    <EventLocationPickerPage />
+                  </RequireModule>
+                </RequireAuth>
+              }
+            />
+            <Route
               path="/events/:eventId/zones/create"
+              element={
+                <RequireAuth>
+                  <RequireModule module="zones">
+                    <ZoneCreationPage />
+                  </RequireModule>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/events/:eventId/zones/:zoneId/edit"
               element={
                 <RequireAuth>
                   <RequireModule module="zones">
@@ -192,14 +220,12 @@ export function App() {
 
             {/* Role-Aware Management Layout */}
             <Route
-              path="/"
               element={
                 <RequireAuth>
                   <OrganizerManagementLayout />
                 </RequireAuth>
               }
             >
-              <Route index element={<RoleRedirect />} />
               <Route path="dashboard" element={<RoleRedirect />} />
 
               <Route
@@ -235,6 +261,21 @@ export function App() {
                 }
               />
 
+              {/* Organization Setup & Existing Details */}
+              <Route
+                path="organizations/create"
+                element={
+                  <RequireModule module="organization_setup">
+                    <OrganizationPage />
+                  </RequireModule>
+                }
+              />
+              <Route
+                path="organization"
+                element={<Navigate to="/organizations/create" replace />}
+              />
+
+              {/* Events & Zones */}
               <Route
                 path="events"
                 element={
@@ -252,6 +293,14 @@ export function App() {
                 }
               />
               <Route
+                path="events/:eventId/zones"
+                element={
+                  <RequireModule module="zones">
+                    <EventZonesPage />
+                  </RequireModule>
+                }
+              />
+              <Route
                 path="events/:eventId/zones/:zoneId"
                 element={
                   <RequireModule module="zones">
@@ -259,14 +308,8 @@ export function App() {
                   </RequireModule>
                 }
               />
-              <Route
-                path="organization"
-                element={
-                  <RequireModule module="organization_setup">
-                    <OrganizationPage />
-                  </RequireModule>
-                }
-              />
+
+              {/* Commercial & Analytics */}
               <Route
                 path="analytics"
                 element={
@@ -284,6 +327,14 @@ export function App() {
                 }
               />
               <Route
+                path="tickets/:ticketId"
+                element={
+                  <Suspense fallback={<PageFallback />}>
+                    <TicketDetailsPage />
+                  </Suspense>
+                }
+              />
+              <Route
                 path="orders"
                 element={
                   <RequireModule module="orders">
@@ -292,18 +343,10 @@ export function App() {
                 }
               />
               <Route
-                path="notifications"
+                path="orders/:orderId"
                 element={
-                  <RequireModule module="notifications">
-                    <NotificationsPage />
-                  </RequireModule>
-                }
-              />
-              <Route
-                path="team"
-                element={
-                  <RequireModule module="team">
-                    <TeamPage />
+                  <RequireModule module="orders">
+                    <OrderDetailsPage />
                   </RequireModule>
                 }
               />
@@ -312,6 +355,16 @@ export function App() {
                 element={
                   <RequireModule module="free_tickets">
                     <FreeTicketsPage />
+                  </RequireModule>
+                }
+              />
+
+              {/* Team & Gate Operations */}
+              <Route
+                path="team"
+                element={
+                  <RequireModule module="team">
+                    <TeamPage />
                   </RequireModule>
                 }
               />
@@ -324,10 +377,40 @@ export function App() {
                 }
               />
               <Route
-                path="scan-history"
+                path="scanner/manual"
+                element={
+                  <RequireModule module="scanner">
+                    <ManualVerificationPage />
+                  </RequireModule>
+                }
+              />
+              <Route
+                path="scanner/history"
                 element={
                   <RequireModule module="scan_history">
                     <ScanHistoryPage />
+                  </RequireModule>
+                }
+              />
+              <Route
+                path="scan-history"
+                element={<Navigate to="/scanner/history" replace />}
+              />
+
+              {/* Account & Global Utilities */}
+              <Route
+                path="notifications"
+                element={
+                  <RequireModule module="notifications">
+                    <NotificationsPage />
+                  </RequireModule>
+                }
+              />
+              <Route
+                path="profile"
+                element={
+                  <RequireModule module="profile">
+                    <ProfilePage />
                   </RequireModule>
                 }
               />
@@ -339,8 +422,10 @@ export function App() {
                   </Suspense>
                 }
               />
+              <Route path="access-denied" element={<AccessDeniedPage />} />
             </Route>
-            <Route path="*" element={<Navigate to="/login" replace />} />
+
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </AppSessionProvider>

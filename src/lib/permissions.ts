@@ -28,11 +28,14 @@ export function getRoleHomeRoute(role: UserRole): string {
 export const ROLE_HIERARCHY_DESCRIPTIONS: Record<UserRole, string> = {
   ORGANIZER: 'Owns organization setup and the full event lifecycle.',
   ADMIN: 'Manages event operations and subordinate accounts.',
-  SUB_ADMIN: 'Coordinates Gate Staff and ticket validation operations.',
+  SUB_ADMIN: 'Coordinates Gate Staff, event assignments, and ticket validation operations.',
   GATE_STAFF: 'Scans attendee QR tickets and confirms venue entry.',
 }
 
-export const ROLE_MODULE_ACCESS: Record<UserRole, Partial<Record<AppModule, boolean | 'history_return'>>> = {
+export const ROLE_MODULE_ACCESS: Record<
+  UserRole,
+  Partial<Record<AppModule, boolean | 'history_return'>>
+> = {
   ORGANIZER: {
     dashboard: true,
     organization_setup: true,
@@ -48,6 +51,7 @@ export const ROLE_MODULE_ACCESS: Record<UserRole, Partial<Record<AppModule, bool
     scanner: false,
     scan_history: false,
     notifications: true,
+    profile: true,
     settings: true,
   },
   ADMIN: {
@@ -58,13 +62,14 @@ export const ROLE_MODULE_ACCESS: Record<UserRole, Partial<Record<AppModule, bool
     zones: true,
     tickets: true,
     orders: true,
-    analytics: false, // Hidden for Admin in current architecture
+    analytics: false, // Hidden for Admin in Ticketwale architecture
     team: true,
     assign_gate_staff: true,
     free_tickets: true,
     scanner: false,
     scan_history: false,
     notifications: true,
+    profile: true,
     settings: true,
   },
   SUB_ADMIN: {
@@ -77,11 +82,12 @@ export const ROLE_MODULE_ACCESS: Record<UserRole, Partial<Record<AppModule, bool
     orders: false,
     analytics: false,
     team: true,
-    assign_gate_staff: false, // Reconciled with GEMINI.md matrix: only Organizer and Admin assign Gate Staff
+    assign_gate_staff: true, // Reconciled per 53-page Figma specification & Task 19
     free_tickets: 'history_return',
     scanner: true,
     scan_history: true,
     notifications: true,
+    profile: true,
     settings: true,
   },
   GATE_STAFF: {
@@ -99,6 +105,7 @@ export const ROLE_MODULE_ACCESS: Record<UserRole, Partial<Record<AppModule, bool
     scanner: true,
     scan_history: true,
     notifications: true,
+    profile: true,
     settings: true,
   },
 }
@@ -137,29 +144,38 @@ export function canManageMember(actorRole: UserRole, targetRole: TeamMember['rol
   return getCreatableMemberRoles(actorRole).includes(targetRole)
 }
 
-export function hasBookingStarted(event: Pick<EventRecord, 'bookingStartsAt'>, now = new Date()): boolean {
+export function hasBookingStarted(
+  event: Pick<EventRecord, 'bookingStartsAt'>,
+  now = new Date()
+): boolean {
   return now.getTime() >= new Date(event.bookingStartsAt).getTime()
 }
 
 export function canEditEvent(role: UserRole, event: EventRecord, now = new Date()): boolean {
   if (!canAccessModule(role, 'events')) return false
-  // Event editing is hidden after booking starts
   return !hasBookingStarted(event, now)
 }
 
-export function canCreateZoneForEvent(role: UserRole, event: EventRecord, now = new Date()): boolean {
+export function canCreateZoneForEvent(
+  role: UserRole,
+  event: EventRecord,
+  now = new Date()
+): boolean {
   if (!canAccessModule(role, 'zones')) return false
-  // Zone creation is disabled after booking starts
   return !hasBookingStarted(event, now)
 }
 
-export function canPublishEvent(role: UserRole, event: Pick<EventRecord, 'zonesCount'>): boolean {
+export function canPublishEvent(
+  role: UserRole,
+  event: Pick<EventRecord, 'zonesCount'>
+): boolean {
   if (!canAccessModule(role, 'events')) return false
-  // Publishing requires at least one zone
   return event.zonesCount >= 1
 }
 
-export function canDeleteEvent(role: UserRole, event: Pick<EventRecord, 'zonesCount'>): boolean {
-  // Event deletion is Organizer-only and requires no zones
+export function canDeleteEvent(
+  role: UserRole,
+  event: Pick<EventRecord, 'zonesCount'>
+): boolean {
   return role === 'ORGANIZER' && event.zonesCount === 0
 }

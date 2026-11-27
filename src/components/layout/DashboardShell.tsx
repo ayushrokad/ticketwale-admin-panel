@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'motion/react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
+  BarChart3,
   CalendarDays,
   History,
   LayoutDashboard,
   QrCode,
-  Settings,
+  Receipt,
   Ticket,
+  UserCircle2,
   Users,
 } from 'lucide-react'
 import { AppHeader } from '@/components/layout/AppHeader'
@@ -65,28 +67,35 @@ export function DashboardShell() {
   const mobileNavItems = (() => {
     switch (currentUser.role) {
       case 'ORGANIZER':
+        return [
+          { label: 'Dashboard', to: homeRoute, icon: LayoutDashboard },
+          { label: 'Events', to: '/events', icon: CalendarDays },
+          { label: 'Analytics', to: '/analytics', icon: BarChart3 },
+          { label: 'Tickets', to: '/tickets', icon: Ticket },
+          { label: 'Profile', to: '/profile', icon: UserCircle2 },
+        ]
       case 'ADMIN':
         return [
-          { label: 'Home', to: homeRoute, icon: LayoutDashboard },
+          { label: 'Dashboard', to: homeRoute, icon: LayoutDashboard },
           { label: 'Events', to: '/events', icon: CalendarDays },
-          { label: 'Tickets', to: '/tickets', icon: Ticket },
-          { label: 'Team', to: '/team', icon: Users },
-          { label: 'Settings', to: '/settings', icon: Settings },
+          { label: 'Orders', to: '/orders', icon: Receipt },
+          { label: 'Sub Admins', to: '/team', icon: Users },
+          { label: 'Profile', to: '/profile', icon: UserCircle2 },
         ]
       case 'SUB_ADMIN':
         return [
-          { label: 'Home', to: homeRoute, icon: LayoutDashboard },
-          { label: 'Team', to: '/team', icon: Users },
+          { label: 'Dashboard', to: homeRoute, icon: LayoutDashboard },
           { label: 'Scanner', to: '/scanner', icon: QrCode },
-          { label: 'History', to: '/scan-history', icon: History },
-          { label: 'Settings', to: '/settings', icon: Settings },
+          { label: 'Gate Staff', to: '/team', icon: Users },
+          { label: 'History', to: '/scanner/history', icon: History },
+          { label: 'Profile', to: '/profile', icon: UserCircle2 },
         ]
       case 'GATE_STAFF':
         return [
-          { label: 'Home', to: homeRoute, icon: LayoutDashboard },
+          { label: 'Dashboard', to: homeRoute, icon: LayoutDashboard },
           { label: 'Scanner', to: '/scanner', icon: QrCode },
-          { label: 'History', to: '/scan-history', icon: History },
-          { label: 'Settings', to: '/settings', icon: Settings },
+          { label: 'History', to: '/scanner/history', icon: History },
+          { label: 'Profile', to: '/profile', icon: UserCircle2 },
         ]
     }
   })()

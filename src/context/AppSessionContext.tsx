@@ -34,6 +34,7 @@ import {
   type UpdateZonePayload,
 } from '@/services/ticketwaleApi'
 import type {
+  AnalyticsOverview,
   DashboardMetrics,
   EventRecord,
   EventZone,
@@ -65,13 +66,6 @@ interface StoredSession {
   expiresAt: number
 }
 
-export interface ActionResult<T = unknown> {
-  ok: boolean
-  data?: T
-  error?: string
-  message?: string
-}
-
 interface AppSessionContextValue {
   currentUser: UserProfile | null
   sessionExpiresAt: number | null
@@ -81,6 +75,7 @@ interface AppSessionContextValue {
   setDemoMode: (enabled: boolean) => void
   isOnline: boolean
   organization: Organization | null
+  organizationLoading: boolean
   events: EventRecord[]
   zones: EventZone[]
   teamMembers: TeamMember[]
@@ -89,10 +84,16 @@ interface AppSessionContextValue {
   allocations: FreeTicketAllocation[]
   scanHistory: ScanHistoryRecord[]
   notifications: NotificationItem[]
+  analyticsOverview: AnalyticsOverview | null
   metrics: DashboardMetrics | null
   dashboardStatus: FetchStatus
   dashboardError: string | null
   retryFetch: () => Promise<void>
+  verifyStoredSession: () => Promise<{
+    state: 'signed_out' | 'valid' | 'expired' | 'offline_error'
+    user?: UserProfile
+    hasOrganization?: boolean
+  }>
   login: (
     identifier: string,
     password: string,
@@ -107,7 +108,7 @@ interface AppSessionContextValue {
   ) => Promise<{ ok: boolean; user?: UserProfile; error?: string }>
   logout: () => Promise<void>
   saveOrganization: (
-    payload: OrganizationPayload & { logoUrl?: string }
+    payload: OrganizationPayload & { logoFile?: File; logoUrl?: string }
   ) => Promise<{ ok: boolean; organization?: Organization; error?: string }>
   lookupOrganization: () => Promise<Organization | null>
   createEvent: (
@@ -125,7 +126,11 @@ interface AppSessionContextValue {
     zoneId: string,
     updates: UpdateZonePayload
   ) => Promise<{ ok: boolean; error?: string }>
-  deleteZone: (eventId: string, zoneId: string) => Promise<{ ok: boolean; error?: string }>
+  deleteZone: (
+    eventId: string,
+    zoneId: string,
+    actorPassword?: string
+  ) => Promise<{ ok: boolean; error?: string }>
   addCategoryToZone: (
     eventId: string,
     zoneId: string,
@@ -171,6 +176,7 @@ interface AppSessionContextValue {
   revertFreeAllocation: (allocationId: string) => Promise<{ ok: boolean; error?: string }>
   markNotificationRead: (id: string) => Promise<void>
   markAllNotificationsRead: () => Promise<void>
+  pushNotification: (n: Omit<NotificationItem, 'id' | 'createdAt' | 'read'>) => void
 }
 
 const AppSessionContext = createContext<AppSessionContextValue | null>(null)
@@ -236,10 +242,12 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
           id: initialAuth.session.user.organizationId,
           name: initialAuth.session.user.organizationName,
           supportEmail: 'support@ticketwale.live',
+          status: 'ACTIVE',
           createdAt: new Date().toISOString(),
         }
       : null
   })
+  const [organizationLoading, setOrganizationLoading] = useState(false)
 
   const [events, setEvents] = useState<EventRecord[]>(() => {
     if (!initialAuth.session?.user || backendConfigured) return []
@@ -276,6 +284,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     const fallback = IS_DEV_DEMO_ENABLED ? DEV_DEMO_NOTIFICATIONS : []
     return readStoredValue<NotificationItem[]>(NOTIFICATIONS_STORAGE_KEY, fallback)
   })
+  const [analyticsOverview, setAnalyticsOverview] = useState<AnalyticsOverview | null>(null)
   const [scanHistory, setScanHistory] = useState<ScanHistoryRecord[]>([])
   const [dashboardStatus, setDashboardStatus] = useState<FetchStatus>('ready')
   const [dashboardError, setDashboardError] = useState<string | null>(null)
@@ -303,38 +312,90 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
   }, [authToken])
 
   useEffect(() => {
-    setApiUnauthorizedHandler(() => expireSession('Your authentication token expired. Please sign in again.'))
+    setApiUnauthorizedHandler(() =>
+      expireSession('Your authentication token expired. Please sign in again.')
+    )
     return () => setApiUnauthorizedHandler(null)
   }, [expireSession])
 
-  // Verify stored dev token against Vite dev-auth middleware on startup
-  useEffect(() => {
-    if (backendConfigured || !import.meta.env.DEV || !authToken || !currentUser) return
-    let active = true
-    void fetch('/__dev-auth/session', {
-      headers: { Authorization: `Bearer ${authToken}` },
-    })
-      .then(async (res) => {
-        if (!active) return
+  const verifyStoredSession: AppSessionContextValue['verifyStoredSession'] = useCallback(async () => {
+    const { session, expired } = readStoredAuthSession()
+    if (expired) {
+      expireSession('Your previous session expired. Please sign in again.')
+      return { state: 'expired' }
+    }
+    if (!session) {
+      return { state: 'signed_out' }
+    }
+    if (!isOnline) {
+      return { state: 'offline_error' }
+    }
+
+    setApiAuthToken(session.token)
+    if (backendConfigured) {
+      try {
+        const res = await ticketwaleApi.auth.getSession()
+        setCurrentUser(res.user)
+        setAuthToken(session.token)
+        let hasOrg = Boolean(res.user.organizationName)
+        if (res.user.role === 'ORGANIZER') {
+          const org = await ticketwaleApi.organizations.getOne().catch(() => null)
+          if (org) {
+            setOrganization(org)
+            hasOrg = true
+          } else {
+            hasOrg = false
+          }
+        }
+        return { state: 'valid', user: res.user, hasOrganization: hasOrg }
+      } catch {
+        expireSession('Session could not be validated. Please sign in again.')
+        return { state: 'expired' }
+      }
+    }
+
+    if (import.meta.env.DEV) {
+      try {
+        const res = await fetch('/__dev-auth/session', {
+          headers: { jwt: session.token },
+        })
         if (res.status === 401) {
           expireSession('Previous dev session is no longer active. Please sign in again.')
-          return
+          return { state: 'expired' }
         }
         if (res.ok) {
           const data = (await res.json()) as { user?: UserProfile; expiresAt?: number }
-          if (data.user) {
-            setCurrentUser(data.user)
-          }
-          if (typeof data.expiresAt === 'number') {
-            setSessionExpiresAt(data.expiresAt)
+          const resolvedUser = data.user ?? session.user
+          setCurrentUser(resolvedUser)
+          setAuthToken(session.token)
+          if (typeof data.expiresAt === 'number') setSessionExpiresAt(data.expiresAt)
+          const existingOrg = readStoredValue<Organization | null>(
+            ORG_STORAGE_KEY,
+            IS_DEV_DEMO_ENABLED ? DEV_DEMO_ORGANIZATION : null
+          )
+          setOrganization(existingOrg)
+          return {
+            state: 'valid',
+            user: resolvedUser,
+            hasOrganization: Boolean(existingOrg),
           }
         }
-      })
-      .catch(() => undefined)
-    return () => {
-      active = false
+      } catch {
+        return { state: 'offline_error' }
+      }
     }
-    // Only check initial token mount/restoration
+
+    return {
+      state: 'valid',
+      user: session.user,
+      hasOrganization: Boolean(organization || session.user.organizationName),
+    }
+  }, [backendConfigured, expireSession, isOnline, organization])
+
+  // Verify initial session on mount without forcing splash redirect
+  useEffect(() => {
+    if (backendConfigured || !import.meta.env.DEV || !authToken || !currentUser) return
+    void verifyStoredSession()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -344,6 +405,8 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       try {
         if (organization) {
           window.localStorage.setItem(ORG_STORAGE_KEY, JSON.stringify(organization))
+        } else {
+          window.localStorage.removeItem(ORG_STORAGE_KEY)
         }
         window.localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events))
         window.localStorage.setItem(ZONES_STORAGE_KEY, JSON.stringify(zones))
@@ -369,7 +432,6 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     currentUser,
   ])
 
-  // Enforce session expiration check automatically
   useEffect(() => {
     if (!sessionExpiresAt || !currentUser) return
     const checkExpiry = () => {
@@ -441,29 +503,70 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     setDashboardStatus('loading')
     setDashboardError(null)
     try {
-      const [eventsRes, teamRes, orgRes, ticketsRes, ordersRes, allocRes, historyRes, notifRes] =
-        await Promise.allSettled([
-          ticketwaleApi.events.list(),
-          ticketwaleApi.team.list(),
-          ticketwaleApi.organizations.lookup(),
-          ticketwaleApi.tickets.list(),
-          ticketwaleApi.orders.list(),
-          ticketwaleApi.freeTickets.list(),
-          ticketwaleApi.scanHistory.list(),
-          ticketwaleApi.notifications.list(),
-        ])
+      const [
+        eventsRes,
+        teamRes,
+        assignRes,
+        orgRes,
+        ticketsRes,
+        analyticsRes,
+        ordersRes,
+        allocRes,
+        historyRes,
+        notifRes,
+      ] = await Promise.allSettled([
+        ticketwaleApi.events.getAll(),
+        ticketwaleApi.team.getAllSub(),
+        ticketwaleApi.team.getAssignments(),
+        ticketwaleApi.organizations.getOne(),
+        ticketwaleApi.tickets.getAllOrganizerTickets(),
+        ticketwaleApi.analytics.getOverview(),
+        ticketwaleApi.orders.list(),
+        ticketwaleApi.freeTickets.list(),
+        ticketwaleApi.scanHistory.list(),
+        ticketwaleApi.notifications.list(),
+      ])
 
       if (eventsRes.status === 'rejected') {
         throw eventsRes.reason
       }
 
       const liveEvents = eventsRes.value
-      setEvents(liveEvents)
 
-      // Fetch zones for each loaded event concurrently
+      // Merge staff assignment records when available
+      if (teamRes.status === 'fulfilled') {
+        const assignRows = assignRes.status === 'fulfilled' ? assignRes.value : []
+        const enrichedMembers = teamRes.value.map((m) => {
+          const memberAssigns = assignRows.filter((a) => a.staffId === m.id)
+          if (memberAssigns.length === 0) return m
+          return {
+            ...m,
+            assignedEventIds: Array.from(new Set(memberAssigns.map((a) => a.eventId))),
+            assignmentRecords: memberAssigns.map((a) => ({
+              assignmentId: a.assignmentId,
+              eventId: a.eventId,
+              assignedAt: a.assignedAt,
+            })),
+          }
+        })
+        setTeamMembers(enrichedMembers)
+      }
+
+      if (assignRes.status === 'fulfilled') {
+        const assignRows = assignRes.value
+        setEvents(
+          liveEvents.map((e) => {
+            const matched = assignRows.filter((a) => a.eventId === e.id).map((a) => a.staffId)
+            return matched.length > 0 ? { ...e, assignedGateStaffIds: matched } : e
+          })
+        )
+      } else {
+        setEvents(liveEvents)
+      }
+
       if (liveEvents.length > 0) {
         const zoneResults = await Promise.allSettled(
-          liveEvents.map((e) => ticketwaleApi.zones.listByEvent(e.id))
+          liveEvents.map((e) => ticketwaleApi.zones.getAllByEvent(e.id))
         )
         const mergedZones: EventZone[] = []
         for (const zr of zoneResults) {
@@ -474,9 +577,9 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         setZones([])
       }
 
-      if (teamRes.status === 'fulfilled') setTeamMembers(teamRes.value)
-      if (orgRes.status === 'fulfilled' && orgRes.value) setOrganization(orgRes.value)
+      if (orgRes.status === 'fulfilled') setOrganization(orgRes.value)
       if (ticketsRes.status === 'fulfilled') setTickets(ticketsRes.value)
+      if (analyticsRes.status === 'fulfilled') setAnalyticsOverview(analyticsRes.value)
       if (ordersRes.status === 'fulfilled') setOrders(ordersRes.value)
       if (allocRes.status === 'fulfilled') setAllocations(allocRes.value)
       if (historyRes.status === 'fulfilled') setScanHistory(historyRes.value)
@@ -533,6 +636,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
                 id: res.user.organizationId,
                 name: res.user.organizationName,
                 supportEmail: 'support@ticketwale.live',
+                status: 'ACTIVE',
                 createdAt: new Date().toISOString(),
               }
             : null
@@ -648,7 +752,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${authToken}`,
+            jwt: authToken,
           },
           body: JSON.stringify({ currentPassword, newPassword }),
         })
@@ -700,7 +804,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${authToken}`,
+            jwt: authToken,
           },
           body: JSON.stringify(payload),
         })
@@ -734,7 +838,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     } else if (import.meta.env.DEV && authToken) {
       await fetch('/__dev-auth/logout', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${authToken}` },
+        headers: { jwt: authToken },
       }).catch(() => undefined)
     }
     clearAuthStorage()
@@ -750,20 +854,25 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     setAllocations([])
     setScanHistory([])
     setNotifications([])
+    setAnalyticsOverview(null)
     setDashboardError(null)
   }
 
   const lookupOrganization = async () => {
-    if (backendConfigured) {
-      try {
-        const org = await ticketwaleApi.organizations.lookup()
+    if (!currentUser) return null
+    setOrganizationLoading(true)
+    try {
+      if (backendConfigured) {
+        const org = await ticketwaleApi.organizations.getOne()
         setOrganization(org)
         return org
-      } catch {
-        return organization
       }
+      return organization
+    } catch {
+      return organization
+    } finally {
+      setOrganizationLoading(false)
     }
-    return organization
   }
 
   const saveOrganization: AppSessionContextValue['saveOrganization'] = async (payload) => {
@@ -771,22 +880,30 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       return { ok: false, error: 'Only an Organizer can configure organization settings.' }
     }
     const trimmedName = payload.name.trim()
-    const trimmedEmail = payload.supportEmail.trim()
-    if (!trimmedName || !trimmedEmail) {
-      return { ok: false, error: 'Organization name and support email are required.' }
+    const cleanPhone = (payload.phone || payload.supportPhone || '').replace(/\s+/g, '')
+    if (!trimmedName) {
+      return { ok: false, error: 'Organization name is required.' }
     }
-    if (payload.supportPhone && !/^[+\d\s()-]{7,20}$/.test(payload.supportPhone.trim())) {
-      return { ok: false, error: 'Enter a valid support phone number.' }
+    if (cleanPhone && !/^(?:\+91)?[6-9]\d{9}$/.test(cleanPhone)) {
+      return { ok: false, error: 'Enter a valid 10-digit Indian mobile number.' }
     }
 
     if (backendConfigured) {
       try {
-        const saved = organization
-          ? await ticketwaleApi.organizations.update(organization.id, payload)
-          : await ticketwaleApi.organizations.create(payload)
-        setOrganization(saved)
-        setCurrentUser((prev) => (prev ? { ...prev, organizationName: saved.name } : prev))
-        return { ok: true, organization: saved }
+        // Step 1: Create organization first (never upload logo prematurely before org exists)
+        const createdOrg = await ticketwaleApi.organizations.create(payload)
+        let finalOrg = createdOrg
+        // Step 2: Upload logo after org record exists
+        if (payload.logoFile) {
+          const uploadRes = await ticketwaleApi.organizations.uploadLogo(
+            payload.logoFile,
+            createdOrg.id
+          )
+          finalOrg = { ...createdOrg, logoUrl: uploadRes.logoUrl || uploadRes.url }
+        }
+        setOrganization(finalOrg)
+        setCurrentUser((prev) => (prev ? { ...prev, organizationName: finalOrg.name } : prev))
+        return { ok: true, organization: finalOrg }
       } catch (err) {
         return {
           ok: false,
@@ -798,11 +915,16 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     const nextOrg: Organization = {
       id: organization?.id ?? `org-${Date.now()}`,
       name: trimmedName,
-      supportEmail: trimmedEmail,
-      supportPhone: payload.supportPhone?.trim() || '',
+      contactPerson: payload.contactPerson?.trim() || currentUser.name,
+      phone: cleanPhone || undefined,
+      termsAndConditions: payload.termsAndConditions?.trim() || '',
+      notes: payload.notes?.trim() || '',
+      supportEmail: payload.supportEmail.trim() || 'support@ticketwale.live',
+      supportPhone: payload.phone?.trim() || payload.supportPhone?.trim() || '',
       city: payload.city?.trim() || '',
       description: payload.description?.trim() || '',
       logoUrl: payload.logoUrl ?? organization?.logoUrl,
+      status: 'ACTIVE',
       createdAt: organization?.createdAt ?? new Date().toISOString(),
     }
     setOrganization(nextOrg)
@@ -882,7 +1004,6 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     const nextEvent: EventRecord = { ...target, ...updates }
     setEvents((prev) => prev.map((e) => (e.id === eventId ? nextEvent : e)))
 
-    // Propagate inherited booking window updates to all child zones automatically
     if (updates.bookingStartsAt || updates.bookingEndsAt) {
       setZones((prev) =>
         prev.map((z) =>
@@ -1041,7 +1162,8 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         error: `Capacity cannot be less than sold + held tickets (${zone.sold + zone.hold}).`,
       }
     }
-    const totalCatQty = zone.categories.reduce((s, c) => s + c.totalQuantity, 0)
+    const cats = updates.categories ?? zone.categories
+    const totalCatQty = cats.reduce((s, c) => s + c.totalQuantity, 0)
     if (nextCapacity < totalCatQty) {
       return {
         ok: false,
@@ -1051,7 +1173,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     if (backendConfigured) {
       try {
-        await ticketwaleApi.zones.update(eventId, zoneId, updates)
+        await ticketwaleApi.zones.update(zoneId, updates)
         await fetchLiveWorkspaceData()
         return { ok: true }
       } catch (err) {
@@ -1070,19 +1192,26 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
               description: updates.description?.trim() ?? z.description,
               capacity: nextCapacity,
               available: nextCapacity - z.sold - z.hold,
+              categories: cats,
             }
           : z
       )
     )
     if (capDelta !== 0) {
       setEvents((prev) =>
-        prev.map((e) => (e.id === eventId ? { ...e, totalCapacity: Math.max(0, e.totalCapacity + capDelta) } : e))
+        prev.map((e) =>
+          e.id === eventId ? { ...e, totalCapacity: Math.max(0, e.totalCapacity + capDelta) } : e
+        )
       )
     }
     return { ok: true }
   }
 
-  const deleteZone: AppSessionContextValue['deleteZone'] = async (eventId, zoneId) => {
+  const deleteZone: AppSessionContextValue['deleteZone'] = async (
+    eventId,
+    zoneId,
+    actorPassword
+  ) => {
     if (!currentUser || !canAccessModule(currentUser.role, 'zones')) {
       return { ok: false, error: 'Unauthorized to delete zones.' }
     }
@@ -1090,15 +1219,31 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     const event = events.find((e) => e.id === eventId)
     if (!zone || !event) return { ok: false, error: 'Zone not found.' }
     if (zone.sold > 0) {
-      return {
-        ok: false,
-        error: 'Cannot delete a zone that already has sold tickets.',
+      return { ok: false, error: 'Cannot delete a zone that already has sold tickets.' }
+    }
+    if (actorPassword !== undefined) {
+      if (!actorPassword.trim()) {
+        return { ok: false, error: 'Manager password confirmation is required to delete a zone.' }
+      }
+      if (!backendConfigured && import.meta.env.DEV && authToken) {
+        try {
+          const verifyRes = await fetch('/__dev-auth/verify-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', jwt: authToken },
+            body: JSON.stringify({ password: actorPassword }),
+          })
+          if (!verifyRes.ok) {
+            return { ok: false, error: 'Incorrect confirmation password.' }
+          }
+        } catch {
+          return { ok: false, error: 'Unable to verify confirmation password.' }
+        }
       }
     }
 
     if (backendConfigured) {
       try {
-        await ticketwaleApi.zones.delete(eventId, zoneId)
+        await ticketwaleApi.zones.delete(zoneId)
         await fetchLiveWorkspaceData()
         return { ok: true }
       } catch (err) {
@@ -1141,27 +1286,17 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       }
     }
 
-    if (backendConfigured) {
-      try {
-        await ticketwaleApi.categories.create(zoneId, payload)
-        await fetchLiveWorkspaceData()
-        return { ok: true }
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : 'Failed to create category.' }
-      }
-    }
-
-    const newCat = {
-      ...payload,
-      id: `cat-${Date.now()}`,
-      zoneId,
-      soldQuantity: 0,
-      holdQuantity: 0,
-    }
-    setZones((prev) =>
-      prev.map((z) => (z.id === zoneId ? { ...z, categories: [...z.categories, newCat] } : z))
-    )
-    return { ok: true }
+    const nextCategories = [
+      ...zone.categories,
+      {
+        ...payload,
+        id: `cat-${Date.now()}`,
+        zoneId,
+        soldQuantity: 0,
+        holdQuantity: 0,
+      },
+    ]
+    return updateZone(eventId, zoneId, { categories: nextCategories })
   }
 
   const updateCategoryInZone: AppSessionContextValue['updateCategoryInZone'] = async (
@@ -1184,37 +1319,10 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
         error: `Category quantity cannot be less than sold + held (${cat.soldQuantity + cat.holdQuantity}).`,
       }
     }
-    const otherQty = zone.categories
-      .filter((c) => c.id !== categoryId)
-      .reduce((s, c) => s + c.totalQuantity, 0)
-    if (otherQty + nextQty > zone.capacity) {
-      return {
-        ok: false,
-        error: `Combined category quantities (${otherQty + nextQty}) exceed zone capacity (${zone.capacity}).`,
-      }
-    }
-
-    if (backendConfigured) {
-      try {
-        await ticketwaleApi.categories.update(zoneId, categoryId, payload)
-        await fetchLiveWorkspaceData()
-        return { ok: true }
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : 'Failed to update category.' }
-      }
-    }
-
-    setZones((prev) =>
-      prev.map((z) =>
-        z.id === zoneId
-          ? {
-              ...z,
-              categories: z.categories.map((c) => (c.id === categoryId ? { ...c, ...payload } : c)),
-            }
-          : z
-      )
+    const nextCategories = zone.categories.map((c) =>
+      c.id === categoryId ? { ...c, ...payload } : c
     )
-    return { ok: true }
+    return updateZone(eventId, zoneId, { categories: nextCategories })
   }
 
   const deleteCategoryFromZone: AppSessionContextValue['deleteCategoryFromZone'] = async (
@@ -1231,32 +1339,21 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     if (cat.soldQuantity > 0) {
       return { ok: false, error: 'Cannot delete a category with sold tickets.' }
     }
-
-    if (backendConfigured) {
-      try {
-        await ticketwaleApi.categories.delete(zoneId, categoryId)
-        await fetchLiveWorkspaceData()
-        return { ok: true }
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : 'Failed to delete category.' }
-      }
+    if (zone.categories.length <= 1) {
+      return { ok: false, error: 'At least one ticket category is required per zone.' }
     }
-
-    setZones((prev) =>
-      prev.map((z) =>
-        z.id === zoneId
-          ? { ...z, categories: z.categories.filter((c) => c.id !== categoryId) }
-          : z
-      )
-    )
-    return { ok: true }
+    const nextCategories = zone.categories.filter((c) => c.id !== categoryId)
+    return updateZone(eventId, zoneId, { categories: nextCategories })
   }
 
   const createMember: AppSessionContextValue['createMember'] = async (payload) => {
     if (!currentUser) return { ok: false, error: 'Not signed in.' }
     const allowed = getCreatableMemberRoles(currentUser.role)
     if (!allowed.includes(payload.role)) {
-      return { ok: false, error: `Your role (${currentUser.role}) cannot create ${payload.role} accounts.` }
+      return {
+        ok: false,
+        error: `Your role (${currentUser.role}) cannot create ${payload.role} accounts.`,
+      }
     }
     const duplicate = teamMembers.some(
       (m) => m.email.toLowerCase() === payload.email.trim().toLowerCase()
@@ -1267,7 +1364,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     if (backendConfigured) {
       try {
-        const created = await ticketwaleApi.team.create(payload)
+        const created = await ticketwaleApi.team.createSub(payload)
         await fetchLiveWorkspaceData()
         return { ok: true, member: created }
       } catch (err) {
@@ -1279,9 +1376,12 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       id: `mem-${Date.now()}`,
       name: payload.name.trim(),
       email: payload.email.trim().toLowerCase(),
-      phone: payload.phone.trim().startsWith('+') ? payload.phone.trim() : `+91 ${payload.phone.trim()}`,
+      phone: payload.phone.trim().startsWith('+')
+        ? payload.phone.trim()
+        : `+91 ${payload.phone.trim()}`,
       role: payload.role,
       assignedEventIds: [],
+      assignmentRecords: [],
       createdAt: new Date().toISOString(),
       createdByRole: currentUser.role,
     }
@@ -1305,7 +1405,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     if (backendConfigured) {
       try {
-        await ticketwaleApi.team.updatePassword(memberId, newPassword)
+        await ticketwaleApi.team.changeSubPassword(memberId, newPassword)
         return { ok: true }
       } catch (err) {
         return {
@@ -1331,7 +1431,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     if (backendConfigured) {
       try {
-        await ticketwaleApi.team.deleteWithPassword(memberId, actorPassword)
+        await ticketwaleApi.team.deleteSub(memberId, actorPassword)
         await fetchLiveWorkspaceData()
         return { ok: true }
       } catch (err) {
@@ -1342,14 +1442,13 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       }
     }
 
-    // Verify logged-in user's real password via dev-auth endpoint when running dev server
     if (import.meta.env.DEV && authToken) {
       try {
         const res = await fetch('/__dev-auth/verify-password', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${authToken}`,
+            jwt: authToken,
           },
           body: JSON.stringify({ password: actorPassword }),
         })
@@ -1377,7 +1476,10 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     eventId
   ) => {
     if (!currentUser || !canAccessModule(currentUser.role, 'assign_gate_staff')) {
-      return { ok: false, error: 'Only Organizer or Admin can assign Gate Staff to events.' }
+      return {
+        ok: false,
+        error: 'Only Organizer, Admin, or Sub Admin can assign Gate Staff to events.',
+      }
     }
     const member = teamMembers.find((m) => m.id === memberId)
     const event = events.find((e) => e.id === eventId)
@@ -1394,7 +1496,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     if (backendConfigured) {
       try {
-        await ticketwaleApi.team.assignEvent(memberId, eventId)
+        await ticketwaleApi.team.assignStaff(memberId, eventId)
         await fetchLiveWorkspaceData()
         return { ok: true }
       } catch (err) {
@@ -1402,9 +1504,21 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       }
     }
 
+    const newRecord = {
+      assignmentId: `asgn-${Date.now()}`,
+      eventId,
+      assignedAt: new Date().toISOString(),
+    }
+
     setTeamMembers((prev) =>
       prev.map((m) =>
-        m.id === memberId ? { ...m, assignedEventIds: [...m.assignedEventIds, eventId] } : m
+        m.id === memberId
+          ? {
+              ...m,
+              assignedEventIds: [...m.assignedEventIds, eventId],
+              assignmentRecords: [...(m.assignmentRecords ?? []), newRecord],
+            }
+          : m
       )
     )
     setEvents((prev) =>
@@ -1420,12 +1534,21 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     eventId
   ) => {
     if (!currentUser || !canAccessModule(currentUser.role, 'assign_gate_staff')) {
-      return { ok: false, error: 'Only Organizer or Admin can remove Gate Staff assignments.' }
+      return {
+        ok: false,
+        error: 'Only Organizer, Admin, or Sub Admin can remove Gate Staff assignments.',
+      }
     }
+
+    const member = teamMembers.find((m) => m.id === memberId)
+    const assignmentRecord = member?.assignmentRecords?.find((r) => r.eventId === eventId)
 
     if (backendConfigured) {
       try {
-        await ticketwaleApi.team.removeAssignment(memberId, eventId)
+        if (!assignmentRecord) {
+          throw new Error('Assignment ID missing; reload assignments first.')
+        }
+        await ticketwaleApi.team.deleteAssignment(assignmentRecord.assignmentId)
         await fetchLiveWorkspaceData()
         return { ok: true }
       } catch (err) {
@@ -1436,7 +1559,11 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     setTeamMembers((prev) =>
       prev.map((m) =>
         m.id === memberId
-          ? { ...m, assignedEventIds: m.assignedEventIds.filter((id) => id !== eventId) }
+          ? {
+              ...m,
+              assignedEventIds: m.assignedEventIds.filter((id) => id !== eventId),
+              assignmentRecords: (m.assignmentRecords ?? []).filter((r) => r.eventId !== eventId),
+            }
           : m
       )
     )
@@ -1461,10 +1588,16 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     }
 
     if (recipient.role === 'GATE_STAFF') {
-      return { ok: false, error: 'Complimentary ticket allocations target Admin or Sub Admin accounts.' }
+      return {
+        ok: false,
+        error: 'Complimentary ticket allocations target Admin or Sub Admin accounts.',
+      }
     }
     if (currentUser.role === 'ADMIN' && recipient.role !== 'SUB_ADMIN') {
-      return { ok: false, error: 'Admin accounts can allocate complimentary tickets to Sub Admins only.' }
+      return {
+        ok: false,
+        error: 'Admin accounts can allocate complimentary tickets to Sub Admins only.',
+      }
     }
     if (!Number.isFinite(payload.quantity) || payload.quantity <= 0) {
       return { ok: false, error: 'Allocation quantity must be greater than 0.' }
@@ -1635,6 +1768,18 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
   }
 
+  const pushNotification: AppSessionContextValue['pushNotification'] = (n) => {
+    setNotifications((prev) => [
+      {
+        ...n,
+        id: `notif-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        read: false,
+      },
+      ...prev,
+    ])
+  }
+
   const metrics: DashboardMetrics | null = useMemo(() => {
     if (!backendConfigured && events.length === 0) {
       return null
@@ -1646,15 +1791,18 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
       revenue: events.reduce((acc, e) => acc + e.revenue, 0),
       ticketsSold: events.reduce((acc, e) => acc + e.ticketsSold, 0),
       activeEvents: events.filter((e) => e.status === 'PUBLISHED').length,
-      todaysCheckIns: scanHistory.filter((s) => s.status === 'CONFIRMED').length,
-      checkedIn: scanHistory.filter((s) => s.status === 'CONFIRMED').length,
+      todaysCheckIns: scanHistory.filter((s) => s.status === 'CONFIRMED' || s.status === 'VALID')
+        .length,
+      checkedIn: scanHistory.filter((s) => s.status === 'CONFIRMED' || s.status === 'VALID').length,
       totalTickets: tickets.length || events.reduce((acc, e) => acc + e.ticketsSold, 0),
       pendingCheckIns: Math.max(
         0,
         (tickets.length || events.reduce((acc, e) => acc + e.ticketsSold, 0)) -
-          scanHistory.filter((s) => s.status === 'CONFIRMED').length
+          scanHistory.filter((s) => s.status === 'CONFIRMED' || s.status === 'VALID').length
       ),
-      invalidScans: scanHistory.filter((s) => s.status === 'REJECTED').length,
+      invalidScans: scanHistory.filter(
+        (s) => s.status === 'INVALID' || s.status === 'REJECTED'
+      ).length,
     }
   }, [backendConfigured, isDemoMode, events, tickets.length, scanHistory])
 
@@ -1667,6 +1815,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     setDemoMode,
     isOnline,
     organization,
+    organizationLoading,
     events,
     zones,
     teamMembers,
@@ -1675,10 +1824,12 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     allocations,
     scanHistory,
     notifications,
+    analyticsOverview,
     metrics,
     dashboardStatus,
     dashboardError,
     retryFetch: fetchLiveWorkspaceData,
+    verifyStoredSession,
     login,
     changeOwnPassword,
     updateOwnProfile,
@@ -1705,6 +1856,7 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
     revertFreeAllocation,
     markNotificationRead,
     markAllNotificationsRead,
+    pushNotification,
   }
 
   return <AppSessionContext.Provider value={value}>{children}</AppSessionContext.Provider>

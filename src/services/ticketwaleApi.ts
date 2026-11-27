@@ -8,6 +8,7 @@ import type {
   OrderRecord,
   Organization,
   ScanHistoryRecord,
+  StaffAssignmentRecord,
   TeamMember,
   TicketCategory,
   TicketInventoryItem,
@@ -17,11 +18,11 @@ import type {
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ?? ''
 
-let currentBearerToken: string | null = null
+let currentJwtToken: string | null = null
 let onUnauthorizedCallback: (() => void) | null = null
 
 export function setApiAuthToken(token: string | null) {
-  currentBearerToken = token
+  currentJwtToken = token
 }
 
 export function setApiUnauthorizedHandler(handler: (() => void) | null) {
@@ -36,17 +37,21 @@ export function getApiBaseUrl(): string {
   return API_BASE_URL
 }
 
+/**
+ * Ticketwale API transport per Figma handoff specification:
+ * Passes decrypted login token inside the custom `jwt` HTTP header.
+ */
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   if (!isBackendConfigured()) {
     throw new Error(
-      'Backend API URL is not configured (VITE_API_BASE_URL). Running in local/dev workspace mode.'
+      'Backend service URL is not configured (VITE_API_BASE_URL). Running in isolated local workspace mode.'
     )
   }
 
   const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData
   const headers: Record<string, string> = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-    ...(currentBearerToken ? { Authorization: `Bearer ${currentBearerToken}` } : {}),
+    ...(currentJwtToken ? { jwt: currentJwtToken } : {}),
     ...((init?.headers as Record<string, string> | undefined) ?? {}),
   }
 
@@ -79,10 +84,15 @@ export interface LoginPayload {
 
 export interface OrganizationPayload {
   name: string
+  contactPerson?: string
+  phone?: string
+  termsAndConditions?: string
+  notes?: string
   supportEmail: string
   supportPhone?: string
   city?: string
   description?: string
+  logoUrl?: string
 }
 
 export interface CreateMemberPayload {
@@ -128,6 +138,7 @@ export interface UpdateZonePayload {
   description?: string
   imageUrl?: string
   capacity?: number
+  categories?: TicketCategory[]
 }
 
 export interface TicketCategoryPayload {
@@ -138,6 +149,8 @@ export interface TicketCategoryPayload {
   personsPerTicket: number
   totalQuantity: number
   isActive: boolean
+  seasonPassStartsAt?: string
+  seasonPassEndsAt?: string
 }
 
 export interface AllocateFreeTicketsPayload {
@@ -148,9 +161,10 @@ export interface AllocateFreeTicketsPayload {
 }
 
 /**
- * Typed Ticketwale API surface covering all 14 functional domains.
- * Separates live REST contracts (invoked when VITE_API_BASE_URL is configured)
- * from strict PENDING_BACKEND_API boundaries (QR verification & entry confirmation).
+ * Typed Ticketwale API surface aligned with documented management endpoints.
+ * Pending backend endpoints (Orders, Ticket Details, Scanner Validation, Scan History,
+ * Manual Verification, Notifications, Profile, Free Tickets) document dependencies without
+ * fabricating successful live responses.
  */
 export const ticketwaleApi = {
   auth: {
@@ -183,21 +197,17 @@ export const ticketwaleApi = {
   },
 
   organizations: {
-    lookup: () => requestJson<Organization | null>('/organizations/current'),
+    getOne: () => requestJson<Organization | null>('/organizer/getOne'),
     create: (payload: OrganizationPayload) =>
-      requestJson<Organization>('/organizations', {
+      requestJson<Organization>('/organizer/create', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    update: (orgId: string, payload: Partial<OrganizationPayload>) =>
-      requestJson<Organization>(`/organizations/${orgId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }),
-    uploadLogo: (orgId: string, file: File) => {
+    uploadLogo: (file: File, orgId?: string) => {
       const fd = new FormData()
-      fd.append('logo', file)
-      return requestJson<{ logoUrl: string }>(`/organizations/${orgId}/logo`, {
+      fd.append('file', file)
+      if (orgId) fd.append('organizationId', orgId)
+      return requestJson<{ logoUrl: string; url?: string }>('/upload/file/Organization', {
         method: 'POST',
         body: fd,
       })
@@ -205,134 +215,109 @@ export const ticketwaleApi = {
   },
 
   events: {
-    list: () => requestJson<EventRecord[]>('/events'),
-    getById: (eventId: string) => requestJson<EventRecord>(`/events/${eventId}`),
+    getAll: () => requestJson<EventRecord[]>('/event/getAll'),
+    getOne: (eventId: string) => requestJson<EventRecord>(`/event/getOne/${eventId}`),
     create: (payload: CreateEventPayload) =>
-      requestJson<EventRecord>('/events', {
+      requestJson<EventRecord>('/event/create', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
     update: (eventId: string, payload: UpdateEventPayload) =>
-      requestJson<EventRecord>(`/events/${eventId}`, {
-        method: 'PATCH',
+      requestJson<EventRecord>(`/event/update/${eventId}`, {
+        method: 'PUT',
         body: JSON.stringify(payload),
       }),
-    uploadImage: (eventId: string, slot: 'main' | 'gallery', file: File) => {
-      const fd = new FormData()
-      fd.append('slot', slot)
-      fd.append('image', file)
-      return requestJson<{ imageUrl: string }>(`/events/${eventId}/images`, {
-        method: 'POST',
-        body: fd,
-      })
-    },
-    togglePublish: (eventId: string, publish: boolean) =>
-      requestJson<EventRecord>(`/events/${eventId}/publish`, {
-        method: 'PATCH',
-        body: JSON.stringify({ publish }),
-      }),
     delete: (eventId: string) =>
-      requestJson<{ deleted: boolean }>(`/events/${eventId}`, {
+      requestJson<{ deleted: boolean }>(`/event/delete/${eventId}`, {
         method: 'DELETE',
+      }),
+    togglePublish: (eventId: string, publish: boolean) =>
+      requestJson<EventRecord>(`/event/update/${eventId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: publish ? 'PUBLISHED' : 'DRAFT' }),
       }),
   },
 
   zones: {
-    listByEvent: (eventId: string) => requestJson<EventZone[]>(`/events/${eventId}/zones`),
-    getById: (eventId: string, zoneId: string) =>
-      requestJson<EventZone>(`/events/${eventId}/zones/${zoneId}`),
+    getAllByEvent: (eventId: string) => requestJson<EventZone[]>(`/zone/getAll/${eventId}`),
+    getOne: (zoneId: string) => requestJson<EventZone>(`/zone/getOne/${zoneId}`),
     create: (payload: CreateZonePayload) =>
-      requestJson<EventZone>(`/events/${payload.eventId}/zones`, {
+      requestJson<EventZone>('/zone/create', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    update: (eventId: string, zoneId: string, payload: UpdateZonePayload) =>
-      requestJson<EventZone>(`/events/${eventId}/zones/${zoneId}`, {
-        method: 'PATCH',
+    update: (zoneId: string, payload: UpdateZonePayload) =>
+      requestJson<EventZone>(`/zone/update/${zoneId}`, {
+        method: 'PUT',
         body: JSON.stringify(payload),
       }),
-    delete: (eventId: string, zoneId: string) =>
-      requestJson<{ deleted: boolean }>(`/events/${eventId}/zones/${zoneId}`, {
-        method: 'DELETE',
-      }),
-    uploadImage: (eventId: string, zoneId: string, file: File) => {
-      const fd = new FormData()
-      fd.append('image', file)
-      return requestJson<{ imageUrl: string }>(`/events/${eventId}/zones/${zoneId}/image`, {
-        method: 'POST',
-        body: fd,
-      })
-    },
-  },
-
-  categories: {
-    create: (zoneId: string, payload: TicketCategoryPayload) =>
-      requestJson<TicketCategory>(`/zones/${zoneId}/categories`, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
-    update: (zoneId: string, categoryId: string, payload: Partial<TicketCategoryPayload>) =>
-      requestJson<TicketCategory>(`/zones/${zoneId}/categories/${categoryId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      }),
-    delete: (zoneId: string, categoryId: string) =>
-      requestJson<{ deleted: boolean }>(`/zones/${zoneId}/categories/${categoryId}`, {
+    delete: (zoneId: string) =>
+      requestJson<{ deleted: boolean }>(`/zone/delete/${zoneId}`, {
         method: 'DELETE',
       }),
   },
 
   tickets: {
-    list: (params?: { eventId?: string }) =>
+    getAllOrganizerTickets: (params?: { eventId?: string }) =>
       requestJson<TicketInventoryItem[]>(
-        params?.eventId ? `/tickets?eventId=${encodeURIComponent(params.eventId)}` : '/tickets'
+        params?.eventId
+          ? `/organizer/allticket?eventId=${encodeURIComponent(params.eventId)}`
+          : '/organizer/allticket'
       ),
-    getById: (ticketId: string) => requestJson<TicketInventoryItem>(`/tickets/${ticketId}`),
+    /** Documented dependency: dedicated single-ticket detail endpoint awaiting backend contract */
+    getOne: (ticketId: string) => requestJson<TicketInventoryItem>(`/tickets/${ticketId}`),
   },
 
   orders: {
+    /** Documented dependency: dedicated orders endpoints awaiting backend contract */
     list: (params?: { eventId?: string }) =>
       requestJson<OrderRecord[]>(
         params?.eventId ? `/orders?eventId=${encodeURIComponent(params.eventId)}` : '/orders'
       ),
-    getById: (orderId: string) => requestJson<OrderRecord>(`/orders/${orderId}`),
+    getOne: (orderId: string) => requestJson<OrderRecord>(`/orders/${orderId}`),
   },
 
   analytics: {
-    overview: () => requestJson<AnalyticsOverview>('/analytics/overview'),
-    eventDetail: (eventId: string) => requestJson<EventZone[]>(`/analytics/events/${eventId}`),
+    getOverview: () => requestJson<AnalyticsOverview>('/organizer/analytics'),
+    getEventAnalytics: (eventId: string) =>
+      requestJson<EventZone[]>(`/organizer/analyticsEvent/${eventId}`),
   },
 
   team: {
-    list: () => requestJson<TeamMember[]>('/team/members'),
-    getById: (memberId: string) => requestJson<TeamMember>(`/team/members/${memberId}`),
-    create: (payload: CreateMemberPayload) =>
-      requestJson<TeamMember>('/team/members', {
+    getAllSub: () => requestJson<TeamMember[]>('/auth/getAllSub'),
+    getById: (userId: string) => requestJson<TeamMember>(`/auth/getById/${userId}`),
+    createSub: (payload: CreateMemberPayload) =>
+      requestJson<TeamMember>('/auth/createSub', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    updatePassword: (memberId: string, newPassword: string) =>
-      requestJson<{ updated: boolean }>(`/team/members/${memberId}/password`, {
-        method: 'PATCH',
+    changeSubPassword: (userId: string, newPassword: string) =>
+      requestJson<{ updated: boolean }>(`/auth/changePassword/${userId}`, {
+        method: 'POST',
         body: JSON.stringify({ password: newPassword }),
       }),
-    deleteWithPassword: (memberId: string, actorPassword: string) =>
-      requestJson<{ deleted: boolean }>(`/team/members/${memberId}`, {
-        method: 'DELETE',
+    deleteSub: (userId: string, actorPassword: string) =>
+      requestJson<{ deleted: boolean }>(`/auth/deleteSub/${userId}`, {
+        method: 'POST',
         body: JSON.stringify({ password: actorPassword }),
       }),
-    assignEvent: (memberId: string, eventId: string) =>
-      requestJson<{ assigned: boolean }>(`/team/members/${memberId}/assignments`, {
+    assignStaff: (staffId: string, eventId: string) =>
+      requestJson<StaffAssignmentRecord>(`/event/assign/${staffId}`, {
         method: 'POST',
         body: JSON.stringify({ eventId }),
       }),
-    removeAssignment: (memberId: string, eventId: string) =>
-      requestJson<{ removed: boolean }>(`/team/members/${memberId}/assignments/${eventId}`, {
-        method: 'DELETE',
+    getAssignments: () =>
+      requestJson<Array<{ assignmentId: string; staffId: string; eventId: string; assignedAt: string }>>(
+        '/event/getAssign'
+      ),
+    deleteAssignment: (assignmentId: string) =>
+      requestJson<{ removed: boolean }>(`/event/deleteAssign/${assignmentId}`, {
+        method: 'POST',
       }),
   },
 
   freeTickets: {
+    /** Documented dependency: Free-ticket server synchronization awaiting backend endpoints */
     list: () => requestJson<FreeTicketAllocation[]>('/free-tickets/allocations'),
     allocate: (payload: AllocateFreeTicketsPayload) =>
       requestJson<FreeTicketAllocation>('/free-tickets/allocations', {
@@ -353,18 +338,17 @@ export const ticketwaleApi = {
   scanner: {
     /**
      * Strict Boundary:
-     * Calls `/scanner/validate` ONLY when live backend is configured.
-     * Otherwise explicitly returns PENDING_BACKEND_API — NEVER fabricates valid/admitted tickets.
+     * Raw capture only when backend is unconfigured; never returns verified/valid result locally.
      */
     validateQrPayload: async (
       rawQrPayload: string
     ): Promise<ApiPendingResult | VerifiedTicketPayload> => {
       if (!isBackendConfigured()) {
         return {
-          status: 'PENDING_BACKEND_API',
-          feature: 'QR Ticket Validation',
+          status: 'SERVICE_UNAVAILABLE',
+          feature: 'QR Ticket Verification',
           message:
-            'Backend ticket validation API is pending integration. Raw QR payload captured only; entry cannot be confirmed without server confirmation.',
+            'Ticket verification service is not connected yet. Raw QR payload was captured only; no entry validation can be issued without server confirmation.',
           rawPayload: rawQrPayload,
         }
       }
@@ -378,10 +362,10 @@ export const ticketwaleApi = {
     ): Promise<ApiPendingResult | VerifiedTicketPayload> => {
       if (!isBackendConfigured()) {
         return {
-          status: 'PENDING_BACKEND_API',
+          status: 'SERVICE_UNAVAILABLE',
           feature: 'Manual Ticket Verification',
           message:
-            'Backend manual ticket lookup endpoint is pending integration. Ticket ID captured only; no validation status can be issued offline.',
+            'Manual verification lookup is not connected to a live venue server yet. No admission confirmation is issued locally.',
           rawPayload: ticketCode,
         }
       }
@@ -401,10 +385,12 @@ export const ticketwaleApi = {
   },
 
   scanHistory: {
+    /** Documented dependency: waiting for authoritative scan history contract */
     list: () => requestJson<ScanHistoryRecord[]>('/scanner/history'),
   },
 
   notifications: {
+    /** Documented dependency: waiting for notification feed endpoints */
     list: () => requestJson<NotificationItem[]>('/notifications'),
     markRead: (notificationId: string) =>
       requestJson<{ ok: boolean }>(`/notifications/${notificationId}/read`, { method: 'PATCH' }),

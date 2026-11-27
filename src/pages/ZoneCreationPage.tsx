@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ImagePlus } from 'lucide-react'
+import { OrganizerCreationLayout } from '@/components/layout/OrganizerCreationLayout'
 import {
-  createEmptyCategoryDraft,
   TicketCategoryForm,
+  createEmptyCategoryDraft,
   type TicketCategoryDraft,
 } from '@/components/creation/TicketCategoryForm'
-import { OrganizerCreationLayout } from '@/components/layout/OrganizerCreationLayout'
 import { StateBanner } from '@/components/shared/StateBanner'
 import { Button } from '@/components/ui/button'
 import { Input, Label, Textarea } from '@/components/ui/input'
@@ -14,38 +14,77 @@ import { useAppSession } from '@/context/AppSessionContext'
 import { canCreateZoneForEvent } from '@/lib/permissions'
 
 interface ZoneDraftState {
+  imagePreviewUrl: string
   name: string
   description: string
   capacity: string
   mode: 'single' | 'multiple'
   categories: TicketCategoryDraft[]
-  imagePreviewUrl: string
 }
 
 const DEFAULT_ZONE_DRAFT: ZoneDraftState = {
+  imagePreviewUrl: '',
   name: '',
   description: '',
   capacity: '',
   mode: 'single',
   categories: [createEmptyCategoryDraft()],
-  imagePreviewUrl: '',
 }
 
-export function ZoneCreationPage() {
-  const { eventId } = useParams<{ eventId: string }>()
-  const navigate = useNavigate()
-  const { currentUser, events, createZoneWithCategories } = useAppSession()
+function toDatetimeLocal(iso?: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
 
-  const event = eventId ? events.find((e) => e.id === eventId) : undefined
-  const storageKey = eventId ? `ticketwale.createZone.draft.${eventId}` : ''
+/**
+ * Page 7 — Create Zone (/events/:eventId/zones/create) & Edit Zone (/events/:eventId/zones/:zoneId/edit).
+ * Preserves the dedicated full-page OrganizerCreationLayout while supporting preloaded zone & category editing.
+ */
+export function ZoneCreationPage() {
+  const { eventId, zoneId } = useParams<{ eventId: string; zoneId?: string }>()
+  const isEditMode = Boolean(zoneId)
+  const navigate = useNavigate()
+  const { currentUser, events, zones, createZoneWithCategories, updateZone } = useAppSession()
+
+  const event = events.find((e) => e.id === eventId)
+  const existingZone = zoneId ? zones.find((z) => z.id === zoneId && z.eventId === eventId) : undefined
+  const storageKey = event && !isEditMode ? `ticketwale.createZone.${event.id}` : null
 
   const [draft, setDraft] = useState<ZoneDraftState>(() => {
-    if (!storageKey) return DEFAULT_ZONE_DRAFT
-    try {
-      const saved = window.sessionStorage.getItem(storageKey)
-      if (saved) return { ...DEFAULT_ZONE_DRAFT, ...(JSON.parse(saved) as Partial<ZoneDraftState>) }
-    } catch {
-      // Ignore invalid draft
+    if (isEditMode && existingZone) {
+      return {
+        imagePreviewUrl: existingZone.imageUrl || '',
+        name: existingZone.name,
+        description: existingZone.description,
+        capacity: String(existingZone.capacity),
+        mode: existingZone.categories.length > 1 ? 'multiple' : 'single',
+        categories:
+          existingZone.categories.length > 0
+            ? existingZone.categories.map((c) => ({
+                id: c.id,
+                name: c.name,
+                ticketType: c.ticketType,
+                description: c.description,
+                price: String(c.price),
+                personsPerTicket: String(c.personsPerTicket),
+                totalQuantity: String(c.totalQuantity),
+                isActive: c.isActive,
+                seasonPassStartsAt: toDatetimeLocal(c.seasonPassStartsAt),
+                seasonPassEndsAt: toDatetimeLocal(c.seasonPassEndsAt),
+              }))
+            : [createEmptyCategoryDraft()],
+      }
+    }
+    if (storageKey) {
+      try {
+        const saved = window.sessionStorage.getItem(storageKey)
+        if (saved) return { ...DEFAULT_ZONE_DRAFT, ...(JSON.parse(saved) as Partial<ZoneDraftState>) }
+      } catch {
+        // Ignore corrupted draft
+      }
     }
     return DEFAULT_ZONE_DRAFT
   })
@@ -74,7 +113,7 @@ export function ZoneCreationPage() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [isDirty])
 
-  if (!currentUser || currentUser.role !== 'ORGANIZER') {
+  if (!currentUser || !['ORGANIZER', 'ADMIN'].includes(currentUser.role)) {
     return (
       <OrganizerCreationLayout
         title="Unauthorized"
@@ -84,25 +123,25 @@ export function ZoneCreationPage() {
       >
         <StateBanner
           tone="error"
-          title="Organizer Access Only"
-          description="Only authorized Organizer accounts can configure zones in this workspace."
+          title="Organizer or Admin Access Only"
+          description="Only authorized Organizer and Admin accounts can configure event zones."
         />
       </OrganizerCreationLayout>
     )
   }
 
-  if (!event) {
+  if (!event || (isEditMode && !existingZone)) {
     return (
       <OrganizerCreationLayout
-        title="Event Not Found"
+        title={isEditMode ? 'Zone Not Found' : 'Event Not Found'}
         backLabel="Back to Events"
         backTo="/events"
         activeStepIndex={4}
       >
         <StateBanner
           tone="error"
-          title="Parent event not found"
-          description="Select an existing event from Events to configure its zones."
+          title={isEditMode ? 'Zone could not be located' : 'Parent event not found'}
+          description="Return to the Events directory to select a valid event or zone."
         />
       </OrganizerCreationLayout>
     )
@@ -111,16 +150,16 @@ export function ZoneCreationPage() {
   if (!canCreateZoneForEvent(currentUser.role, event)) {
     return (
       <OrganizerCreationLayout
-        title="Create Zone"
+        title={isEditMode ? 'Edit Zone' : 'Create Zone'}
         subtitle={event.name}
-        backLabel="Back to Event"
-        backTo={`/events/${event.id}`}
+        backLabel="Back to Event Zones"
+        backTo={`/events/${event.id}/zones`}
         activeStepIndex={4}
       >
         <StateBanner
           tone="warning"
-          title="Zone creation disabled after booking starts"
-          description="Per Ticketwale rules, new zones cannot be added once event ticket booking has started."
+          title="Zone configuration locked after booking starts"
+          description="Per Ticketwale rules, zone creation and structural edits are disabled once event booking has started."
         />
       </OrganizerCreationLayout>
     )
@@ -148,6 +187,7 @@ export function ZoneCreationPage() {
   }
 
   const handleSubmit = async () => {
+    if (submitting) return
     setZoneError(null)
     const cap = Number(draft.capacity)
     if (!draft.name.trim()) {
@@ -162,6 +202,14 @@ export function ZoneCreationPage() {
     const activeCategories =
       draft.mode === 'single' ? [draft.categories[0]] : draft.categories
 
+    if (activeCategories.length === 0) {
+      setZoneError('At least one ticket category is required.')
+      return
+    }
+
+    const evtStartMs = new Date(event.bookingStartsAt).getTime()
+    const evtEndMs = new Date(event.bookingEndsAt).getTime()
+
     for (let i = 0; i < activeCategories.length; i++) {
       const cat = activeCategories[i]
       if (!cat.name.trim()) {
@@ -172,13 +220,67 @@ export function ZoneCreationPage() {
         setZoneError(`Category ${i + 1}: Total quantity must be greater than 0.`)
         return
       }
+      if (!Number.isFinite(Number(cat.personsPerTicket)) || Number(cat.personsPerTicket) <= 0) {
+        setZoneError(`Category ${i + 1}: Persons per ticket must be 1 or more.`)
+        return
+      }
       if (!Number.isFinite(Number(cat.price)) || Number(cat.price) < 0) {
         setZoneError(`Category ${i + 1}: Price must be 0 or greater.`)
         return
       }
+      if (cat.ticketType === 'Season Pass' && (cat.seasonPassStartsAt || cat.seasonPassEndsAt)) {
+        const spStart = new Date(cat.seasonPassStartsAt || event.bookingStartsAt).getTime()
+        const spEnd = new Date(cat.seasonPassEndsAt || event.bookingEndsAt).getTime()
+        if (spStart < evtStartMs || spEnd > evtEndMs || spEnd < spStart) {
+          setZoneError(
+            `Category ${i + 1}: Season Pass dates must stay within the parent event's booking window.`
+          )
+          return
+        }
+      }
     }
 
     setSubmitting(true)
+
+    if (isEditMode && existingZone) {
+      const res = await updateZone(event.id, existingZone.id, {
+        name: draft.name.trim(),
+        description: draft.description.trim(),
+        imageUrl: draft.imagePreviewUrl || undefined,
+        capacity: cap,
+        categories: activeCategories.map((c, idx) => {
+          const prevCat = c.id ? existingZone.categories.find((ec) => ec.id === c.id) : undefined
+          return {
+            id: c.id || `cat-${Date.now()}-${idx}`,
+            zoneId: existingZone.id,
+            name: c.name.trim(),
+            ticketType: c.ticketType,
+            description: c.description.trim(),
+            price: Number(c.price) || 0,
+            personsPerTicket: Math.max(1, Number(c.personsPerTicket) || 1),
+            totalQuantity: Number(c.totalQuantity),
+            soldQuantity: prevCat?.soldQuantity ?? 0,
+            holdQuantity: prevCat?.holdQuantity ?? 0,
+            isActive: c.isActive,
+            seasonPassStartsAt: c.seasonPassStartsAt
+              ? new Date(c.seasonPassStartsAt).toISOString()
+              : undefined,
+            seasonPassEndsAt: c.seasonPassEndsAt
+              ? new Date(c.seasonPassEndsAt).toISOString()
+              : undefined,
+          }
+        }),
+      })
+      setSubmitting(false)
+      if (!res.ok) {
+        setZoneError(res.error ?? 'Failed to update zone.')
+        return
+      }
+      setIsDirty(false)
+      navigate(`/events/${event.id}/zones/${existingZone.id}`)
+      return
+    }
+
     const res = await createZoneWithCategories({
       eventId: event.id,
       name: draft.name,
@@ -193,6 +295,12 @@ export function ZoneCreationPage() {
         personsPerTicket: Math.max(1, Number(c.personsPerTicket) || 1),
         totalQuantity: Number(c.totalQuantity),
         isActive: c.isActive,
+        seasonPassStartsAt: c.seasonPassStartsAt
+          ? new Date(c.seasonPassStartsAt).toISOString()
+          : undefined,
+        seasonPassEndsAt: c.seasonPassEndsAt
+          ? new Date(c.seasonPassEndsAt).toISOString()
+          : undefined,
       })),
     })
     setSubmitting(false)
@@ -206,15 +314,19 @@ export function ZoneCreationPage() {
       window.sessionStorage.removeItem(storageKey)
     }
     setIsDirty(false)
-    navigate(`/events/${event.id}`)
+    navigate(`/events/${event.id}/zones`)
   }
 
   return (
     <OrganizerCreationLayout
-      title="Create Zone"
-      subtitle={`Event: ${event.name} (${event.zonesCount} existing zone${event.zonesCount === 1 ? '' : 's'})`}
-      backLabel="Back to Event"
-      backTo={`/events/${event.id}`}
+      title={isEditMode ? 'Edit Zone' : 'Create Zone'}
+      subtitle={`Event: ${event.name} (${event.zonesCount} configured zone${event.zonesCount === 1 ? '' : 's'})`}
+      backLabel={isEditMode ? 'Back to Zone Details' : 'Back to Event Zones'}
+      backTo={
+        isEditMode && existingZone
+          ? `/events/${event.id}/zones/${existingZone.id}`
+          : `/events/${event.id}/zones`
+      }
       activeStepIndex={4}
       hasUnsavedChanges={isDirty}
       footer={
@@ -222,12 +334,24 @@ export function ZoneCreationPage() {
           <Button
             type="button"
             variant="secondary"
-            onClick={() => navigate(`/events/${event.id}`)}
+            onClick={() =>
+              navigate(
+                isEditMode && existingZone
+                  ? `/events/${event.id}/zones/${existingZone.id}`
+                  : `/events/${event.id}/zones`
+              )
+            }
           >
             Cancel
           </Button>
           <Button type="button" size="lg" disabled={submitting} onClick={() => void handleSubmit()}>
-            {submitting ? 'Creating...' : 'Create Zone'}
+            {submitting
+              ? isEditMode
+                ? 'Updating...'
+                : 'Creating...'
+              : isEditMode
+                ? 'Update Zone'
+                : 'Create Zone'}
           </Button>
         </>
       }
@@ -278,7 +402,7 @@ export function ZoneCreationPage() {
                 <Label htmlFor="zone-name-input">Zone name *</Label>
                 <Input
                   id="zone-name-input"
-                  placeholder="e.g., Zone A - VIP Pavilion"
+                  placeholder="e.g., Zone A - Couple Pavilion"
                   value={draft.name}
                   onChange={(e) => updateDraft('name', e.target.value)}
                 />

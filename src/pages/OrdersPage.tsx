@@ -1,30 +1,29 @@
 import { useMemo, useState } from 'react'
-import { CheckCircle2, CreditCard, Receipt, Search, XCircle } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { CheckCircle2, Receipt, RefreshCw, Search, XCircle } from 'lucide-react'
 import { KpiCard } from '@/components/shared/KpiCard'
+import { ServiceUnavailableState } from '@/components/shared/ServiceUnavailableState'
 import { StateBanner } from '@/components/shared/StateBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/controls'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useAppSession } from '@/context/AppSessionContext'
 import { canAccessModule } from '@/lib/permissions'
 import { formatCurrencyINR, formatNumber } from '@/lib/utils'
 import type { OrderRecord } from '@/types/ticketwale'
 
+/**
+ * Page 13 — Orders List (/orders).
+ * Responsive desktop table + mobile card list separating commercial orders from issued tickets.
+ */
 export function OrdersPage() {
-  const { currentUser, orders, events } = useAppSession()
+  const navigate = useNavigate()
+  const { currentUser, orders, events, backendConfigured, retryFetch } = useAppSession()
   const [search, setSearch] = useState('')
   const [eventFilter, setEventFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState<'ALL' | OrderRecord['orderStatus']>('ALL')
-  const [selectedOrder, setSelectedOrder] = useState<OrderRecord | null>(null)
 
   const filteredOrders = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -58,12 +57,19 @@ export function OrdersPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[26px]">Orders</h1>
-        <p className="mt-1 text-sm text-tw-ink-muted">
-          Commercial booking transactions separate from issued ticket passes. Customer payment
-          credentials remain masked.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[26px]">Orders</h1>
+          <p className="mt-1 text-sm text-tw-ink-muted">
+            Commercial booking transactions separate from issued ticket passes. Buyer credentials
+            remain masked.
+          </p>
+        </div>
+
+        <Button variant="secondary" size="sm" onClick={() => void retryFetch()}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          Refresh
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -116,135 +122,132 @@ export function OrdersPage() {
         </Tabs>
       </div>
 
-      <Card className="overflow-hidden">
-        {filteredOrders.length === 0 ? (
-          <CardContent className="py-12 text-center text-sm text-tw-ink-muted">
-            No order transactions match the selected filters.
-          </CardContent>
+      {filteredOrders.length === 0 ? (
+        backendConfigured && orders.length === 0 ? (
+          <ServiceUnavailableState variant="orders" onRetry={() => void retryFetch()} />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-tw-border bg-tw-canvas text-tw-ink-muted uppercase">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Order #</th>
-                  <th className="px-4 py-3 font-semibold">Buyer</th>
-                  <th className="px-4 py-3 font-semibold">Event / Zone</th>
-                  <th className="px-4 py-3 font-semibold">Qty &amp; Amount</th>
-                  <th className="px-4 py-3 font-semibold">Payment</th>
-                  <th className="px-4 py-3 font-semibold">Order Status</th>
-                  <th className="px-4 py-3 font-semibold text-right">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-tw-border">
-                {filteredOrders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-tw-canvas/50">
-                    <td className="px-4 py-3.5 font-mono font-semibold text-tw-ink">
-                      {ord.orderNumber}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="font-semibold text-tw-ink">{ord.customerName}</p>
-                      <p className="text-tw-ink-muted">{ord.customerEmailMasked}</p>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <p className="font-semibold text-tw-ink">{ord.eventName}</p>
-                      <p className="text-tw-ink-muted">
-                        {ord.zoneName} &bull; {ord.categoryName}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3.5 tw-tabular">
-                      <p className="font-bold text-tw-ink">{formatCurrencyINR(ord.totalAmount)}</p>
-                      <p className="text-tw-ink-muted">{ord.ticketCount} ticket(s)</p>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <Badge
-                        variant={
-                          ord.paymentStatus === 'PAID'
-                            ? 'published'
-                            : ord.paymentStatus === 'REFUNDED'
-                              ? 'draft'
-                              : ord.paymentStatus === 'FAILED'
-                                ? 'danger'
-                                : 'neutral'
-                        }
-                      >
-                        {ord.paymentStatus}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <Badge variant="neutral">{ord.orderStatus}</Badge>
-                    </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setSelectedOrder(ord)}
-                      >
-                        Inspect
-                      </Button>
-                    </td>
+          <Card>
+            <CardContent className="py-12 text-center text-sm text-tw-ink-muted">
+              No order transactions match the active filters.
+            </CardContent>
+          </Card>
+        )
+      ) : (
+        <>
+          {/* Desktop Table */}
+          <Card className="hidden md:block overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-tw-border bg-tw-canvas text-tw-ink-muted uppercase">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Order #</th>
+                    <th className="px-4 py-3 font-semibold">Buyer</th>
+                    <th className="px-4 py-3 font-semibold">Event / Zone</th>
+                    <th className="px-4 py-3 font-semibold">Qty &amp; Amount</th>
+                    <th className="px-4 py-3 font-semibold">Payment</th>
+                    <th className="px-4 py-3 font-semibold">Date</th>
+                    <th className="px-4 py-3 font-semibold text-right">Details</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-tw-border">
+                  {filteredOrders.map((ord) => (
+                    <tr
+                      key={ord.id}
+                      onClick={() => navigate(`/orders/${ord.id}`)}
+                      className="cursor-pointer hover:bg-tw-canvas/60"
+                    >
+                      <td className="px-4 py-3.5 font-mono font-semibold text-tw-ink">
+                        {ord.orderNumber}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <p className="font-semibold text-tw-ink">{ord.customerName}</p>
+                        <p className="text-tw-ink-muted">{ord.customerEmailMasked}</p>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <p className="font-semibold text-tw-ink">{ord.eventName}</p>
+                        <p className="text-tw-ink-muted">
+                          {ord.zoneName} &bull; {ord.categoryName}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3.5 tw-tabular">
+                        <p className="font-bold text-tw-ink">{formatCurrencyINR(ord.totalAmount)}</p>
+                        <p className="text-tw-ink-muted">{ord.ticketCount} ticket(s)</p>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <Badge
+                          variant={
+                            ord.paymentStatus === 'PAID'
+                              ? 'published'
+                              : ord.paymentStatus === 'REFUNDED'
+                                ? 'draft'
+                                : ord.paymentStatus === 'FAILED'
+                                  ? 'danger'
+                                  : 'neutral'
+                          }
+                        >
+                          {ord.paymentStatus}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-[11px] text-tw-ink-muted">
+                        {new Date(ord.createdAt).toLocaleDateString('en-IN')}
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            navigate(`/orders/${ord.id}`)
+                          }}
+                        >
+                          Inspect
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          {/* Mobile Responsive Cards */}
+          <div className="space-y-3 md:hidden">
+            {filteredOrders.map((ord) => (
+              <Card
+                key={ord.id}
+                onClick={() => navigate(`/orders/${ord.id}`)}
+                className="cursor-pointer"
+              >
+                <CardContent className="p-4 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono font-bold text-tw-ink">{ord.orderNumber}</span>
+                    <Badge
+                      variant={
+                        ord.paymentStatus === 'PAID'
+                          ? 'published'
+                          : ord.paymentStatus === 'REFUNDED'
+                            ? 'draft'
+                            : 'neutral'
+                      }
+                    >
+                      {ord.paymentStatus}
+                    </Badge>
+                  </div>
+                  <p className="font-semibold text-sm text-tw-ink">{ord.eventName}</p>
+                  <div className="flex items-center justify-between text-tw-ink-muted">
+                    <span>
+                      {ord.customerName} &bull; {ord.ticketCount} passes
+                    </span>
+                    <strong className="tw-tabular text-sm text-tw-ink">
+                      {formatCurrencyINR(ord.totalAmount)}
+                    </strong>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
-        )}
-      </Card>
-
-      <Dialog open={Boolean(selectedOrder)} onOpenChange={(o) => !o && setSelectedOrder(null)}>
-        <DialogContent>
-          {selectedOrder ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>Order {selectedOrder.orderNumber}</DialogTitle>
-                <DialogDescription>
-                  Placed on {new Date(selectedOrder.createdAt).toLocaleString('en-IN')}
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="mt-4 space-y-4 text-xs">
-                <div className="rounded-xl border border-tw-border bg-tw-canvas p-4 space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-tw-ink-muted">Customer</span>
-                    <span className="font-semibold text-tw-ink">{selectedOrder.customerName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-tw-ink-muted">Email (Masked)</span>
-                    <span className="font-mono text-tw-ink">
-                      {selectedOrder.customerEmailMasked}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-tw-ink-muted">Event</span>
-                    <span className="font-semibold text-tw-ink">{selectedOrder.eventName}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-tw-ink-muted">Zone &amp; Tier</span>
-                    <span className="font-semibold text-tw-ink">
-                      {selectedOrder.zoneName} &bull; {selectedOrder.categoryName}
-                    </span>
-                  </div>
-                  <div className="flex justify-between pt-2 border-t border-tw-border">
-                    <span className="text-tw-ink-muted flex items-center gap-1">
-                      <CreditCard className="h-3.5 w-3.5" />
-                      Order Total ({selectedOrder.ticketCount} passes)
-                    </span>
-                    <span className="tw-tabular text-sm font-bold text-tw-ink">
-                      {formatCurrencyINR(selectedOrder.totalAmount)}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-tw-ink-muted">Status</span>
-                  <div className="flex gap-2">
-                    <Badge variant="published">{selectedOrder.paymentStatus}</Badge>
-                    <Badge variant="neutral">{selectedOrder.orderStatus}</Badge>
-                  </div>
-                </div>
-              </div>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+        </>
+      )}
     </div>
   )
 }

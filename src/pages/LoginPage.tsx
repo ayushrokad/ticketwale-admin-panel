@@ -21,7 +21,7 @@ import { getRoleHomeRoute } from '@/lib/permissions'
 const SUPPORT_EMAIL = 'support@ticketwale.live'
 
 export function LoginPage() {
-  const { login, backendConfigured, sessionExpiredNotice } = useAppSession()
+  const { login, lookupOrganization, backendConfigured, sessionExpiredNotice } = useAppSession()
   const navigate = useNavigate()
 
   const [identifier, setIdentifier] = useState('')
@@ -42,6 +42,13 @@ export function LoginPage() {
     if (!result.ok || !result.user) {
       setFormError(result.error ?? 'Authentication failed.')
       return
+    }
+    if (result.user.role === 'ORGANIZER') {
+      const org = await lookupOrganization()
+      if (!org && !result.user.organizationName) {
+        navigate('/organizations/create', { replace: true })
+        return
+      }
     }
     navigate(getRoleHomeRoute(result.user.role), { replace: true })
   }

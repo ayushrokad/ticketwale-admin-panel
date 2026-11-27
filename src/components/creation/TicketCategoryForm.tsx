@@ -3,16 +3,19 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/controls'
 import { Input, Label, Textarea } from '@/components/ui/input'
 import { formatDateRange } from '@/lib/utils'
-import type { TicketCategory } from '@/types/ticketwale'
+import type { TicketTypeOption } from '@/types/ticketwale'
 
 export interface TicketCategoryDraft {
+  id?: string
   name: string
-  ticketType: TicketCategory['ticketType']
+  ticketType: TicketTypeOption
   description: string
   price: string
   personsPerTicket: string
   totalQuantity: string
   isActive: boolean
+  seasonPassStartsAt?: string
+  seasonPassEndsAt?: string
 }
 
 export function createEmptyCategoryDraft(): TicketCategoryDraft {
@@ -24,6 +27,8 @@ export function createEmptyCategoryDraft(): TicketCategoryDraft {
     personsPerTicket: '1',
     totalQuantity: '',
     isActive: true,
+    seasonPassStartsAt: '',
+    seasonPassEndsAt: '',
   }
 }
 
@@ -80,7 +85,7 @@ export function TicketCategoryForm({
               key={option}
               type="button"
               onClick={() => onModeChange(option)}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
                 mode === option
                   ? 'bg-tw-charcoal text-white'
                   : 'text-tw-ink-muted hover:text-tw-ink'
@@ -151,7 +156,7 @@ export function TicketCategoryForm({
                 <Label htmlFor={`cat-name-${idx}`}>Category name *</Label>
                 <Input
                   id={`cat-name-${idx}`}
-                  placeholder="e.g., Early Bird, VIP Pass"
+                  placeholder="e.g., Early Bird, Couple Pavilion"
                   value={cat.name}
                   onChange={(e) => updateCategory(idx, { name: e.target.value })}
                 />
@@ -164,18 +169,41 @@ export function TicketCategoryForm({
                   value={cat.ticketType}
                   onChange={(e) =>
                     updateCategory(idx, {
-                      ticketType: e.target.value as TicketCategory['ticketType'],
+                      ticketType: e.target.value as TicketTypeOption,
                     })
                   }
                   className="h-10 w-full rounded-xl border border-tw-border bg-white px-3 text-sm text-tw-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tw-lime"
                 >
                   <option value="Regular">Regular</option>
+                  <option value="Couple">Couple</option>
                   <option value="Early Bird">Early Bird</option>
-                  <option value="VIP">VIP</option>
-                  <option value="Group">Group</option>
+                  <option value="Season Pass">Season Pass</option>
                 </select>
               </div>
             </div>
+
+            {cat.ticketType === 'Season Pass' && (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border border-tw-lime-border bg-tw-lime-soft/35 p-3.5">
+                <div>
+                  <Label htmlFor={`cat-sp-start-${idx}`}>Season Pass start</Label>
+                  <Input
+                    id={`cat-sp-start-${idx}`}
+                    type="datetime-local"
+                    value={cat.seasonPassStartsAt ?? ''}
+                    onChange={(e) => updateCategory(idx, { seasonPassStartsAt: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor={`cat-sp-end-${idx}`}>Season Pass end</Label>
+                  <Input
+                    id={`cat-sp-end-${idx}`}
+                    type="datetime-local"
+                    value={cat.seasonPassEndsAt ?? ''}
+                    onChange={(e) => updateCategory(idx, { seasonPassEndsAt: e.target.value })}
+                  />
+                </div>
+              </div>
+            )}
 
             <div>
               <Label htmlFor={`cat-desc-${idx}`}>Ticket description</Label>

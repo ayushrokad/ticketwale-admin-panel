@@ -34,10 +34,15 @@ const ROUTE_TITLES: Record<string, string> = {
   '/orders': 'Orders',
   '/team': 'Team',
   '/free-tickets': 'Free Ticket Allocation',
-  '/scanner': 'Scanner',
+  '/scanner': 'Ticket Scanner',
+  '/scanner/manual': 'Manual Verification',
+  '/scanner/history': 'Scan History',
   '/scan-history': 'Scan History',
+  '/organizations/create': 'Organization Setup',
   '/organization': 'Organization Setup',
   '/notifications': 'Notifications',
+  '/profile': 'Profile',
+  '/access-denied': 'Access Denied',
   '/settings': 'Settings',
 }
 
@@ -58,11 +63,17 @@ export function AppHeader({
 
   const pageTitle =
     ROUTE_TITLES[location.pathname] ??
-    (location.pathname.includes('/zones/')
-      ? 'Zone Details'
-      : location.pathname.startsWith('/events/')
-        ? 'Event Details'
-        : 'Dashboard')
+    (location.pathname.endsWith('/zones')
+      ? 'Event Zones'
+      : location.pathname.includes('/zones/')
+        ? 'Zone Details'
+        : location.pathname.startsWith('/tickets/')
+          ? 'Ticket Details'
+          : location.pathname.startsWith('/orders/')
+            ? 'Order Details'
+            : location.pathname.startsWith('/events/')
+              ? 'Event Details'
+              : 'Dashboard')
   const toggleLabel = sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
   const roleDisplayTitle = ROLE_TITLES[currentUser.role]
   const workspaceLabel =
