@@ -71,8 +71,8 @@ export function EventsPage() {
 
   const isOrganizer = currentUser.role === 'ORGANIZER'
 
-  const handleTogglePublish = (evt: EventRecord) => {
-    const res = togglePublishEvent(evt.id)
+  const handleTogglePublish = async (evt: EventRecord) => {
+    const res = await togglePublishEvent(evt.id)
     if (!res.ok) {
       setFeedback({ tone: 'error', text: res.error ?? 'Could not update publishing status.' })
       return
@@ -86,9 +86,9 @@ export function EventsPage() {
     })
   }
 
-  const handleDeleteConfirmed = () => {
+  const handleDeleteConfirmed = async () => {
     if (!confirmDeleteEvent) return
-    const res = deleteEvent(confirmDeleteEvent.id)
+    const res = await deleteEvent(confirmDeleteEvent.id)
     if (!res.ok) {
       setFeedback({ tone: 'error', text: res.error ?? 'Could not delete event.' })
       setConfirmDeleteEvent(null)
@@ -202,6 +202,13 @@ export function EventsPage() {
 
             return (
               <Card key={evt.id} className="overflow-hidden flex flex-col justify-between">
+                {(evt.galleryImageUrl || evt.mainImageUrl) && (
+                  <img
+                    src={evt.galleryImageUrl || evt.mainImageUrl}
+                    alt={evt.name}
+                    className="h-36 w-full object-cover border-b border-tw-border"
+                  />
+                )}
                 <CardContent className="p-5 space-y-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1.5 min-w-0 flex-1">

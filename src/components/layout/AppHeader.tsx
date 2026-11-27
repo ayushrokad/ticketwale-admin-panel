@@ -1,5 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
+  Bell,
   ChevronDown,
   ChevronRight,
   KeyRound,
@@ -30,10 +31,13 @@ const ROUTE_TITLES: Record<string, string> = {
   '/events': 'Events',
   '/analytics': 'Analytics',
   '/tickets': 'Tickets',
+  '/orders': 'Orders',
   '/team': 'Team',
   '/free-tickets': 'Free Ticket Allocation',
   '/scanner': 'Scanner',
   '/scan-history': 'Scan History',
+  '/organization': 'Organization Setup',
+  '/notifications': 'Notifications',
   '/settings': 'Settings',
 }
 
@@ -42,15 +46,23 @@ export function AppHeader({
   onToggleDesktopSidebar,
   onOpenMobileSidebar,
 }: AppHeaderProps) {
-  const { currentUser, organization, logout } = useAppSession()
+  const { currentUser, organization, notifications, logout } = useAppSession()
   const location = useLocation()
   const navigate = useNavigate()
 
   if (!currentUser) return null
 
+  const unreadCount = notifications.filter(
+    (n) => !n.read && (!n.targetRoles || n.targetRoles.includes(currentUser.role))
+  ).length
+
   const pageTitle =
     ROUTE_TITLES[location.pathname] ??
-    (location.pathname.startsWith('/events/') ? 'Event Details' : 'Dashboard')
+    (location.pathname.includes('/zones/')
+      ? 'Zone Details'
+      : location.pathname.startsWith('/events/')
+        ? 'Event Details'
+        : 'Dashboard')
   const toggleLabel = sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
   const roleDisplayTitle = ROLE_TITLES[currentUser.role]
   const workspaceLabel =
@@ -107,8 +119,27 @@ export function AppHeader({
           </nav>
         </div>
 
-        {/* Right: Single Authenticated Account Identity & Dropdown */}
+        {/* Right: Notifications & Single Authenticated Account Identity & Dropdown */}
         <div className="flex items-center gap-2 shrink-0">
+          <Tooltip delayDuration={100}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => navigate('/notifications')}
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-tw-border bg-white text-tw-ink-muted hover:border-tw-border-strong hover:bg-tw-canvas hover:text-tw-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tw-charcoal"
+                aria-label="Notifications"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-tw-lime px-1 text-[10px] font-bold text-tw-ink">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">Notifications ({unreadCount} unread)</TooltipContent>
+          </Tooltip>
+
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
               <button

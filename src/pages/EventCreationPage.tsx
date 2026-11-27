@@ -95,6 +95,7 @@ export function EventCreationPage() {
 
   const [activeStepIndex, setActiveStepIndex] = useState(0)
   const [isDirty, setIsDirty] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
 
@@ -185,8 +186,13 @@ export function EventCreationPage() {
       return
     }
     setFormError(null)
-    const objectUrl = URL.createObjectURL(file)
-    updateField(key, objectUrl)
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        updateField(key, reader.result)
+      }
+    }
+    reader.readAsDataURL(file)
   }
 
   const validateForm = (): string | null => {
@@ -214,7 +220,7 @@ export function EventCreationPage() {
     return null
   }
 
-  const handleSubmit = (redirectToZones: boolean) => {
+  const handleSubmit = async (redirectToZones: boolean) => {
     setFormError(null)
     const validationError = validateForm()
     if (validationError) {
@@ -222,15 +228,27 @@ export function EventCreationPage() {
       return
     }
 
+    setSubmitting(true)
     if (isEditMode && existingEvent) {
-      const res = updateEvent(existingEvent.id, {
+      const res = await updateEvent(existingEvent.id, {
         name: form.name.trim(),
         description: form.description.trim(),
+        category: form.category,
+        eventStartsAt: new Date(form.eventStartsAt).toISOString(),
+        eventEndsAt: new Date(form.eventEndsAt).toISOString(),
+        bookingStartsAt: new Date(form.bookingStartsAt).toISOString(),
+        bookingEndsAt: new Date(form.bookingEndsAt).toISOString(),
         venueName: form.venueName.trim(),
+        pinCode: form.pinCode.trim(),
         city: form.city.trim(),
         state: form.state.trim(),
+        address: form.address.trim(),
+        locationLink: form.locationLink.trim(),
         refundPolicy: form.refundPolicy,
+        mainImageUrl: form.mainPreviewUrl || undefined,
+        galleryImageUrl: form.galleryPreviewUrl || undefined,
       })
+      setSubmitting(false)
       if (!res.ok) {
         setFormError(res.error ?? 'Could not save event updates.')
         return
@@ -240,7 +258,7 @@ export function EventCreationPage() {
       return
     }
 
-    const res = createEvent({
+    const res = await createEvent({
       name: form.name,
       description: form.description,
       category: form.category,
@@ -255,7 +273,10 @@ export function EventCreationPage() {
       address: form.address,
       locationLink: form.locationLink,
       refundPolicy: form.refundPolicy,
+      mainImageUrl: form.mainPreviewUrl || undefined,
+      galleryImageUrl: form.galleryPreviewUrl || undefined,
     })
+    setSubmitting(false)
 
     if (!res.ok || !res.event) {
       setFormError(res.error ?? 'Failed to create draft event.')
@@ -298,7 +319,8 @@ export function EventCreationPage() {
             type="button"
             variant="secondary"
             size="sm"
-            onClick={() => handleSubmit(false)}
+            disabled={submitting}
+            onClick={() => void handleSubmit(false)}
           >
             <Save className="h-3.5 w-3.5" />
             Save Draft
@@ -316,8 +338,12 @@ export function EventCreationPage() {
           >
             Cancel
           </Button>
-          <Button type="button" size="lg" onClick={() => handleSubmit(true)}>
-            {isEditMode ? 'Save Changes' : 'Save & Continue to Zones'}
+          <Button type="button" size="lg" disabled={submitting} onClick={() => void handleSubmit(true)}>
+            {submitting
+              ? 'Saving...'
+              : isEditMode
+                ? 'Save Changes'
+                : 'Save & Continue to Zones'}
           </Button>
         </>
       }

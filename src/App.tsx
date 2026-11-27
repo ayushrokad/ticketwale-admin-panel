@@ -33,6 +33,18 @@ const EventCreationPage = lazy(() =>
 const ZoneCreationPage = lazy(() =>
   import('@/pages/ZoneCreationPage').then((m) => ({ default: m.ZoneCreationPage }))
 )
+const ZoneDetailsPage = lazy(() =>
+  import('@/pages/ZoneDetailsPage').then((m) => ({ default: m.ZoneDetailsPage }))
+)
+const OrganizationPage = lazy(() =>
+  import('@/pages/OrganizationPage').then((m) => ({ default: m.OrganizationPage }))
+)
+const OrdersPage = lazy(() =>
+  import('@/pages/OrdersPage').then((m) => ({ default: m.OrdersPage }))
+)
+const NotificationsPage = lazy(() =>
+  import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
+)
 const TeamPage = lazy(() =>
   import('@/pages/TeamPage').then((m) => ({ default: m.TeamPage }))
 )
@@ -240,6 +252,22 @@ export function App() {
                 }
               />
               <Route
+                path="events/:eventId/zones/:zoneId"
+                element={
+                  <RequireModule module="zones">
+                    <ZoneDetailsPage />
+                  </RequireModule>
+                }
+              />
+              <Route
+                path="organization"
+                element={
+                  <RequireModule module="organization_setup">
+                    <OrganizationPage />
+                  </RequireModule>
+                }
+              />
+              <Route
                 path="analytics"
                 element={
                   <RequireModule module="analytics">
@@ -252,6 +280,22 @@ export function App() {
                 element={
                   <RequireModule module="tickets">
                     <TicketsPage />
+                  </RequireModule>
+                }
+              />
+              <Route
+                path="orders"
+                element={
+                  <RequireModule module="orders">
+                    <OrdersPage />
+                  </RequireModule>
+                }
+              />
+              <Route
+                path="notifications"
+                element={
+                  <RequireModule module="notifications">
+                    <NotificationsPage />
                   </RequireModule>
                 }
               />

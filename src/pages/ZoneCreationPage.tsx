@@ -51,6 +51,7 @@ export function ZoneCreationPage() {
   })
 
   const [isDirty, setIsDirty] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [zoneError, setZoneError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -137,10 +138,16 @@ export function ZoneCreationPage() {
       return
     }
     setZoneError(null)
-    updateDraft('imagePreviewUrl', URL.createObjectURL(file))
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        updateDraft('imagePreviewUrl', reader.result)
+      }
+    }
+    reader.readAsDataURL(file)
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setZoneError(null)
     const cap = Number(draft.capacity)
     if (!draft.name.trim()) {
@@ -171,10 +178,12 @@ export function ZoneCreationPage() {
       }
     }
 
-    const res = createZoneWithCategories({
+    setSubmitting(true)
+    const res = await createZoneWithCategories({
       eventId: event.id,
       name: draft.name,
       description: draft.description,
+      imageUrl: draft.imagePreviewUrl || undefined,
       capacity: cap,
       categories: activeCategories.map((c) => ({
         name: c.name.trim(),
@@ -186,6 +195,7 @@ export function ZoneCreationPage() {
         isActive: c.isActive,
       })),
     })
+    setSubmitting(false)
 
     if (!res.ok) {
       setZoneError(res.error ?? 'Failed to create zone.')
@@ -216,8 +226,8 @@ export function ZoneCreationPage() {
           >
             Cancel
           </Button>
-          <Button type="button" size="lg" onClick={handleSubmit}>
-            Create Zone
+          <Button type="button" size="lg" disabled={submitting} onClick={() => void handleSubmit()}>
+            {submitting ? 'Creating...' : 'Create Zone'}
           </Button>
         </>
       }

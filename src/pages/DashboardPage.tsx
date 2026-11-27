@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   ArrowUpDown,
   BarChart3,
+  Building2,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   MapPin,
   Plus,
   QrCode,
+  Receipt,
   RefreshCw,
   Search,
   Ticket,
@@ -35,6 +37,7 @@ type SortDir = 'asc' | 'desc'
 export function DashboardPage() {
   const {
     currentUser,
+    organization,
     backendConfigured,
     isDemoMode,
     setDemoMode,
@@ -154,6 +157,21 @@ export function DashboardPage() {
         </div>
       </div>
 
+      {/* Organization Setup Callout (when unconfigured) */}
+      {!organization && (
+        <StateBanner
+          tone="warning"
+          title="Complete your Organization Setup"
+          description="Set your official organization name, support email, and logo before launching public events."
+          action={
+            <Button size="sm" onClick={() => navigate('/organization')}>
+              <Building2 className="h-3.5 w-3.5" />
+              Setup Organization
+            </Button>
+          }
+        />
+      )}
+
       {/* API Error State with Retry */}
       {isError && (
         <StateBanner
@@ -253,6 +271,16 @@ export function DashboardPage() {
           >
             <Ticket className="h-3.5 w-3.5 text-tw-ink-muted" />
             Manage Tickets
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate('/orders')}
+            className="h-8 text-xs font-semibold text-tw-ink"
+          >
+            <Receipt className="h-3.5 w-3.5 text-tw-ink-muted" />
+            View Orders
           </Button>
         </div>
       </div>

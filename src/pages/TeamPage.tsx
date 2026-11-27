@@ -83,6 +83,7 @@ export function TeamPage() {
     tone: 'success' | 'error'
     text: string
   } | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const allowedTabs = currentUser ? getAllowedTeamTabs(currentUser.role) : []
   const hasMultipleTabs = allowedTabs.length > 1
@@ -138,7 +139,7 @@ export function TeamPage() {
     setAddOpen(true)
   }
 
-  const handleCreateMember = (e: React.FormEvent) => {
+  const handleCreateMember = async (e: React.FormEvent) => {
     e.preventDefault()
     setFormError(null)
     if (!fullName.trim() || !email.trim() || !phone.trim()) {
@@ -154,13 +155,15 @@ export function TeamPage() {
       return
     }
 
-    const res = createMember({
+    setSubmitting(true)
+    const res = await createMember({
       role: currentUser.role === 'SUB_ADMIN' ? 'GATE_STAFF' : newRole,
       name: fullName,
       email,
       phone,
       password,
     })
+    setSubmitting(false)
 
     if (!res.ok) {
       setFormError(res.error ?? 'Could not create team member.')
@@ -182,9 +185,11 @@ export function TeamPage() {
     setDetailFeedback(null)
   }
 
-  const handleAssignEvent = () => {
+  const handleAssignEvent = async () => {
     if (!selectedMember || !assignEventId) return
-    const res = assignGateStaffToEvent(selectedMember.id, assignEventId)
+    setSubmitting(true)
+    const res = await assignGateStaffToEvent(selectedMember.id, assignEventId)
+    setSubmitting(false)
     if (!res.ok) {
       setDetailFeedback({ tone: 'error', text: res.error ?? 'Assignment failed.' })
       return
@@ -193,9 +198,11 @@ export function TeamPage() {
     setDetailFeedback({ tone: 'success', text: 'Gate Staff assigned to event.' })
   }
 
-  const handleRemoveAssignment = (eventId: string) => {
+  const handleRemoveAssignment = async (eventId: string) => {
     if (!selectedMember) return
-    const res = removeGateStaffFromEvent(selectedMember.id, eventId)
+    setSubmitting(true)
+    const res = await removeGateStaffFromEvent(selectedMember.id, eventId)
+    setSubmitting(false)
     if (!res.ok) {
       setDetailFeedback({ tone: 'error', text: res.error ?? 'Removal failed.' })
       return
@@ -203,10 +210,12 @@ export function TeamPage() {
     setDetailFeedback({ tone: 'success', text: 'Event assignment removed.' })
   }
 
-  const handleUpdateSubPassword = (e: React.FormEvent) => {
+  const handleUpdateSubPassword = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedMember) return
-    const res = updateMemberPassword(selectedMember.id, subPassword)
+    setSubmitting(true)
+    const res = await updateMemberPassword(selectedMember.id, subPassword)
+    setSubmitting(false)
     if (!res.ok) {
       setDetailFeedback({ tone: 'error', text: res.error ?? 'Unable to update password.' })
       return
@@ -215,10 +224,12 @@ export function TeamPage() {
     setDetailFeedback({ tone: 'success', text: 'Subordinate password updated.' })
   }
 
-  const handleDeleteAccount = (e: React.FormEvent) => {
+  const handleDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedMember) return
-    const res = deleteMember(selectedMember.id, deletePassword)
+    setSubmitting(true)
+    const res = await deleteMember(selectedMember.id, deletePassword)
+    setSubmitting(false)
     if (!res.ok) {
       setDetailFeedback({ tone: 'error', text: res.error ?? 'Unable to delete account.' })
       return
@@ -373,7 +384,7 @@ export function TeamPage() {
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>ADD MEMBER</DialogTitle>
+            <DialogTitle>Add Member</DialogTitle>
             <DialogDescription>
               Create an account within your permitted role hierarchy.
             </DialogDescription>
@@ -502,9 +513,9 @@ export function TeamPage() {
               </div>
             </div>
 
-            <Button type="submit" size="lg" className="w-full">
+            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
               <Plus className="h-4 w-4" />
-              Create account
+              {submitting ? 'Creating account...' : 'Create account'}
             </Button>
           </form>
         </DialogContent>

@@ -5,6 +5,7 @@ import type { Plugin } from 'vite'
 import { hashPassword, seedDevAccounts } from './scripts/seed-dev-accounts.mjs'
 
 const STORE_PATH = path.resolve(process.cwd(), '.dev-accounts.json')
+const SESSIONS_PATH = path.resolve(process.cwd(), '.dev-sessions.json')
 const SESSION_TTL_MS = 1000 * 60 * 60 * 8 // 8 hours
 
 interface StoredAccount {
@@ -20,7 +21,43 @@ interface StoredAccount {
   mustChangePassword: boolean
 }
 
-const activeSessions = new Map<string, { accountId: string; role: string; expiresAt: number }>()
+interface StoredDevSession {
+  accountId: string
+  role: string
+  expiresAt: number
+}
+
+function loadPersistedSessions(): Map<string, StoredDevSession> {
+  const map = new Map<string, StoredDevSession>()
+  if (!fs.existsSync(SESSIONS_PATH)) return map
+  try {
+    const raw = JSON.parse(fs.readFileSync(SESSIONS_PATH, 'utf8')) as Record<string, StoredDevSession>
+    const now = Date.now()
+    for (const [token, sess] of Object.entries(raw)) {
+      if (sess && typeof sess.expiresAt === 'number' && sess.expiresAt > now) {
+        map.set(token, sess)
+      }
+    }
+  } catch {
+    // Ignore corrupted session store
+  }
+  return map
+}
+
+function savePersistedSessions(sessions: Map<string, StoredDevSession>) {
+  const now = Date.now()
+  const out: Record<string, StoredDevSession> = {}
+  for (const [token, sess] of sessions.entries()) {
+    if (sess.expiresAt > now) {
+      out[token] = sess
+    }
+  }
+  try {
+    fs.writeFileSync(SESSIONS_PATH, JSON.stringify(out, null, 2), 'utf8')
+  } catch {
+    // Ignore disk write error in dev plugin
+  }
+}
 
 function verifyPassword(password: string, storedHash: string): boolean {
   const [salt, keyHex] = storedHash.split(':')
@@ -84,7 +121,11 @@ function readBody(req: NodeJS.ReadableStream): Promise<Record<string, unknown>> 
   })
 }
 
-function sendJson(res: { statusCode: number; setHeader: (k: string, v: string) => void; end: (b: string) => void }, status: number, payload: unknown) {
+function sendJson(
+  res: { statusCode: number; setHeader: (k: string, v: string) => void; end: (b: string) => void },
+  status: number,
+  payload: unknown
+) {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json')
   res.end(JSON.stringify(payload))
@@ -92,9 +133,26 @@ function sendJson(res: { statusCode: number; setHeader: (k: string, v: string) =
 
 /**
  * Development-only authentication middleware.
- * Only registered during `vite dev` (apply: 'serve'), never bundled into production builds.
+ * Persists dev sessions in `.dev-sessions.json` (git-ignored) so server restarts do not
+ * prematurely invalidate active browser sessions. Never bundled into production builds.
  */
 export function devAuthPlugin(): Plugin {
+  const activeSessions = loadPersistedSessions()
+
+  const getValidSession = (authHeader: string | undefined) => {
+    const token = (authHeader || '').replace(/^Bearer\s+/i, '').trim()
+    if (!token) return null
+    const session = activeSessions.get(token)
+    if (!session || session.expiresAt < Date.now()) {
+      if (session) {
+        activeSessions.delete(token)
+        savePersistedSessions(activeSessions)
+      }
+      return null
+    }
+    return { token, session }
+  }
+
   return {
     name: 'ticketwale-dev-auth',
     apply: 'serve',
@@ -134,6 +192,7 @@ export function devAuthPlugin(): Plugin {
               role: account.role,
               expiresAt,
             })
+            savePersistedSessions(activeSessions)
 
             return sendJson(res, 200, {
               token,
@@ -143,29 +202,55 @@ export function devAuthPlugin(): Plugin {
           }
 
           if (req.url === '/__dev-auth/session' && req.method === 'GET') {
-            const auth = req.headers.authorization || ''
-            const token = auth.replace(/^Bearer\s+/i, '').trim()
-            const session = activeSessions.get(token)
-            if (!session || session.expiresAt < Date.now()) {
-              activeSessions.delete(token)
+            const found = getValidSession(req.headers.authorization)
+            if (!found) {
               return sendJson(res, 401, { error: 'Session expired or invalid.' })
             }
-            const account = readAccounts().find((a) => a.id === session.accountId)
+            const account = readAccounts().find((a) => a.id === found.session.accountId)
             if (!account) {
               return sendJson(res, 401, { error: 'Account no longer exists.' })
             }
             return sendJson(res, 200, {
               user: sanitizeUser(account),
-              expiresAt: session.expiresAt,
+              expiresAt: found.session.expiresAt,
             })
           }
 
+          if (req.url === '/__dev-auth/verify-password' && req.method === 'POST') {
+            const found = getValidSession(req.headers.authorization)
+            if (!found) {
+              return sendJson(res, 401, { error: 'Session expired. Please sign in again.' })
+            }
+            const body = await readBody(req)
+            const password = String(body.password ?? '')
+            const account = readAccounts().find((a) => a.id === found.session.accountId)
+            if (!account || !verifyPassword(password, account.passwordHash)) {
+              return sendJson(res, 403, { error: 'Incorrect confirmation password.' })
+            }
+            return sendJson(res, 200, { verified: true })
+          }
+
+          if (req.url === '/__dev-auth/profile' && req.method === 'PATCH') {
+            const found = getValidSession(req.headers.authorization)
+            if (!found) {
+              return sendJson(res, 401, { error: 'Session expired. Please sign in again.' })
+            }
+            const body = await readBody(req)
+            const accounts = readAccounts()
+            const idx = accounts.findIndex((a) => a.id === found.session.accountId)
+            if (idx === -1) {
+              return sendJson(res, 404, { error: 'Account not found.' })
+            }
+            const nextName = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : accounts[idx].name
+            const nextPhone = typeof body.phone === 'string' ? body.phone.trim() : accounts[idx].phone
+            accounts[idx] = { ...accounts[idx], name: nextName, phone: nextPhone }
+            writeAccounts(accounts)
+            return sendJson(res, 200, { user: sanitizeUser(accounts[idx]) })
+          }
+
           if (req.url === '/__dev-auth/change-password' && req.method === 'POST') {
-            const auth = req.headers.authorization || ''
-            const token = auth.replace(/^Bearer\s+/i, '').trim()
-            const session = activeSessions.get(token)
-            if (!session || session.expiresAt < Date.now()) {
-              activeSessions.delete(token)
+            const found = getValidSession(req.headers.authorization)
+            if (!found) {
               return sendJson(res, 401, { error: 'Session expired. Please sign in again.' })
             }
 
@@ -180,7 +265,7 @@ export function devAuthPlugin(): Plugin {
             }
 
             const accounts = readAccounts()
-            const idx = accounts.findIndex((a) => a.id === session.accountId)
+            const idx = accounts.findIndex((a) => a.id === found.session.accountId)
             if (idx === -1) {
               return sendJson(res, 404, { error: 'Account not found.' })
             }
@@ -203,9 +288,11 @@ export function devAuthPlugin(): Plugin {
           }
 
           if (req.url === '/__dev-auth/logout' && req.method === 'POST') {
-            const auth = req.headers.authorization || ''
-            const token = auth.replace(/^Bearer\s+/i, '').trim()
-            activeSessions.delete(token)
+            const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim()
+            if (token) {
+              activeSessions.delete(token)
+              savePersistedSessions(activeSessions)
+            }
             return sendJson(res, 200, { ok: true })
           }
 

@@ -1,12 +1,32 @@
-import type { DashboardMetrics, EventRecord, EventZone } from '@/types/ticketwale'
+import type {
+  DashboardMetrics,
+  EventRecord,
+  EventZone,
+  FreeTicketAllocation,
+  NotificationItem,
+  OrderRecord,
+  Organization,
+  TeamMember,
+  TicketInventoryItem,
+} from '@/types/ticketwale'
 
 /**
  * Isolated development-only demo dataset for UI/layout evaluation.
  * Never used when a live API backend (VITE_API_BASE_URL) is configured
- * or in production builds unless explicitly enabled.
+ * or in production builds.
  */
 export const IS_DEV_DEMO_ENABLED =
   import.meta.env.DEV && !((import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim())
+
+export const DEV_DEMO_ORGANIZATION: Organization = {
+  id: 'org-ticketwale-dev',
+  name: 'Ticketwale Operations',
+  supportEmail: 'support@ticketwale.live',
+  supportPhone: '+91 98765 00001',
+  city: 'Vadodara',
+  description: 'Primary multi-city live entertainment and stadium operations group.',
+  createdAt: '2026-10-01T09:00:00Z',
+}
 
 export const DEV_DEMO_EVENTS: EventRecord[] = [
   {
@@ -31,7 +51,7 @@ export const DEV_DEMO_EVENTS: EventRecord[] = [
     totalCapacity: 1500,
     ticketsSold: 1120,
     revenue: 982000,
-    assignedGateStaffIds: [],
+    assignedGateStaffIds: ['mem-dev-gate-1'],
   },
   {
     id: 'evt-music-carnival',
@@ -55,7 +75,7 @@ export const DEV_DEMO_EVENTS: EventRecord[] = [
     totalCapacity: 1200,
     ticketsSold: 708,
     revenue: 500000,
-    assignedGateStaffIds: [],
+    assignedGateStaffIds: ['mem-dev-gate-1', 'mem-dev-gate-2'],
   },
   {
     id: 'evt-tech-summit',
@@ -245,6 +265,228 @@ export const DEV_DEMO_ZONES: EventZone[] = [
   },
 ]
 
+export const DEV_DEMO_TEAM_MEMBERS: TeamMember[] = [
+  {
+    id: 'mem-dev-admin-1',
+    name: 'Rohan Mehta',
+    email: 'rohan.admin@ticketwale.example',
+    phone: '+91 98250 11220',
+    role: 'ADMIN',
+    assignedEventIds: [],
+    createdAt: '2026-10-12T10:15:00Z',
+    createdByRole: 'ORGANIZER',
+  },
+  {
+    id: 'mem-dev-sub-1',
+    name: 'Priya Desai',
+    email: 'priya.subadmin@ticketwale.example',
+    phone: '+91 98250 33440',
+    role: 'SUB_ADMIN',
+    assignedEventIds: [],
+    createdAt: '2026-10-15T11:30:00Z',
+    createdByRole: 'ADMIN',
+  },
+  {
+    id: 'mem-dev-gate-1',
+    name: 'Karan Solanki',
+    email: 'karan.gate@ticketwale.example',
+    phone: '+91 98250 55660',
+    role: 'GATE_STAFF',
+    assignedEventIds: ['evt-cricket-2027', 'evt-music-carnival'],
+    createdAt: '2026-10-18T14:00:00Z',
+    createdByRole: 'SUB_ADMIN',
+  },
+  {
+    id: 'mem-dev-gate-2',
+    name: 'Neha Joshi',
+    email: 'neha.gate@ticketwale.example',
+    phone: '+91 98250 77880',
+    role: 'GATE_STAFF',
+    assignedEventIds: ['evt-music-carnival'],
+    createdAt: '2026-10-20T09:45:00Z',
+    createdByRole: 'ADMIN',
+  },
+]
+
+export const DEV_DEMO_TICKETS: TicketInventoryItem[] = [
+  {
+    id: 'TWT_904182',
+    eventId: 'evt-cricket-2027',
+    eventName: 'City Champions Cricket Club',
+    zoneName: 'Zone A - VIP Pavilion',
+    categoryName: 'VIP Pavilion Pass',
+    attendeeName: 'Aarav Patel',
+    attendeePhone: '+91 98*** **412',
+    paymentStatus: 'PAID',
+    entryStatus: 'NOT_ENTERED',
+    peopleAllowed: 2,
+    entriesRemaining: 2,
+    validUntil: '2027-01-21T22:00:00Z',
+  },
+  {
+    id: 'TWT_904199',
+    eventId: 'evt-cricket-2027',
+    eventName: 'City Champions Cricket Club',
+    zoneName: 'General Stand',
+    categoryName: 'General Admission',
+    attendeeName: 'Diya Kulkarni',
+    attendeePhone: '+91 97*** **108',
+    paymentStatus: 'PAID',
+    entryStatus: 'CHECKED_IN',
+    peopleAllowed: 1,
+    entriesRemaining: 0,
+    validUntil: '2027-01-21T22:00:00Z',
+  },
+  {
+    id: 'TWT_882401',
+    eventId: 'evt-music-carnival',
+    eventName: 'The Music Carnival',
+    zoneName: 'Festival Lawn',
+    categoryName: 'Festival GA Pass',
+    attendeeName: 'Kabir Shah',
+    attendeePhone: '+91 99*** **672',
+    paymentStatus: 'PAID',
+    entryStatus: 'PARTIALLY_ENTERED',
+    peopleAllowed: 4,
+    entriesRemaining: 2,
+    validUntil: '2026-12-15T23:00:00Z',
+  },
+  {
+    id: 'TWT_882510',
+    eventId: 'evt-music-carnival',
+    eventName: 'The Music Carnival',
+    zoneName: 'VIP Deck',
+    categoryName: 'VIP Deck Pass',
+    attendeeName: 'Meera Nair',
+    attendeePhone: '+91 96*** **924',
+    paymentStatus: 'FREE_ALLOCATION',
+    entryStatus: 'NOT_ENTERED',
+    peopleAllowed: 1,
+    entriesRemaining: 1,
+    validUntil: '2026-12-15T23:00:00Z',
+  },
+]
+
+export const DEV_DEMO_ORDERS: OrderRecord[] = [
+  {
+    id: 'ord-1041',
+    orderNumber: 'ORD-TW-1041',
+    eventId: 'evt-cricket-2027',
+    eventName: 'City Champions Cricket Club',
+    customerName: 'Aarav Patel',
+    customerEmailMasked: 'aa***@gmail.com',
+    zoneName: 'Zone A - VIP Pavilion',
+    categoryName: 'VIP Pavilion Pass',
+    ticketCount: 2,
+    totalAmount: 3300,
+    paymentStatus: 'PAID',
+    orderStatus: 'CONFIRMED',
+    createdAt: '2026-11-26T14:20:00Z',
+  },
+  {
+    id: 'ord-1042',
+    orderNumber: 'ORD-TW-1042',
+    eventId: 'evt-music-carnival',
+    eventName: 'The Music Carnival',
+    customerName: 'Kabir Shah',
+    customerEmailMasked: 'ka***@outlook.com',
+    zoneName: 'Festival Lawn',
+    categoryName: 'Festival GA Pass',
+    ticketCount: 4,
+    totalAmount: 2200,
+    paymentStatus: 'PAID',
+    orderStatus: 'CONFIRMED',
+    createdAt: '2026-11-26T18:05:00Z',
+  },
+  {
+    id: 'ord-1043',
+    orderNumber: 'ORD-TW-1043',
+    eventId: 'evt-music-carnival',
+    eventName: 'The Music Carnival',
+    customerName: 'Siddharth Rao',
+    customerEmailMasked: 'si***@yahoo.in',
+    zoneName: 'VIP Deck',
+    categoryName: 'VIP Deck Pass',
+    ticketCount: 1,
+    totalAmount: 1287,
+    paymentStatus: 'REFUNDED',
+    orderStatus: 'CANCELLED',
+    createdAt: '2026-11-25T11:45:00Z',
+  },
+]
+
+export const DEV_DEMO_ALLOCATIONS: FreeTicketAllocation[] = [
+  {
+    id: 'alloc-demo-1',
+    eventId: 'evt-music-carnival',
+    eventName: 'The Music Carnival',
+    zoneId: 'zone-music-vip',
+    zoneName: 'VIP Deck',
+    fromRole: 'ORGANIZER',
+    fromName: 'Organizer',
+    toRole: 'SUB_ADMIN',
+    toMemberId: 'mem-dev-sub-1',
+    toName: 'Priya Desai',
+    quantity: 10,
+    usedQuantity: 2,
+    returnedQuantity: 0,
+    status: 'ACTIVE',
+    createdAt: '2026-11-24T12:00:00Z',
+    syncStatus: 'LOCAL_ONLY',
+  },
+  {
+    id: 'alloc-demo-2',
+    eventId: 'evt-cricket-2027',
+    eventName: 'City Champions Cricket Club',
+    zoneId: 'zone-cricket-vip',
+    zoneName: 'Zone A - VIP Pavilion',
+    fromRole: 'ORGANIZER',
+    fromName: 'Organizer',
+    toRole: 'ADMIN',
+    toMemberId: 'mem-dev-admin-1',
+    toName: 'Rohan Mehta',
+    quantity: 15,
+    usedQuantity: 5,
+    returnedQuantity: 0,
+    status: 'ACTIVE',
+    createdAt: '2026-11-22T09:30:00Z',
+    syncStatus: 'LOCAL_ONLY',
+  },
+]
+
+export const DEV_DEMO_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'notif-1',
+    title: 'Draft event requires at least 1 zone',
+    message: 'Vadodara Winter Food & Craft Expo cannot be published until a zone is configured.',
+    category: 'EVENT',
+    createdAt: '2026-11-27T09:15:00Z',
+    read: false,
+    actionTo: '/events/evt-craft-expo',
+    targetRoles: ['ORGANIZER', 'ADMIN'],
+  },
+  {
+    id: 'notif-2',
+    title: 'QR Validation API Pending Integration',
+    message: 'Gate scanner captures raw QR payloads only until the backend verification API connects.',
+    category: 'SYSTEM',
+    createdAt: '2026-11-27T08:00:00Z',
+    read: false,
+    actionTo: '/scanner',
+    targetRoles: ['SUB_ADMIN', 'GATE_STAFF'],
+  },
+  {
+    id: 'notif-3',
+    title: 'Local-Only Free Ticket Ledger Active',
+    message: 'Complimentary allocation updates are saved locally in dev mode until server sync is wired.',
+    category: 'TICKETS',
+    createdAt: '2026-11-26T16:40:00Z',
+    read: true,
+    actionTo: '/free-tickets',
+    targetRoles: ['ORGANIZER', 'ADMIN', 'SUB_ADMIN'],
+  },
+]
+
 export const DEV_DEMO_TODAY_CHECKINS = 180
 
 export function computeDemoMetrics(events: EventRecord[]): DashboardMetrics {
@@ -255,7 +497,7 @@ export function computeDemoMetrics(events: EventRecord[]): DashboardMetrics {
     todaysCheckIns: DEV_DEMO_TODAY_CHECKINS,
     checkedIn: DEV_DEMO_TODAY_CHECKINS,
     totalTickets: events.reduce((sum, evt) => sum + evt.ticketsSold, 0),
-    pendingCheckIns: 0,
+    pendingCheckIns: Math.max(0, events.reduce((sum, evt) => sum + evt.ticketsSold, 0) - DEV_DEMO_TODAY_CHECKINS),
     invalidScans: 0,
   }
 }

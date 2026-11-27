@@ -83,8 +83,8 @@ export function EventDetailsPage() {
   const publishable = canPublishEvent(currentUser.role, event)
   const deletable = canDeleteEvent(currentUser.role, event)
 
-  const handleTogglePublish = () => {
-    const res = togglePublishEvent(event.id)
+  const handleTogglePublish = async () => {
+    const res = await togglePublishEvent(event.id)
     if (!res.ok) {
       setFeedback({ tone: 'error', text: res.error ?? 'Could not update publishing status.' })
       return
@@ -98,8 +98,8 @@ export function EventDetailsPage() {
     })
   }
 
-  const handleDelete = () => {
-    const res = deleteEvent(event.id)
+  const handleDelete = async () => {
+    const res = await deleteEvent(event.id)
     if (!res.ok) {
       setFeedback({ tone: 'error', text: res.error ?? 'Unable to delete event.' })
       setConfirmDeleteOpen(false)
@@ -185,6 +185,16 @@ export function EventDetailsPage() {
       </div>
 
       {feedback && <StateBanner tone={feedback.tone} title={feedback.text} />}
+
+      {event.galleryImageUrl && (
+        <Card className="overflow-hidden">
+          <img
+            src={event.galleryImageUrl}
+            alt={event.name}
+            className="h-52 w-full object-cover"
+          />
+        </Card>
+      )}
 
       {bookingStarted && (
         <StateBanner
@@ -281,10 +291,21 @@ export function EventDetailsPage() {
                         {zone.description || 'No description'}
                       </p>
                     </div>
-                    <div className="flex gap-1.5 tw-tabular text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5 tw-tabular text-xs">
                       <Badge variant="neutral">Cap {zone.capacity}</Badge>
                       <Badge variant="published">Sold {zone.sold}</Badge>
-                      <Badge variant="info">Avail {zone.available}</Badge>
+                      <Badge variant={zone.available < 0 ? 'danger' : 'info'}>
+                        Avail {zone.available}
+                      </Badge>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        className="h-7 px-2.5 text-[11px]"
+                        onClick={() => navigate(`/events/${event.id}/zones/${zone.id}`)}
+                      >
+                        Manage Zone
+                      </Button>
                     </div>
                   </div>
 
@@ -355,7 +376,12 @@ export function EventDetailsPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => removeGateStaffFromEvent(staffId, event.id)}
+                      onClick={async () => {
+                        const res = await removeGateStaffFromEvent(staffId, event.id)
+                        if (!res.ok) {
+                          setFeedback({ tone: 'error', text: res.error ?? 'Removal failed.' })
+                        }
+                      }}
                       className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-red-700 hover:bg-red-50"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -386,9 +412,9 @@ export function EventDetailsPage() {
             <Button
               size="sm"
               disabled={!selectedStaffId}
-              onClick={() => {
+              onClick={async () => {
                 if (!selectedStaffId) return
-                const res = assignGateStaffToEvent(selectedStaffId, event.id)
+                const res = await assignGateStaffToEvent(selectedStaffId, event.id)
                 if (!res.ok) {
                   setFeedback({ tone: 'error', text: res.error ?? 'Assignment failed.' })
                 }

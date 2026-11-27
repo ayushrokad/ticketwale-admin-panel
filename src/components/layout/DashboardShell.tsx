@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   CalendarDays,
   History,
@@ -13,6 +13,7 @@ import {
 import { AppHeader } from '@/components/layout/AppHeader'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { StateBanner } from '@/components/shared/StateBanner'
+import { Button } from '@/components/ui/button'
 import { useAppSession } from '@/context/AppSessionContext'
 import { getRoleHomeRoute } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
@@ -29,8 +30,10 @@ function getInitialCollapsed(): boolean {
 export function DashboardShell() {
   const { currentUser, isOnline } = useAppSession()
   const location = useLocation()
+  const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState<boolean>(getInitialCollapsed)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [pwBannerDismissed, setPwBannerDismissed] = useState(false)
 
   useEffect(() => {
     const handleResize = () => {
@@ -110,6 +113,32 @@ export function DashboardShell() {
                 tone="offline"
                 title="You are currently offline"
                 description="Network connectivity is unavailable. Live server actions and mutations are disabled until your connection returns."
+              />
+            )}
+
+            {currentUser.mustChangePassword && !pwBannerDismissed && (
+              <StateBanner
+                tone="warning"
+                title="Initial password active — Security update recommended"
+                description="Your account is using its initial seeded password. Change it from Settings before production deployment."
+                action={
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => navigate('/settings?action=change-password')}
+                    >
+                      Change password
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setPwBannerDismissed(true)}
+                      className="text-xs font-semibold underline px-1.5"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                }
               />
             )}
 

@@ -64,7 +64,7 @@ export function AdminDashboardPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Card className="p-5 flex items-center justify-between">
           <div>
             <p className="text-sm font-bold text-tw-ink">Events &amp; Zones</p>
@@ -82,6 +82,15 @@ export function AdminDashboardPage() {
             <p className="mt-0.5 text-xs text-tw-ink-muted">Global &amp; event inventory</p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => navigate('/tickets')}>
+            Open <ArrowRight className="h-3.5 w-3.5" />
+          </Button>
+        </Card>
+        <Card className="p-5 flex items-center justify-between">
+          <div>
+            <p className="text-sm font-bold text-tw-ink">Orders</p>
+            <p className="mt-0.5 text-xs text-tw-ink-muted">Customer transactions</p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/orders')}>
             Open <ArrowRight className="h-3.5 w-3.5" />
           </Button>
         </Card>

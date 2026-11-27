@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .dev-accounts.json
+.dev-sessions.json
 .env.local
 *.tsbuildinfo
 .DS_Store

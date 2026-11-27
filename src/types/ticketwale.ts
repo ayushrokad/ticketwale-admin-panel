@@ -7,12 +7,14 @@ export type AppModule =
   | 'events'
   | 'zones'
   | 'tickets'
+  | 'orders'
   | 'analytics'
   | 'team'
   | 'assign_gate_staff'
   | 'free_tickets'
   | 'scanner'
   | 'scan_history'
+  | 'notifications'
   | 'settings'
 
 export interface UserProfile {
@@ -32,6 +34,9 @@ export interface Organization {
   name: string
   logoUrl?: string
   supportEmail: string
+  supportPhone?: string
+  city?: string
+  description?: string
   createdAt: string
 }
 
@@ -131,10 +136,28 @@ export interface TicketInventoryItem {
   validUntil: string
 }
 
+export interface OrderRecord {
+  id: string
+  orderNumber: string
+  eventId: string
+  eventName: string
+  customerName: string
+  customerEmailMasked: string
+  zoneName: string
+  categoryName: string
+  ticketCount: number
+  totalAmount: number
+  paymentStatus: 'PAID' | 'PENDING' | 'REFUNDED' | 'FAILED'
+  orderStatus: 'CONFIRMED' | 'PENDING' | 'CANCELLED'
+  createdAt: string
+}
+
 export interface FreeTicketAllocation {
   id: string
   eventId: string
   eventName: string
+  zoneId?: string
+  zoneName?: string
   fromRole: UserRole
   fromName: string
   toRole: Exclude<UserRole, 'ORGANIZER' | 'GATE_STAFF'>
@@ -145,7 +168,58 @@ export interface FreeTicketAllocation {
   returnedQuantity: number
   status: 'ACTIVE' | 'RETURNED' | 'REVERTED'
   createdAt: string
-  syncStatus: 'LOCAL_ONLY'
+  syncStatus: 'LOCAL_ONLY' | 'SYNCED'
+}
+
+export interface NotificationItem {
+  id: string
+  title: string
+  message: string
+  category: 'EVENT' | 'TEAM' | 'TICKETS' | 'SYSTEM'
+  createdAt: string
+  read: boolean
+  actionTo?: string
+  targetRoles?: UserRole[]
+}
+
+export interface VerifiedTicketPayload {
+  ticketId: string
+  eventId: string
+  eventName: string
+  zoneName: string
+  categoryName: string
+  holderName: string
+  holderPhoneMasked: string
+  peopleAllowed: number
+  entriesRemaining: number
+  validUntil: string
+  status: 'VALID' | 'INVALID' | 'ALREADY_USED' | 'WRONG_EVENT' | 'EXPIRED' | 'CANCELLED'
+  message?: string
+}
+
+export interface ScanHistoryRecord {
+  id: string
+  ticketId: string
+  eventName: string
+  zoneName: string
+  holderName: string
+  admittedCount: number
+  operatorName: string
+  status: 'CONFIRMED' | 'REJECTED'
+  scannedAt: string
+}
+
+export interface AnalyticsOverview {
+  totalEvents: number
+  totalZones: number
+  events: Array<{
+    eventId: string
+    eventName: string
+    zonesCount: number
+    sold: number
+    available: number
+    hold: number
+  }>
 }
 
 export type DataSourceMode = 'preview' | 'live'

@@ -2,10 +2,13 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   BarChart3,
+  Bell,
+  Building2,
   CalendarDays,
   History,
   LayoutDashboard,
   QrCode,
+  Receipt,
   Settings,
   Ticket,
   TicketCheck,
@@ -74,14 +77,25 @@ export function AppSidebar({
     { label: 'Events', to: '/events', module: 'events', icon: CalendarDays },
     { label: 'Analytics', to: '/analytics', module: 'analytics', icon: BarChart3 },
     { label: 'Tickets', to: '/tickets', module: 'tickets', icon: Ticket },
+    { label: 'Orders', to: '/orders', module: 'orders', icon: Receipt },
     { label: 'Team', to: '/team', module: 'team', icon: Users },
     { label: 'Free Tickets', to: '/free-tickets', module: 'free_tickets', icon: TicketCheck },
     { label: 'Scanner', to: '/scanner', module: 'scanner', icon: QrCode },
     { label: 'Scan History', to: '/scan-history', module: 'scan_history', icon: History },
   ]
 
+  const allAccountItems: SidebarNavItem[] = [
+    { label: 'Organization', to: '/organization', module: 'organization_setup', icon: Building2 },
+    { label: 'Notifications', to: '/notifications', module: 'notifications', icon: Bell },
+    { label: 'Settings', to: '/settings', module: 'settings', icon: Settings },
+  ]
+
   const navItems = currentUser
     ? allNavItems.filter((item) => canAccessModule(currentUser.role, item.module))
+    : []
+
+  const accountItems = currentUser
+    ? allAccountItems.filter((item) => canAccessModule(currentUser.role, item.module))
     : []
 
   const updateActivePosition = useCallback(() => {
@@ -277,10 +291,7 @@ export function AppSidebar({
               )}
 
               <nav className="flex flex-col" aria-label="Account navigation">
-                {renderNavItem(
-                  { label: 'Settings', to: '/settings', module: 'settings', icon: Settings },
-                  isMobileDrawer
-                )}
+                {accountItems.map((item) => renderNavItem(item, isMobileDrawer))}
               </nav>
             </div>
           </div>

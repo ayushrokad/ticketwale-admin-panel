@@ -191,7 +191,7 @@ export function LoginPage() {
       <Dialog open={regModalOpen} onOpenChange={setRegModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>REQUEST REGISTRATION</DialogTitle>
+            <DialogTitle>Request Registration</DialogTitle>
             <DialogDescription>Get started with Ticketwale</DialogDescription>
           </DialogHeader>
 
