@@ -1,5 +1,12 @@
 /**
- * Ticketwale Sidebar Design Specification v3.0 — Shared Design Tokens & Vector Geometry
+ * Ticketwale Sidebar Design Specification v3.1 — Shared Design Tokens & Vector Geometry
+ *
+ * Implements the Connected Canvas Navigation geometry:
+ * - Active ticket navigation chip extends seamlessly into the dashboard canvas.
+ * - Perfectly balanced concave transition fillets (top and bottom) that flare smoothly
+ *   into the right sidebar boundary without accidental circular hole punches.
+ * - Left profile retains the signature Ticketwale admission ticket notch and rounded corners.
+ * - Subtle vertical perforation stitch indicates the ticket stub attachment.
  */
 export const SIDEBAR_V3_TOKENS = {
   colors: {
@@ -24,13 +31,13 @@ export const SIDEBAR_V3_TOKENS = {
     labelLineHeight: 20,
     iconLabelGap: 10,
     leftInset: 12,
-    leftCornerRadius: 16,
-    leftNotchRadius: 11,
-    rightPunchRadius: 9,
-    perforationInset: 22,
+    leftCornerRadius: 14,
+    leftNotchRadius: 7,
+    rightFilletRadius: 12,
+    perforationInset: 20,
     perforationStroke: 1.5,
-    perforationDash: 4,
-    perforationGap: 6,
+    perforationDash: 3,
+    perforationGap: 5,
     headingBottomGap: 12,
     groupSeparation: 20,
   },
@@ -44,7 +51,7 @@ export interface TicketGeometryMetrics {
   x0: number
   rCorner: number
   rLeftNotch: number
-  rRightPunch: number
+  rFillet: number
   perfInset: number
 }
 
@@ -53,8 +60,8 @@ export function getTicketMetrics(isCollapsed: boolean): TicketGeometryMetrics {
     return {
       x0: 8,
       rCorner: 12,
-      rLeftNotch: 8,
-      rRightPunch: 6,
+      rLeftNotch: 6,
+      rFillet: 10,
       perfInset: 14,
     }
   }
@@ -63,7 +70,7 @@ export function getTicketMetrics(isCollapsed: boolean): TicketGeometryMetrics {
     x0: SIDEBAR_V3_TOKENS.dimensions.leftInset,
     rCorner: SIDEBAR_V3_TOKENS.dimensions.leftCornerRadius,
     rLeftNotch: SIDEBAR_V3_TOKENS.dimensions.leftNotchRadius,
-    rRightPunch: SIDEBAR_V3_TOKENS.dimensions.rightPunchRadius,
+    rFillet: SIDEBAR_V3_TOKENS.dimensions.rightFilletRadius,
     perfInset: SIDEBAR_V3_TOKENS.dimensions.perforationInset,
   }
 }
@@ -74,16 +81,22 @@ export const TICKET_Y1 = TICKET_Y0 + TICKET_HEIGHT // 46px
 export const TICKET_MID_Y = (TICKET_Y0 + TICKET_Y1) / 2 // 24px
 
 /**
- * Generates an exact vector SVG path for the Ticket Navigation Chip (v3.0).
+ * Generates an exact vector SVG path for the Connected Canvas Navigation Chip (v3.1).
  *
- * When left corner radius + left punch radius exceed half the ticket height (e.g. 16 + 11 > 22),
- * computes the analytical circle-circle intersection so the semicircular notch cuts cleanly
- * into the rounded left profile without self-intersection.
+ * Geometry:
+ * 1. Top edge: runs from the rounded left corner to (W - rFillet, TICKET_Y0).
+ * 2. Top-right concave fillet: curves smoothly up and into the right canvas border at (W + 1, TICKET_Y0 - rFillet).
+ * 3. Right boundary: runs flush along the dashboard canvas border to (W + 1, TICKET_Y1 + rFillet).
+ * 4. Bottom-right concave fillet: curves smoothly down and into the ticket bottom edge at (W - rFillet, TICKET_Y1).
+ * 5. Bottom edge: runs to the rounded bottom-left corner.
+ * 6. Left edge: includes rounded corners and the signature admission ticket notch at TICKET_MID_Y.
  */
 export function getTicketChipPath(sidebarWidth: number, isCollapsed: boolean): string {
-  const { x0, rCorner, rLeftNotch, rRightPunch, perfInset } = getTicketMetrics(isCollapsed)
-  const perfX = sidebarWidth - perfInset
-  const rightEdge = sidebarWidth + 1 // Flush attachment into dashboard canvas (clipped cleanly at edge)
+  const { x0, rCorner, rLeftNotch, rFillet } = getTicketMetrics(isCollapsed)
+  const rightEdge = sidebarWidth + 1 // Subpixel bleed guarantees seamless canvas attachment
+  const filletX = sidebarWidth - rFillet
+  const topFilletY = TICKET_Y0 - rFillet
+  const botFilletY = TICKET_Y1 + rFillet
   const halfH = TICKET_HEIGHT / 2
 
   let leftEdgeSegment: string[]
@@ -125,12 +138,10 @@ export function getTicketChipPath(sidebarWidth: number, isCollapsed: boolean): s
 
   return [
     `M ${x0 + rCorner} ${TICKET_Y0}`,
-    `L ${perfX - rRightPunch} ${TICKET_Y0}`,
-    `A ${rRightPunch} ${rRightPunch} 0 0 0 ${perfX + rRightPunch} ${TICKET_Y0}`,
-    `L ${rightEdge} ${TICKET_Y0}`,
-    `L ${rightEdge} ${TICKET_Y1}`,
-    `L ${perfX + rRightPunch} ${TICKET_Y1}`,
-    `A ${rRightPunch} ${rRightPunch} 0 0 0 ${perfX - rRightPunch} ${TICKET_Y1}`,
+    `L ${filletX} ${TICKET_Y0}`,
+    `A ${rFillet} ${rFillet} 0 0 0 ${rightEdge} ${topFilletY}`,
+    `L ${rightEdge} ${botFilletY}`,
+    `A ${rFillet} ${rFillet} 0 0 0 ${filletX} ${TICKET_Y1}`,
     `L ${x0 + rCorner} ${TICKET_Y1}`,
     ...leftEdgeSegment,
     `Z`,

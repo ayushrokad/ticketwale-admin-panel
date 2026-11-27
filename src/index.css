@@ -38,9 +38,8 @@
 
 .tw-heading {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-style: italic;
-  text-transform: uppercase;
+  font-weight: 700;
+  font-style: normal;
   letter-spacing: -0.02em;
 }
 

@@ -76,7 +76,7 @@ export function ZoneCreationPage() {
   if (!currentUser || currentUser.role !== 'ORGANIZER') {
     return (
       <OrganizerCreationLayout
-        title="UNAUTHORIZED"
+        title="Unauthorized"
         backLabel="Back to Events"
         backTo="/events"
         activeStepIndex={4}
@@ -93,7 +93,7 @@ export function ZoneCreationPage() {
   if (!event) {
     return (
       <OrganizerCreationLayout
-        title="EVENT NOT FOUND"
+        title="Event Not Found"
         backLabel="Back to Events"
         backTo="/events"
         activeStepIndex={4}
@@ -110,7 +110,7 @@ export function ZoneCreationPage() {
   if (!canCreateZoneForEvent(currentUser.role, event)) {
     return (
       <OrganizerCreationLayout
-        title="CREATE ZONE"
+        title="Create Zone"
         subtitle={event.name}
         backLabel="Back to Event"
         backTo={`/events/${event.id}`}
@@ -201,7 +201,7 @@ export function ZoneCreationPage() {
 
   return (
     <OrganizerCreationLayout
-      title="CREATE ZONE"
+      title="Create Zone"
       subtitle={`Event: ${event.name} (${event.zonesCount} existing zone${event.zonesCount === 1 ? '' : 's'})`}
       backLabel="Back to Event"
       backTo={`/events/${event.id}`}

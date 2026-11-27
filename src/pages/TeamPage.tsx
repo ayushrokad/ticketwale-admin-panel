@@ -235,7 +235,7 @@ export function TeamPage() {
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="tw-heading text-2xl text-tw-ink sm:text-3xl">TEAM MEMBERS</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[26px]">Team Members</h1>
           <p className="mt-1 text-sm text-tw-ink-muted">
             {currentUser.role === 'ORGANIZER'
               ? 'Manage Admins, Sub Admins, and Gate Staff across your organization.'
@@ -452,7 +452,7 @@ export function TeamPage() {
             </div>
 
             <div className="border-t border-tw-border pt-4 space-y-3">
-              <p className="tw-heading text-xs text-tw-ink">SET PASSWORD</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-tw-ink-muted">Set Password</p>
               <div>
                 <Label htmlFor="member-password">Password</Label>
                 <div className="relative">

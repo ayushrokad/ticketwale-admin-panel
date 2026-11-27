@@ -67,7 +67,7 @@ export function LoginPage() {
           </div>
 
           <div className="space-y-4">
-            <h1 className="font-display text-4xl font-extrabold italic uppercase tracking-tight leading-[1.08]">
+            <h1 className="font-display text-4xl font-bold tracking-tight leading-[1.12]">
               Role-Based Event &amp; Venue Operations
             </h1>
             <p className="max-w-md text-sm leading-relaxed text-neutral-300">
@@ -95,7 +95,7 @@ export function LoginPage() {
 
           <Card className="overflow-hidden">
             <div className="border-b border-tw-border bg-gradient-to-b from-tw-lime-soft/45 to-white px-6 py-5">
-              <h2 className="tw-heading text-2xl text-tw-ink">WELCOME BACK</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-tw-ink">Welcome back</h2>
               <p className="mt-1 text-sm text-tw-ink-muted">
                 Sign in to manage your events and team.
               </p>

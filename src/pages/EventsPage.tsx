@@ -106,7 +106,7 @@ export function EventsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="tw-heading text-2xl text-tw-ink sm:text-3xl">EVENTS</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[26px]">Events</h1>
           <p className="mt-1 text-sm text-tw-ink-muted">
             {isOrganizer
               ? 'Create events, configure zones and ticket categories, assign Gate Staff, and control publishing.'

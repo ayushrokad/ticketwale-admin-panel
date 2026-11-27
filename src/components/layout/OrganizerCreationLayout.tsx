@@ -108,7 +108,7 @@ export function OrganizerCreationLayout({
       <main className="flex-1 px-4 py-7 sm:px-6 lg:px-8">
         <div className="mx-auto w-full max-w-4xl space-y-7">
           <div className="space-y-1">
-            <h1 className="tw-heading text-2xl text-tw-ink sm:text-[28px]">{title}</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[28px]">{title}</h1>
             {subtitle ? <p className="text-sm text-tw-ink-muted">{subtitle}</p> : null}
           </div>
 

@@ -121,7 +121,7 @@ export function EventCreationPage() {
   if (!currentUser || currentUser.role !== 'ORGANIZER') {
     return (
       <OrganizerCreationLayout
-        title="UNAUTHORIZED"
+        title="Unauthorized"
         backLabel="Back to Dashboard"
         backTo="/dashboard"
         activeStepIndex={0}
@@ -138,7 +138,7 @@ export function EventCreationPage() {
   if (isEditMode && !existingEvent) {
     return (
       <OrganizerCreationLayout
-        title="EVENT NOT FOUND"
+        title="Event Not Found"
         backLabel="Back to Events"
         backTo="/events"
         activeStepIndex={0}
@@ -155,7 +155,7 @@ export function EventCreationPage() {
   if (isEditMode && existingEvent && !canEditEvent(currentUser.role, existingEvent)) {
     return (
       <OrganizerCreationLayout
-        title="EDITING LOCKED"
+        title="Editing Locked"
         backLabel="Back to Event"
         backTo={`/events/${existingEvent.id}`}
         activeStepIndex={0}
@@ -281,7 +281,7 @@ export function EventCreationPage() {
 
   return (
     <OrganizerCreationLayout
-      title={isEditMode ? 'EDIT EVENT' : 'CREATE EVENT'}
+      title={isEditMode ? 'Edit Event' : 'Create Event'}
       subtitle={
         isEditMode
           ? `Updating ${existingEvent?.name}`

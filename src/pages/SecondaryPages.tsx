@@ -58,7 +58,7 @@ export function AnalyticsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="tw-heading text-2xl text-tw-ink sm:text-3xl">ANALYTICS</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[26px]">Analytics</h1>
         <p className="mt-1 text-sm text-tw-ink-muted">
           Organization-wide event and zone performance (Organizer exclusive).
         </p>
@@ -80,8 +80,8 @@ export function AnalyticsPage() {
       </div>
 
       <div className="space-y-3">
-        <p className="text-xs font-extrabold uppercase tracking-wider text-tw-ink">
-          EVENT PERFORMANCE ({filteredEvents.length} total)
+        <p className="text-xs font-semibold uppercase tracking-wider text-tw-ink-muted">
+          Event Performance ({filteredEvents.length} total)
         </p>
         {filteredEvents.length === 0 ? (
           <Card>
@@ -191,7 +191,7 @@ export function TicketsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="tw-heading text-2xl text-tw-ink sm:text-3xl">TICKETS</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[26px]">Tickets</h1>
         <p className="mt-1 text-sm text-tw-ink-muted">
           Global and event-filtered inventory. Sensitive payment and internal identifiers are
           masked.
@@ -289,7 +289,7 @@ export function FreeTicketsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="tw-heading text-2xl text-tw-ink sm:text-3xl">FREE TICKET ALLOCATION</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[26px]">Free Ticket Allocation</h1>
         <p className="mt-1 text-sm text-tw-ink-muted">
           Hierarchy: Organizer &rarr; Admin / Sub Admin &rarr; Sub Admin returns unused tickets.
         </p>
@@ -372,7 +372,7 @@ export function ScannerPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="tw-heading text-2xl text-tw-ink sm:text-3xl">QR SCANNER</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[26px]">QR Scanner</h1>
         <p className="mt-1 text-sm text-tw-ink-muted">
           Gate verification workspace for {ROLE_LABELS[currentUser.role]}.
         </p>
@@ -461,7 +461,7 @@ export function ScanHistoryPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="tw-heading text-2xl text-tw-ink sm:text-3xl">SCAN HISTORY</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-tw-ink sm:text-[26px]">Scan History</h1>
         <p className="mt-1 text-sm text-tw-ink-muted">
           Recorded venue check-in attempts appear once backend ticket validation is enabled.
         </p>
