@@ -822,9 +822,20 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     if (backendConfigured) {
       try {
-        const created = await ticketwaleApi.events.create(payload)
+        const { mainImageFile, galleryImageFile, ...eventPayload } = payload
+        const created = await ticketwaleApi.events.create(eventPayload)
+        const uploaded: Partial<Pick<EventRecord, 'mainImageUrl' | 'galleryImageUrl'>> = {}
+        if (mainImageFile) {
+          uploaded.mainImageUrl = (await ticketwaleApi.events.uploadImage(created.id, 'main', mainImageFile)).imageUrl
+        }
+        if (galleryImageFile) {
+          uploaded.galleryImageUrl = (await ticketwaleApi.events.uploadImage(created.id, 'gallery', galleryImageFile)).imageUrl
+        }
+        const saved = Object.keys(uploaded).length
+          ? await ticketwaleApi.events.update(created.id, uploaded)
+          : created
         await fetchLiveWorkspaceData()
-        return { ok: true, event: created }
+        return { ok: true, event: saved }
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : 'Failed to create event.' }
       }
@@ -871,9 +882,20 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     if (backendConfigured) {
       try {
-        const updated = await ticketwaleApi.events.update(eventId, updates)
+        const { mainImageFile, galleryImageFile, ...eventUpdates } = updates
+        const updated = await ticketwaleApi.events.update(eventId, eventUpdates)
+        const uploaded: Partial<Pick<EventRecord, 'mainImageUrl' | 'galleryImageUrl'>> = {}
+        if (mainImageFile) {
+          uploaded.mainImageUrl = (await ticketwaleApi.events.uploadImage(eventId, 'main', mainImageFile)).imageUrl
+        }
+        if (galleryImageFile) {
+          uploaded.galleryImageUrl = (await ticketwaleApi.events.uploadImage(eventId, 'gallery', galleryImageFile)).imageUrl
+        }
+        const saved = Object.keys(uploaded).length
+          ? await ticketwaleApi.events.update(eventId, uploaded)
+          : updated
         await fetchLiveWorkspaceData()
-        return { ok: true, event: updated }
+        return { ok: true, event: saved }
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : 'Failed to update event.' }
       }
@@ -981,7 +1003,12 @@ export function AppSessionProvider({ children }: { children: React.ReactNode }) 
 
     if (backendConfigured) {
       try {
-        await ticketwaleApi.zones.create(input)
+        const { imageFile, ...zonePayload } = input
+        const created = await ticketwaleApi.zones.create(zonePayload)
+        if (imageFile) {
+          const uploaded = await ticketwaleApi.zones.uploadImage(event.id, created.id, imageFile)
+          await ticketwaleApi.zones.update(event.id, created.id, { imageUrl: uploaded.imageUrl })
+        }
         await fetchLiveWorkspaceData()
         return { ok: true }
       } catch (err) {
