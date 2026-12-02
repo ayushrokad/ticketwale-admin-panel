@@ -1,3 +1,5 @@
+import type { DailySalesPoint } from '@/lib/adminDashboardMetrics'
+import { toUtcDateKey } from '@/lib/adminDashboardMetrics'
 import type {
   DashboardMetrics,
   EventRecord,
@@ -598,6 +600,66 @@ export const DEV_DEMO_NOTIFICATIONS: NotificationItem[] = [
 ]
 
 export const DEV_DEMO_TODAY_CHECKINS = 180
+
+const DEMO_DAY_WEIGHTS = [
+  18, 24, 31, 27, 42, 58, 49, 36, 44, 52,
+  61, 47, 39, 55, 68, 74, 62, 51, 66, 79,
+  84, 71, 63, 76, 89, 95, 81, 72, 92, 104,
+]
+
+const DEMO_SHORT_FMT = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
+
+/**
+ * Generates an isolated 30-day illustrative daily sales distribution normalized to
+ * current demo event totals so local preview charts stay consistent with KPI cards.
+ * Never invoked when a live backend API is configured.
+ */
+export function buildDevDemoDailySales(
+  events: EventRecord[],
+  now = new Date()
+): DailySalesPoint[] {
+  const totalTickets = events.reduce((sum, evt) => sum + evt.ticketsSold, 0)
+  const totalRevenue = events.reduce((sum, evt) => sum + evt.revenue, 0)
+  if (totalTickets <= 0 && totalRevenue <= 0) return []
+
+  const totalWeight = DEMO_DAY_WEIGHTS.reduce((s, w) => s + w, 0)
+  const endDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+
+  let remainingTickets = totalTickets
+  let remainingRevenue = totalRevenue
+
+  return DEMO_DAY_WEIGHTS.map((weight, index) => {
+    const isLast = index === DEMO_DAY_WEIGHTS.length - 1
+    const dayDate = new Date(
+      Date.UTC(
+        endDay.getUTCFullYear(),
+        endDay.getUTCMonth(),
+        endDay.getUTCDate() - (DEMO_DAY_WEIGHTS.length - 1 - index)
+      )
+    )
+    const ticketsSold = isLast
+      ? Math.max(0, remainingTickets)
+      : Math.round((totalTickets * weight) / totalWeight)
+    const revenue = isLast
+      ? Math.max(0, remainingRevenue)
+      : Math.round((totalRevenue * weight) / totalWeight)
+
+    remainingTickets -= ticketsSold
+    remainingRevenue -= revenue
+
+    return {
+      dateKey: toUtcDateKey(dayDate),
+      label: DEMO_SHORT_FMT.format(dayDate),
+      ticketsSold,
+      revenue,
+      ordersCount: Math.max(1, Math.round(ticketsSold / 2.2)),
+    }
+  })
+}
 
 export function computeDemoMetrics(events: EventRecord[]): DashboardMetrics {
   return {

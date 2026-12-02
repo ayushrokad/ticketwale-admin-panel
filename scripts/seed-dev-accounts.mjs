@@ -14,7 +14,7 @@ const DEV_ACCOUNTS = [
     role: 'ADMIN',
     organizationId: 'org-ticketwale-dev',
     organizationName: 'Ticketwale Operations',
-    initialPassword: process.env.TW_DEV_ADMIN_PASSWORD || 'TwAdmin#2026!A9',
+    initialPassword: process.env.TW_DEV_ADMIN_PASSWORD || 'Abcd@123',
   },
   {
     id: 'usr-dev-organizer',
@@ -25,7 +25,7 @@ const DEV_ACCOUNTS = [
     role: 'ORGANIZER',
     organizationId: 'org-ticketwale-dev',
     organizationName: 'Ticketwale Operations',
-    initialPassword: process.env.TW_DEV_ORGANIZER_PASSWORD || 'TwOrg#2026!B7',
+    initialPassword: process.env.TW_DEV_ORGANIZER_PASSWORD || 'Abcd@123',
   },
   {
     id: 'usr-dev-subadmin',
@@ -36,7 +36,7 @@ const DEV_ACCOUNTS = [
     role: 'SUB_ADMIN',
     organizationId: 'org-ticketwale-dev',
     organizationName: 'Ticketwale Operations',
-    initialPassword: process.env.TW_DEV_SUBADMIN_PASSWORD || 'TwSub#2026!C4',
+    initialPassword: process.env.TW_DEV_SUBADMIN_PASSWORD || 'Abcd@123',
   },
   {
     id: 'usr-dev-gatestaff',
@@ -47,7 +47,7 @@ const DEV_ACCOUNTS = [
     role: 'GATE_STAFF',
     organizationId: 'org-ticketwale-dev',
     organizationName: 'Ticketwale Operations',
-    initialPassword: process.env.TW_DEV_GATESTAFF_PASSWORD || 'TwGate#2026!D8',
+    initialPassword: process.env.TW_DEV_GATESTAFF_PASSWORD || 'Abcd@123',
   },
 ]
 
