@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { RefreshCw, WifiOff } from 'lucide-react'
 import { TicketwaleLogo } from '@/components/TicketwaleBrand'
@@ -16,6 +16,8 @@ import { getRoleHomeRoute } from '@/lib/permissions'
 export function SplashPage() {
   const navigate = useNavigate()
   const { verifyStoredSession } = useAppSession()
+  const verifyRef = useRef(verifyStoredSession)
+  verifyRef.current = verifyStoredSession
   const [slowCheck, setSlowCheck] = useState(false)
   const [offlineFailed, setOfflineFailed] = useState(false)
   const [retrySeed, setRetrySeed] = useState(0)
@@ -28,7 +30,7 @@ export function SplashPage() {
 
     const minSplashDelay = new Promise((r) => window.setTimeout(r, 450))
 
-    void Promise.all([verifyStoredSession(), minSplashDelay]).then(([res]) => {
+    void Promise.all([verifyRef.current(), minSplashDelay]).then(([res]) => {
       if (!active) return
       if (res.state === 'offline_error') {
         setOfflineFailed(true)
@@ -49,7 +51,7 @@ export function SplashPage() {
       active = false
       window.clearTimeout(slowTimer)
     }
-  }, [verifyStoredSession, navigate, retrySeed])
+  }, [navigate, retrySeed])
 
   return (
     <div className="relative flex min-h-dvh w-full flex-col items-center justify-between overflow-hidden bg-gradient-to-br from-[#141715] via-[#1C2410] to-[#2D3600] px-6 py-10 text-white">
