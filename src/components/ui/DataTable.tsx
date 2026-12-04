@@ -248,18 +248,8 @@ export function DataTable<T>({
                   {col.sortValue ? (
                     <button
                       type="button"
+                      className="tw-sort-btn"
                       onClick={() => handleSort(col.key)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 'var(--space-1)',
-                        background: 'none',
-                        border: 'none',
-                        color: 'inherit',
-                        font: 'inherit',
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
                     >
                       <span>{col.header}</span>
                       <ArrowDownUp size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -293,11 +283,33 @@ export function DataTable<T>({
             ) : (
               pagedRows.map((row) => {
                 const key = rowKey(row);
+                const isClickable = Boolean(onRowClick);
+                const isSelected = selectable && selectedKeys.includes(key);
+                const rowClasses = [
+                  isClickable ? 'tw-row-clickable' : '',
+                  isSelected ? 'tw-row-selected' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
                 return (
                   <tr
                     key={key}
+                    className={rowClasses || undefined}
+                    tabIndex={isClickable ? 0 : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    style={onRowClick ? { cursor: 'pointer' } : undefined}
+                    onKeyDown={
+                      onRowClick
+                        ? (e) => {
+                            if (
+                              (e.key === 'Enter' || e.key === ' ') &&
+                              !(e.target as HTMLElement).closest('button, a, input, [role="checkbox"]')
+                            ) {
+                              e.preventDefault();
+                              onRowClick(row);
+                            }
+                          }
+                        : undefined
+                    }
                   >
                     {selectable && (
                       <td onClick={(e) => e.stopPropagation()}>

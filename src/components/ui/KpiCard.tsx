@@ -1,5 +1,5 @@
 import { ArrowRight, HelpCircle, TrendingDown, TrendingUp } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { KpiValueItem } from '../../types/dashboard';
 import { StatusBadge } from './StatusBadge';
 
@@ -35,10 +35,22 @@ export function KpiCard({ item, onOpenDefinition, filterQueryString = '', action
       : item.drilldownPath === '/gates'
         ? '/gate-operations'
         : item.drilldownPath;
+  const navigate = useNavigate();
+  const isInteractive = Boolean(resolvedPath);
   const linkText = actionLabel ?? DRILLDOWN_LABELS[item.drilldownPath] ?? 'View module';
 
   return (
-    <article className="tw-card">
+    <article
+      className={`tw-card ${isInteractive ? 'tw-card-interactive' : ''}`.trim()}
+      onClick={
+        isInteractive
+          ? (e) => {
+              if ((e.target as HTMLElement).closest('button, a')) return;
+              navigate(`${resolvedPath}${filterQueryString}`);
+            }
+          : undefined
+      }
+    >
       <div className="kpi-card-top">
         {onOpenDefinition ? (
           <button
@@ -107,7 +119,7 @@ export function KpiCard({ item, onOpenDefinition, filterQueryString = '', action
             style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)', fontSize: 'var(--type-footnote-size)', textDecoration: 'none' }}
           >
             <span>{linkText}</span>
-            <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+            <ArrowRight size={13} strokeWidth={1.5} className="tw-card-arrow" aria-hidden="true" />
           </Link>
         )}
       </div>

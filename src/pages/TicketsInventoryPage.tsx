@@ -72,6 +72,7 @@ export function TicketsInventoryPage() {
   const [search, setSearch] = useState('');
   const [filterVals, setFilterVals] = useState<Record<string, string>>({});
   const [selectedTicket, setSelectedTicket] = useState<IssuedTicketRecord | null>(null);
+  const [selectedInventory, setSelectedInventory] = useState<TicketsInventoryResponse['inventoryRows'][number] | null>(null);
 
   const res = useAsyncResource<TicketsInventoryResponse>(
     '/api/super-admin/tickets',
@@ -248,6 +249,7 @@ export function TicketsInventoryPage() {
             searchPlaceholder="Search event, zone, or category..."
             enableColumnChooser
             enablePagination
+            onRowClick={(r) => setSelectedInventory(r)}
           />
         </section>
       )}
@@ -335,6 +337,24 @@ export function TicketsInventoryPage() {
             <div className="mini-stat"><span className="type-footnote">Zone &amp; Category</span><strong>{selectedTicket.zoneName} · {selectedTicket.ticketCategory}</strong></div>
             <div className="mini-stat"><span className="type-footnote">Ticket Status</span><StatusBadge tone={resolveStatusTone(selectedTicket.ticketStatus)} label={selectedTicket.ticketStatus} /></div>
             <div className="mini-stat"><span className="type-footnote">Entry / Check-in</span><StatusBadge tone={resolveStatusTone(selectedTicket.checkInStatus)} label={selectedTicket.checkInStatus} /></div>
+          </div>
+        )}
+      </DetailDrawer>
+
+      <DetailDrawer
+        open={Boolean(selectedInventory)}
+        title={selectedInventory?.eventTitle ?? 'Inventory Detail'}
+        subtitle={selectedInventory ? `${selectedInventory.organizerName} · ${selectedInventory.zoneName}` : undefined}
+        onClose={() => setSelectedInventory(null)}
+      >
+        {selectedInventory && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+            <div className="mini-stat"><span className="type-footnote">Zone &amp; Category</span><strong>{selectedInventory.zoneName} · {selectedInventory.categoryName}</strong></div>
+            <div className="mini-stat"><span className="type-footnote">Capacity / Sold</span><strong className="tabular">{formatNumber(selectedInventory.capacity)} / {formatNumber(selectedInventory.sold)}</strong></div>
+            <div className="mini-stat"><span className="type-footnote">Available / Reserved</span><strong className="tabular">{formatNumber(selectedInventory.available)} / {formatNumber(selectedInventory.reserved)}</strong></div>
+            <div className="mini-stat"><span className="type-footnote">Complimentary</span><strong className="tabular">{formatNumber(selectedInventory.free)}</strong></div>
+            <div className="mini-stat"><span className="type-footnote">Sell-Through</span><strong className="tabular">{selectedInventory.sellThroughPct !== null ? `${selectedInventory.sellThroughPct}%` : '—'}</strong></div>
+            <div className="mini-stat"><span className="type-footnote">Status</span><StatusBadge tone={resolveStatusTone(selectedInventory.available < 0 ? 'Anomaly' : selectedInventory.status, 'ticket')} label={selectedInventory.status} /></div>
           </div>
         )}
       </DetailDrawer>

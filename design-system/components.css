@@ -124,6 +124,30 @@ body {
   min-width: 0;
 }
 
+.tw-card-interactive {
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.tw-card-interactive:hover {
+  border-color: var(--control-border);
+  box-shadow: var(--raised-shadow);
+}
+.tw-card-interactive:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+.tw-card-arrow {
+  transition: transform var(--transition-fast);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tw-card-interactive:hover .tw-card-arrow {
+    transform: translateX(2px);
+  }
+  .tw-btn:not(:disabled):active {
+    transform: scale(0.985);
+  }
+}
+
 .tw-raised,
 .surface-raised {
   background-color: var(--raised-bg);
@@ -402,8 +426,55 @@ body {
   color: var(--text-primary);
   vertical-align: middle;
 }
+.tw-table tbody tr {
+  transition: background-color var(--transition-fast);
+}
 .tw-table tbody tr:last-child td {
   border-bottom: none;
+}
+.tw-table tbody tr.tw-row-clickable {
+  cursor: pointer;
+}
+.tw-table tbody tr.tw-row-clickable:hover td {
+  background-color: var(--bg-canvas);
+}
+.tw-table tbody tr.tw-row-clickable:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-text);
+}
+.tw-table tbody tr.tw-row-clickable:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.tw-table tbody tr.tw-row-selected td {
+  background-color: var(--accent-tint);
+}
+.tw-table tbody tr.tw-row-selected td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-text);
+}
+.tw-table tbody tr.tw-row-selected:hover td {
+  background-color: var(--accent-tint);
+}
+.tw-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: var(--radius-xs);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+.tw-sort-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-surface-recessed);
+}
+.tw-sort-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .tw-table .num,
 .tw-table td.num {
