@@ -432,11 +432,11 @@ body {
 .tw-table tbody tr:last-child td {
   border-bottom: none;
 }
+.tw-table tbody tr:not(.tw-row-placeholder):hover td {
+  background-color: var(--bg-canvas);
+}
 .tw-table tbody tr.tw-row-clickable {
   cursor: pointer;
-}
-.tw-table tbody tr.tw-row-clickable:hover td {
-  background-color: var(--bg-canvas);
 }
 .tw-table tbody tr.tw-row-clickable:hover td:first-child {
   box-shadow: inset 3px 0 0 var(--accent-text);

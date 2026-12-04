@@ -263,7 +263,7 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {status === 'unavailable' ? (
-              <tr>
+              <tr className="tw-row-placeholder">
                 <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} style={{ padding: 'var(--space-5) var(--space-3)' }}>
                   <div className="table-empty-inline">
                     <div className="type-callout" style={{ color: 'var(--text-primary)' }}>No records available</div>
@@ -272,7 +272,7 @@ export function DataTable<T>({
                 </td>
               </tr>
             ) : pagedRows.length === 0 ? (
-              <tr>
+              <tr className="tw-row-placeholder">
                 <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} style={{ padding: 'var(--space-5) var(--space-3)' }}>
                   <div className="table-empty-inline">
                     <div className="type-callout" style={{ color: 'var(--text-primary)' }}>{emptyTitle}</div>

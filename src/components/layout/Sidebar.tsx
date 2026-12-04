@@ -4,6 +4,8 @@ import {
   Bell,
   Building2,
   Calendar,
+  ChevronDown,
+  ChevronRight,
   FileSpreadsheet,
   KeyRound,
   LayoutDashboard,
@@ -19,14 +21,16 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { MASTER_NAVIGATION } from '../../auth/permissions';
 import { useAuth } from '../../auth/AuthContext';
 import type { NavCategory } from '../../types/navigation';
 import { Button } from '../ui/Button';
+import { Tooltip } from '../ui/Tooltip';
 
 const CATEGORIES: NavCategory[] = ['Overview', 'Business', 'Finance', 'Operations', 'Insights', 'Administration'];
+const GROUP_STORAGE_KEY = 'tw_sidebar_groups_v1';
 
 function getNavIcon(id: string): ReactNode {
   const props = { size: 18, strokeWidth: 1.5, 'aria-hidden': true as const };
@@ -59,8 +63,48 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile }: SidebarProps) {
-  const { can } = useAuth();
+  const { user, can } = useAuth();
+  const location = useLocation();
   const fullLogoSrc = '/assets/brand/ticketwale-logo-dark.png';
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const defaults: Record<string, boolean> = Object.fromEntries(CATEGORIES.map((c) => [c, true]));
+    try {
+      const saved = window.localStorage.getItem(GROUP_STORAGE_KEY);
+      if (saved) return { ...defaults, ...JSON.parse(saved) };
+    } catch {
+      // ignore storage restrictions
+    }
+    return defaults;
+  });
+
+  useEffect(() => {
+    const activeItem = MASTER_NAVIGATION.find(
+      (item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+    );
+    if (activeItem) {
+      setOpenGroups((prev) => (prev[activeItem.category] ? prev : { ...prev, [activeItem.category]: true }));
+    }
+  }, [location.pathname]);
+
+  function toggleGroup(category: NavCategory) {
+    setOpenGroups((prev) => {
+      const next = { ...prev, [category]: !prev[category] };
+      try {
+        window.localStorage.setItem(GROUP_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
+  }
+
+  const initials = user.displayName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0] ?? '')
+    .join('')
+    .toUpperCase() || 'SA';
 
   return (
     <>
@@ -94,7 +138,8 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile
             variant="tertiary"
             className="desktop-collapse-btn"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            tooltip={collapsed ? 'Expand' : 'Collapse'}
+            aria-expanded={!collapsed}
+            tooltip={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={onToggleCollapse}
           >
             {collapsed ? <PanelLeftOpen size={16} strokeWidth={1.5} aria-hidden="true" /> : <PanelLeftClose size={16} strokeWidth={1.5} aria-hidden="true" />}
@@ -112,43 +157,77 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile
           )}
         </div>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" aria-label="Workspace modules">
           {CATEGORIES.map((category) => {
             const items = MASTER_NAVIGATION.filter((item) => item.category === category && can(item.resource));
             if (items.length === 0) return null;
+            const isExpanded = collapsed || Boolean(openGroups[category]);
+
             return (
               <div key={category} className="nav-group">
-                <div className="nav-group-title">{category}</div>
-                {items.map((item) => (
-                  <NavLink
-                    key={item.id}
-                    to={item.path}
-                    onClick={onCloseMobile}
-                    className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                    title={collapsed ? item.label : undefined}
+                {!collapsed && (
+                  <button
+                    type="button"
+                    className="nav-group-toggle"
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleGroup(category)}
                   >
-                    {getNavIcon(item.id)}
-                    <span className="nav-item-label">{item.label}</span>
-                  </NavLink>
-                ))}
+                    <span>{category}</span>
+                    {isExpanded ? (
+                      <ChevronDown size={13} strokeWidth={1.5} aria-hidden="true" />
+                    ) : (
+                      <ChevronRight size={13} strokeWidth={1.5} aria-hidden="true" />
+                    )}
+                  </button>
+                )}
+
+                {isExpanded &&
+                  items.map((item) => {
+                    const linkNode = (
+                      <NavLink
+                        key={item.id}
+                        to={item.path}
+                        onClick={onCloseMobile}
+                        aria-label={item.label}
+                        className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+                      >
+                        {getNavIcon(item.id)}
+                        <span className="nav-item-label">{item.label}</span>
+                      </NavLink>
+                    );
+
+                    return collapsed ? (
+                      <Tooltip key={item.id} content={item.label} side="right" delay={150}>
+                        {linkNode}
+                      </Tooltip>
+                    ) : (
+                      linkNode
+                    );
+                  })}
               </div>
             );
           })}
         </nav>
 
-        <div className="sidebar-shortcuts">
-          <div className="type-caption" style={{ color: 'var(--text-tertiary)' }}>Quick Shortcuts</div>
-          {can('dashboard') && (
-            <NavLink to="/dashboard" className="nav-item" onClick={onCloseMobile}>
-              <LayoutDashboard size={16} strokeWidth={1.5} aria-hidden="true" />
-              <span className="nav-item-label">Executive Overview</span>
-            </NavLink>
-          )}
-          {can('finance') && (
-            <NavLink to="/financial-management" className="nav-item" onClick={onCloseMobile}>
-              <Wallet size={16} strokeWidth={1.5} aria-hidden="true" />
-              <span className="nav-item-label">Hybrid Ledger</span>
-            </NavLink>
+        <div className="sidebar-footer" aria-label="Signed-in workspace account">
+          {collapsed ? (
+            <Tooltip content={`${user.displayName} (${user.roleLabel})`} side="right" delay={150}>
+              <div className="sidebar-profile-card" tabIndex={0}>
+                <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
+              </div>
+            </Tooltip>
+          ) : (
+            <div className="sidebar-profile-card">
+              <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
+              <div className="sidebar-footer-meta">
+                <span className="type-callout" style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {user.displayName}
+                </span>
+                <span className="type-footnote" style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {user.roleLabel}
+                </span>
+              </div>
+            </div>
           )}
         </div>
       </aside>
