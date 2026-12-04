@@ -1,0 +1,538 @@
+/* ==========================================================================
+   Ticketwale Super Admin — Reusable Component Library (T2–T7)
+   Rule: Zero hard-coded hex values. All visual properties reference tokens.css.
+   ========================================================================== */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-lh);
+  color: var(--text-primary);
+  background-color: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+/* Global Keyboard Focus Ring (T7) */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Typography Semantic Aliases (T5 — 12px floor enforced) */
+.type-large-title {
+  font-size: var(--type-large-title-size);
+  font-weight: var(--type-large-title-weight);
+  line-height: var(--type-large-title-lh);
+  letter-spacing: var(--type-large-title-track);
+  color: var(--text-primary);
+}
+.type-kpi {
+  font-size: var(--type-kpi-size);
+  font-weight: var(--type-kpi-weight);
+  line-height: var(--type-kpi-lh);
+  letter-spacing: var(--type-kpi-track);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  color: var(--text-primary);
+}
+.type-title {
+  font-size: var(--type-title-size);
+  font-weight: var(--type-title-weight);
+  line-height: var(--type-title-lh);
+  letter-spacing: var(--type-title-track);
+  color: var(--text-primary);
+}
+.type-headline {
+  font-size: var(--type-headline-size);
+  font-weight: var(--type-headline-weight);
+  line-height: var(--type-headline-lh);
+  letter-spacing: var(--type-headline-track);
+  color: var(--text-primary);
+}
+.type-body {
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-lh);
+  color: var(--text-primary);
+}
+.type-callout {
+  font-size: var(--type-callout-size);
+  font-weight: var(--type-callout-weight);
+  line-height: var(--type-callout-lh);
+  color: var(--text-secondary);
+}
+.type-footnote {
+  font-size: var(--type-footnote-size);
+  font-weight: var(--type-footnote-weight);
+  line-height: var(--type-footnote-lh);
+  color: var(--text-secondary);
+}
+.type-caption {
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-lh);
+  color: var(--text-tertiary);
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.mono { font-family: var(--font-mono); }
+
+/* Links (T3 — never lime on light; uses --accent-text) */
+.tw-link {
+  color: var(--accent-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tw-link:hover { opacity: 0.85; }
+
+/* Surfaces & Elevation (T2 — three luminance-stepped layers, no default card borders) */
+.tw-card {
+  background-color: var(--card-bg);
+  border-radius: var(--card-radius);
+  padding: var(--card-padding);
+  box-shadow: var(--card-shadow);
+  border: var(--card-border-width) solid var(--card-border-color);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100%;
+  min-width: 0;
+}
+
+.tw-raised,
+.surface-raised {
+  background-color: var(--raised-bg);
+  border-radius: var(--raised-radius);
+  box-shadow: var(--raised-shadow), var(--raised-highlight);
+  border: var(--card-border-width) solid var(--card-border-color);
+  --control-border: var(--control-border-raised);
+  --input-border: var(--control-border-raised);
+  --btn-tertiary-border: var(--control-border-raised);
+  --status-neutral-bg: var(--separator);
+}
+
+.tw-recessed {
+  background-color: var(--bg-surface-recessed);
+  border-radius: calc(var(--card-radius) - var(--space-1));
+  padding: var(--space-4);
+  --text-tertiary: var(--text-secondary);
+}
+
+.tw-separator-top {
+  border-top: 1px solid var(--separator);
+  padding-top: var(--space-4);
+}
+
+.tw-separator-bottom {
+  border-bottom: 1px solid var(--separator);
+  padding-bottom: var(--space-3);
+}
+
+/* Concentric Nested Radii Helper (T2 / F7) */
+.tw-concentric-outer {
+  background-color: var(--bg-surface-recessed);
+  border-radius: var(--radius-lg); /* 16px */
+  padding: var(--space-2); /* 8px */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tw-concentric-inner {
+  background-color: var(--bg-surface);
+  border-radius: calc(var(--radius-lg) - var(--space-2)); /* 16 - 8 = 8px */
+  padding: var(--space-3) var(--space-4);
+}
+
+/* Buttons (T3 / T7 — Option B primary, 1 per view; Neutral charcoal secondary) */
+.tw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--hit-target-min);
+  height: var(--control-height);
+  padding: 0 var(--gap-bezeled);
+  border-radius: var(--btn-radius);
+  font-family: inherit;
+  font-size: var(--type-callout-size);
+  font-weight: 500;
+  line-height: 1;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), opacity var(--transition-fast);
+}
+.tw-btn:disabled,
+.tw-btn[aria-disabled="true"] {
+  opacity: 0.48;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.tw-btn-primary {
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-weight: 600;
+}
+.tw-btn-primary:hover { background-color: var(--btn-primary-bg-hover); }
+.tw-btn-primary:active { background-color: var(--btn-primary-bg-active); }
+
+.tw-btn-neutral {
+  background-color: var(--btn-secondary-bg);
+  color: var(--btn-secondary-fg);
+}
+.tw-btn-neutral:hover { background-color: var(--btn-secondary-bg-hover); }
+.tw-btn-neutral:active { background-color: var(--btn-secondary-bg-active); }
+
+.tw-btn-tertiary {
+  background-color: var(--btn-tertiary-bg);
+  color: var(--btn-tertiary-fg);
+  border-color: var(--btn-tertiary-border);
+}
+.tw-btn-tertiary:hover { background-color: var(--btn-tertiary-bg-hover); }
+.tw-btn-tertiary:active { background-color: var(--separator); }
+
+.tw-btn-destructive {
+  background-color: var(--btn-destructive-bg);
+  color: var(--btn-destructive-fg);
+}
+.tw-btn-destructive:hover { background-color: var(--destructive-fill-hover); }
+.tw-btn-destructive:active { background-color: var(--destructive-fill-pressed); }
+
+.tw-btn-icon {
+  width: var(--control-height);
+  min-width: var(--hit-target-min);
+  padding: 0;
+  position: relative;
+}
+
+/* Accessible Tooltip on Icon-only Buttons (F14 / T7) */
+.tw-btn-icon[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  background-color: var(--bg-raised);
+  color: var(--text-primary);
+  border: 1px solid var(--control-border);
+  box-shadow: var(--raised-shadow);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  font-size: var(--type-footnote-size);
+  font-weight: 500;
+  white-space: nowrap;
+  display: none;
+  pointer-events: none;
+  z-index: 50;
+}
+.tw-btn-icon:hover::after,
+.tw-btn-icon:focus-visible::after {
+  display: block;
+}
+
+/* Segmented Control (for Chart / Table toggle — T4) */
+.tw-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface-recessed);
+  gap: var(--space-1);
+}
+.tw-segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--hit-target-min);
+  padding: 0 var(--space-3);
+  border-radius: calc(var(--radius-sm) - var(--space-1));
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--type-footnote-size);
+  font-weight: 500;
+  cursor: pointer;
+}
+.tw-segmented-btn[aria-pressed="true"] {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--raised-shadow);
+}
+
+/* Inputs & Checkboxes (T2 / T7 — 3:1 control border + coarse hit targets) */
+.tw-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.tw-label {
+  font-size: var(--type-callout-size);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.tw-input {
+  width: 100%;
+  min-height: var(--hit-target-min);
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border-radius: var(--input-radius);
+  border: 1px solid var(--input-border);
+  background-color: var(--input-bg);
+  color: var(--input-fg);
+  font-family: inherit;
+  font-size: var(--type-body-size);
+}
+.tw-input::placeholder { color: var(--input-placeholder); }
+.tw-input:disabled {
+  background-color: var(--bg-surface-recessed);
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+.tw-input[aria-invalid="true"] {
+  border-color: var(--destructive-text);
+}
+
+.tw-checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit-target-min);
+  cursor: pointer;
+  font-size: var(--type-callout-size);
+  color: var(--text-primary);
+}
+.tw-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-fill);
+  cursor: pointer;
+}
+
+/* Status Pills (T4 / F8 — tinted fill + distinct dot/shape + text; NO borders) */
+.tw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.tw-pill-marker {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tw-pill-success {
+  background-color: var(--status-success-bg);
+  color: var(--status-success-text);
+}
+.tw-pill-info {
+  background-color: var(--status-info-bg);
+  color: var(--status-info-text);
+}
+.tw-pill-warning {
+  background-color: var(--status-warning-bg);
+  color: var(--status-warning-text);
+}
+.tw-pill-danger {
+  background-color: var(--status-danger-bg);
+  color: var(--status-danger-text);
+}
+.tw-pill-neutral {
+  background-color: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+}
+
+/* Accessible Data Table (T4 chart fallback & standard row separator) */
+.tw-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.tw-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-callout-size);
+  font-variant-numeric: tabular-nums;
+}
+.tw-table th {
+  text-align: left;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--separator);
+  white-space: nowrap;
+}
+.tw-table td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--separator);
+  color: var(--text-primary);
+}
+.tw-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.tw-table .num {
+  text-align: right;
+}
+
+/* Responsive Layout & Equal-Height Grids (T6 / F9) */
+.tw-container {
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-6) var(--space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.tw-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+.tw-grid-auto-4 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+.tw-grid-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+  align-items: stretch;
+}
+.tw-grid-swatches-6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: stretch;
+}
+.tw-grid-swatches-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: stretch;
+}
+@media (max-width: 1120px) {
+  .tw-grid-swatches-6 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .tw-grid-swatches-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .tw-grid-swatches-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tw-grid-swatches-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 440px) {
+  .tw-grid-swatches-6,
+  .tw-grid-swatches-5 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .tw-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .tw-container {
+    padding: var(--space-5) var(--space-4) var(--space-8);
+    gap: var(--space-6);
+  }
+}
+
+/* Swatches (T8 — zero nested card borders, auto-fit full width) */
+.tw-swatch {
+  background-color: var(--bg-surface-tint);
+  border-radius: calc(var(--card-radius) - var(--space-1));
+  overflow: hidden;
+  border: 1px solid transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  font-family: inherit;
+  padding: 0;
+  transition: border-color var(--transition-fast);
+}
+[data-theme="dark"] .tw-swatch {
+  background-color: var(--bg-raised);
+}
+.tw-swatch:hover {
+  border-color: var(--control-border);
+}
+.tw-swatch-chip {
+  height: 60px;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+}
+.tw-swatch-meta {
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+}
+.tw-swatch-name {
+  font-size: var(--type-footnote-size);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.tw-swatch-role {
+  font-size: var(--type-footnote-size);
+  color: var(--text-secondary);
+}
+.tw-swatch-hex {
+  font-size: var(--type-footnote-size);
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+}

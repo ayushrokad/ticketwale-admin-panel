@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ticketwale Super Admin — Master Design System Foundations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tokens.css" />
+  <link rel="stylesheet" href="./components.css" />
+  <style>
+    /* Page-specific structural layout — zero hard-coded colors or radii */
+    .doc-topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--separator);
+      padding: var(--space-3) var(--space-6);
+    }
+    .doc-topbar-inner {
+      max-width: 1480px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      background-color: var(--accent-fill);
+      color: var(--accent-on-fill);
+      display: grid;
+      place-items: center;
+      font-weight: 600;
+      font-size: var(--type-callout-size);
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+    .topbar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--gap-bezeled);
+    }
+
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid var(--separator);
+    }
+
+    /* Surface Step Demo */
+    .surface-stage {
+      background-color: var(--bg-canvas);
+      padding: var(--space-4);
+      border-radius: calc(var(--card-radius) - var(--space-1));
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: var(--space-4);
+      align-items: stretch;
+    }
+    .surface-box {
+      padding: var(--space-5);
+      border-radius: var(--card-radius);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-3);
+      min-height: 132px;
+    }
+    .surface-box-canvas {
+      background-color: var(--bg-canvas);
+    }
+    .surface-box-base {
+      background-color: var(--bg-surface);
+      border: var(--card-border-width) solid var(--card-border-color);
+    }
+    .surface-box-raised {
+      background-color: var(--bg-raised);
+      box-shadow: var(--raised-shadow), var(--raised-highlight);
+      border: var(--card-border-width) solid var(--card-border-color);
+    }
+
+    /* Swatch Card Inner Borders only when chip equals card tint */
+    .swatch-chip-bordered {
+      box-shadow: inset 0 -1px 0 var(--separator);
+    }
+
+    /* Button & Control Showcase */
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--gap-bezeled);
+    }
+    .control-group-bezelless {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--gap-bezelless);
+    }
+    .inputs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: var(--space-4);
+    }
+
+    /* Type Specimen */
+    .type-row {
+      display: grid;
+      grid-template-columns: minmax(180px, 220px) minmax(0, 1fr) minmax(130px, 160px);
+      align-items: baseline;
+      gap: var(--space-4);
+      padding: var(--space-3) 0;
+      border-bottom: 1px solid var(--separator);
+    }
+    .type-row:last-child { border-bottom: none; }
+    .num-line {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-3);
+      font-size: var(--type-body-size);
+      color: var(--text-primary);
+    }
+
+    /* Spacing Scale Rows (neutral bar per F3) */
+    .space-row {
+      display: grid;
+      grid-template-columns: 96px 56px 1fr minmax(140px, 200px);
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-2) 0;
+      border-bottom: 1px solid var(--separator);
+    }
+    .space-row:last-child { border-bottom: none; }
+    .space-bar {
+      height: 10px;
+      border-radius: var(--radius-xs);
+      background-color: var(--text-tertiary);
+    }
+
+    /* Quiet 12-Col Grid (F10 — solid tint, no dashed lime) */
+    .grid-12 {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+    .grid-col {
+      height: 44px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface-recessed);
+      display: grid;
+      place-items: center;
+      font-size: var(--type-caption-size);
+      font-weight: 500;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Chart SVG Styling */
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .chart-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .chart-svg {
+      width: 100%;
+      min-width: 440px;
+      height: auto;
+      display: block;
+    }
+    .chart-legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-4);
+      padding-top: var(--space-2);
+    }
+    .chart-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-size: var(--type-footnote-size);
+      color: var(--text-secondary);
+    }
+
+    /* Toast */
+    .tw-toast {
+      position: fixed;
+      bottom: var(--space-5);
+      right: var(--space-5);
+      background-color: var(--bg-raised);
+      color: var(--text-primary);
+      border: 1px solid var(--control-border);
+      box-shadow: var(--raised-shadow), var(--raised-highlight);
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-sm);
+      font-size: var(--type-footnote-size);
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--transition-fast);
+      z-index: 60;
+    }
+    .tw-toast.show { opacity: 1; }
+
+    /* Responsive Reflow for Tablet / 200% Zoom (720px CSS viewport) / Mobile */
+    @media (max-width: 760px) {
+      .doc-topbar { padding: var(--space-3) var(--space-4); }
+      .type-row { grid-template-columns: 1fr; gap: var(--space-1); }
+      .space-row { grid-template-columns: 88px 48px 1fr; }
+      .space-usage { display: none; }
+      .grid-12 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="doc-topbar">
+    <div class="doc-topbar-inner">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">tw</div>
+        <div>
+          <div class="type-headline">Ticketwale Super Admin — Design System</div>
+          <div class="type-footnote">T1–T8 Token-Driven Foundations · Light, Dark &amp; Increased Contrast</div>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <span class="tw-pill tw-pill-success">
+          <span class="tw-pill-marker" aria-hidden="true">
+            <svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg>
+          </span>
+          WCAG AA Verified
+        </span>
+
+        <button id="contrastToggle" class="tw-btn tw-btn-tertiary" type="button" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg>
+          <span id="contrastLabel">Increased Contrast: Off</span>
+        </button>
+
+        <button id="themeToggle" class="tw-btn tw-btn-tertiary" type="button" aria-pressed="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span id="themeLabel">Switch to Dark Mode</span>
+        </button>
+
+        <button id="copyCssBtn" class="tw-btn tw-btn-icon tw-btn-tertiary" type="button" aria-label="Copy token summary" data-tooltip="Copy active tokens">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="tw-container">
+    <section>
+      <h1 class="type-large-title" style="margin-bottom: var(--space-2);">Foundations &amp; Semantic Tokens</h1>
+      <p class="type-callout" style="max-width: 780px;">
+        Single-source design foundation built from <span class="mono">tokens.css</span> and <span class="mono">components.css</span>. Swatch hexes and contrast ratios are computed live from CSS custom properties across Light, Dark, and Increased Contrast modes.
+      </p>
+    </section>
+
+    <!-- 1. Stepped Surfaces, Separators & Concentric Radii (T2) -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="type-title">1. Surfaces, Control Borders &amp; Concentric Radii</h2>
+        <span class="type-footnote">Three luminance-stepped layers · No default card borders · 3:1 control borders</span>
+      </div>
+
+      <div class="tw-card">
+        <div class="surface-stage">
+          <div class="surface-box surface-box-canvas">
+            <div>
+              <div class="type-headline">Canvas Layer</div>
+              <div class="type-footnote">Page backdrop separating cards by luminance step (1.10:1), not nested borders.</div>
+            </div>
+            <div class="type-footnote mono">--bg-canvas</div>
+          </div>
+
+          <div class="surface-box surface-box-base">
+            <div>
+              <div class="type-headline">Card Surface Layer</div>
+              <div class="type-footnote">Borderless by default; gains 1px 3:1 edge automatically under Increased Contrast.</div>
+            </div>
+            <div class="type-footnote mono">--bg-surface</div>
+          </div>
+
+          <div class="surface-box surface-box-raised surface-raised">
+            <div>
+              <div class="type-headline">Raised Layer</div>
+              <div class="type-footnote">Popovers and drawers: soft shadow in light mode; brighter surface + top highlight in dark.</div>
+            </div>
+            <div class="type-footnote mono">--bg-raised</div>
+          </div>
+        </div>
+
+        <div class="tw-separator-top" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap: var(--space-4);">
+          <div>
+            <div class="type-headline">Concentric Radius Rule</div>
+            <div class="type-footnote">Inner radius = Outer radius − padding (minimum 4px). Example: 16px container − 8px gap = 8px control.</div>
+          </div>
+          <div class="tw-concentric-outer">
+            <div class="tw-concentric-inner">
+              <span class="type-caption" style="color: var(--text-primary);">16px outer / 8px inner</span>
+            </div>
+            <span class="type-footnote" style="padding: 0 var(--space-2);">8px gap</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Token-Generated Color System & Live Contrast Proof (T1 / T8) -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="type-title">2. Token-Generated Color System &amp; Contrast Proof</h2>
+        <span class="type-footnote">Computed live from CSS variables · Click any swatch to copy hex</span>
+      </div>
+
+      <div class="tw-card">
+        <div>
+          <div class="type-headline">Surfaces, Text Hierarchy &amp; Interactive Accent</div>
+          <div class="type-footnote">Olive-lime fill reserved strictly for interactive emphasis; duplicate vivid lime retired from UI. Links use <span class="mono">--accent-text</span> (never lime on light).</div>
+        </div>
+        <div id="coreSwatches" class="tw-grid-swatches-6"></div>
+      </div>
+
+      <div class="tw-card">
+        <div>
+          <div class="type-headline">Semantic Status &amp; Chart Series Tokens</div>
+          <div class="type-footnote">Chart series are decoupled from interactive brand lime and pass 3:1+ graphics contrast in both themes.</div>
+        </div>
+        <div id="semanticSwatches" class="tw-grid-swatches-5"></div>
+      </div>
+    </section>
+
+    <!-- 3. Interactive Controls, Buttons & States (T3 / T7) -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="type-title">3. Accent Usage, Buttons &amp; Form Controls</h2>
+        <span class="type-footnote">One Option B lime primary action per view · 2px focus-visible ring · 28px/44px hit targets</span>
+      </div>
+
+      <div class="tw-grid-2">
+        <div class="tw-card">
+          <div>
+            <div class="type-headline">Button Hierarchy &amp; Interactive States</div>
+            <div class="type-footnote">Option B primary appears once in this view; neutral charcoal handles secondary actions.</div>
+          </div>
+
+          <div class="control-row">
+            <button class="tw-btn tw-btn-primary" type="button">Approve Organization</button>
+            <button class="tw-btn tw-btn-neutral" type="button">Export Report</button>
+            <button class="tw-btn tw-btn-tertiary" type="button">Cancel</button>
+            <button class="tw-btn tw-btn-destructive" type="button">Suspend</button>
+          </div>
+
+          <div class="control-group-bezelless tw-separator-top">
+            <button class="tw-btn tw-btn-neutral" type="button" disabled>Disabled Neutral</button>
+            <button class="tw-btn tw-btn-tertiary" type="button" disabled>Disabled Outline</button>
+            <a class="tw-link" href="#chart-section">Accessible Text Link</a>
+          </div>
+        </div>
+
+        <div class="tw-card">
+          <div>
+            <div class="type-headline">Inputs &amp; Controls (3:1 Border Contrast)</div>
+            <div class="type-footnote">Borders meet 3:1+ on both base and raised dark surfaces; Tab to verify 2px focus ring.</div>
+          </div>
+
+          <div class="inputs-grid">
+            <div class="tw-field">
+              <label class="tw-label" for="orgSearch">Organization search</label>
+              <input id="orgSearch" class="tw-input" type="text" placeholder="Search by org ID or name" />
+            </div>
+            <div class="tw-field">
+              <label class="tw-label" for="gatewayRef">Gateway reference (invalid)</label>
+              <input id="gatewayRef" class="tw-input" type="text" value="TXN-INVALID" aria-invalid="true" />
+            </div>
+          </div>
+
+          <div class="control-row">
+            <label class="tw-checkbox-row" for="chkVerified">
+              <input id="chkVerified" class="tw-checkbox" type="checkbox" checked />
+              <span>Require backend payment verification</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Status Pills & Accessible Chart Verification (T4) -->
+    <section id="chart-section" class="section">
+      <div class="section-head">
+        <h2 class="type-title">4. Status Pills &amp; Accessible Chart Palette</h2>
+        <span class="type-footnote">Non-color shape &amp; pattern encodings · Direct end labels · Data-table toggle</span>
+      </div>
+
+      <div class="tw-grid-2">
+        <div class="tw-card">
+          <div>
+            <div class="type-headline">Borderless Status Pills</div>
+            <div class="type-footnote">Tinted fill + distinct icon/shape + accessible text (no border). Failed uses a distinct diamond/cross shape rather than a dot to separate from green.</div>
+          </div>
+
+          <div class="control-row">
+            <span class="tw-pill tw-pill-success">
+              <span class="tw-pill-marker" aria-hidden="true">
+                <svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg>
+              </span>
+              Verified Paid
+            </span>
+
+            <span class="tw-pill tw-pill-info">
+              <span class="tw-pill-marker" aria-hidden="true">
+                <svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3.5" fill="currentColor"/></svg>
+              </span>
+              Upcoming / Info
+            </span>
+
+            <span class="tw-pill tw-pill-warning">
+              <span class="tw-pill-marker" aria-hidden="true">
+                <svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+              </span>
+              Pending Verification
+            </span>
+
+            <span class="tw-pill tw-pill-danger">
+              <span class="tw-pill-marker" aria-hidden="true">
+                <svg width="8" height="8" viewBox="0 0 8 8"><polygon points="4,0 8,4 4,8 0,4" fill="currentColor"/></svg>
+              </span>
+              Failed / Critical
+            </span>
+
+            <span class="tw-pill tw-pill-neutral">
+              <span class="tw-pill-marker" aria-hidden="true">
+                <svg width="8" height="8" viewBox="0 0 8 8"><rect x="1" y="3" width="6" height="2" rx="1" fill="currentColor"/></svg>
+              </span>
+              Draft / Cancelled
+            </span>
+          </div>
+
+          <div class="tw-separator-top">
+            <div class="type-footnote">All pill text pairs are computed to exceed 5.4:1 contrast in Light mode and 7.1:1 in Dark mode.</div>
+          </div>
+        </div>
+
+        <div class="tw-card">
+          <div class="chart-header">
+            <div>
+              <div class="type-headline">Marketplace Financial Series (7 Days)</div>
+              <div class="type-footnote">Total GMV reached ₹42.84L while Platform Revenue rose 14.2% to ₹4.28L.</div>
+            </div>
+            <div class="tw-segmented" role="group" aria-label="Chart display mode">
+              <button id="btnChartView" class="tw-segmented-btn" type="button" aria-pressed="true">Chart</button>
+              <button id="btnTableView" class="tw-segmented-btn" type="button" aria-pressed="false">Data table</button>
+            </div>
+          </div>
+
+          <div id="chartPanel" class="chart-svg-wrap">
+            <svg class="chart-svg" viewBox="0 0 580 210" role="img" aria-label="7-day Marketplace Financial Series chart showing Total GMV, Collected Cash, Organizer Payable, and Platform Revenue">
+              <!-- Muted horizontal grid lines -->
+              <line x1="46" y1="24" x2="458" y2="24" stroke="var(--chart-grid)" stroke-width="1" />
+              <line x1="46" y1="70" x2="458" y2="70" stroke="var(--chart-grid)" stroke-width="1" />
+              <line x1="46" y1="116" x2="458" y2="116" stroke="var(--chart-grid)" stroke-width="1" />
+              <line x1="46" y1="162" x2="458" y2="162" stroke="var(--separator)" stroke-width="1" />
+
+              <!-- Y-Axis Labels (12px minimum) -->
+              <text x="38" y="28" text-anchor="end" fill="var(--chart-axis-text)" font-size="12" class="tabular">₹8L</text>
+              <text x="38" y="74" text-anchor="end" fill="var(--chart-axis-text)" font-size="12" class="tabular">₹6L</text>
+              <text x="38" y="120" text-anchor="end" fill="var(--chart-axis-text)" font-size="12" class="tabular">₹3L</text>
+              <text x="38" y="166" text-anchor="end" fill="var(--chart-axis-text)" font-size="12" class="tabular">₹0</text>
+
+              <!-- X-Axis Labels (12px minimum) -->
+              <text x="58" y="186" text-anchor="middle" fill="var(--chart-axis-text)" font-size="12">Mon</text>
+              <text x="123" y="186" text-anchor="middle" fill="var(--chart-axis-text)" font-size="12">Tue</text>
+              <text x="188" y="186" text-anchor="middle" fill="var(--chart-axis-text)" font-size="12">Wed</text>
+              <text x="253" y="186" text-anchor="middle" fill="var(--chart-axis-text)" font-size="12">Thu</text>
+              <text x="318" y="186" text-anchor="middle" fill="var(--chart-axis-text)" font-size="12">Fri</text>
+              <text x="383" y="186" text-anchor="middle" fill="var(--chart-axis-text)" font-size="12">Sat</text>
+              <text x="448" y="186" text-anchor="middle" fill="var(--chart-axis-text)" font-size="12">Sun</text>
+
+              <!-- Series 1: Total GMV (thick solid, no marker) -->
+              <polyline fill="none" stroke="var(--chart-gmv)" stroke-width="2.6" points="58,72 123,64 188,58 253,52 318,42 383,28 448,32" />
+              <text x="466" y="36" fill="var(--chart-gmv)" font-size="12" font-weight="600">GMV ₹7.1L</text>
+
+              <!-- Series 2: Collected Cash (dashed, square markers) -->
+              <polyline fill="none" stroke="var(--chart-collected)" stroke-width="2" stroke-dasharray="6 4" points="58,64 123,56 188,51 253,45 318,35 383,21 448,25" />
+              <g fill="var(--chart-collected)">
+                <rect x="55" y="61" width="6" height="6"/><rect x="120" y="53" width="6" height="6"/><rect x="185" y="48" width="6" height="6"/>
+                <rect x="250" y="42" width="6" height="6"/><rect x="315" y="32" width="6" height="6"/><rect x="380" y="18" width="6" height="6"/><rect x="445" y="22" width="6" height="6"/>
+              </g>
+              <text x="466" y="21" fill="var(--chart-collected)" font-size="12" font-weight="600">Collected ₹7.8L</text>
+
+              <!-- Series 3: Organizer Payable (dotted, diamond markers) -->
+              <polyline fill="none" stroke="var(--chart-payable)" stroke-width="2" stroke-dasharray="2 3" points="58,92 123,86 188,82 253,76 318,68 383,56 448,60" />
+              <g fill="var(--chart-payable)">
+                <polygon points="58,88 62,92 58,96 54,92"/><polygon points="123,82 127,86 123,90 119,86"/><polygon points="188,78 192,82 188,86 184,82"/>
+                <polygon points="253,72 257,76 253,80 249,76"/><polygon points="318,64 322,68 318,72 314,68"/><polygon points="383,52 387,56 383,60 379,56"/><polygon points="448,56 452,60 448,64 444,60"/>
+              </g>
+              <text x="466" y="64" fill="var(--chart-payable)" font-size="12" font-weight="600">Payable ₹5.9L</text>
+
+              <!-- Series 4: Platform Revenue (solid, circle markers) -->
+              <polyline fill="none" stroke="var(--chart-revenue)" stroke-width="2" points="58,144 123,140 188,136 253,132 318,128 383,121 448,123" />
+              <g fill="var(--chart-revenue)">
+                <circle cx="58" cy="144" r="3.5"/><circle cx="123" cy="140" r="3.5"/><circle cx="188" cy="136" r="3.5"/>
+                <circle cx="253" cy="132" r="3.5"/><circle cx="318" cy="128" r="3.5"/><circle cx="383" cy="121" r="3.5"/><circle cx="448" cy="123" r="3.5"/>
+              </g>
+              <text x="466" y="127" fill="var(--chart-revenue)" font-size="12" font-weight="600">Revenue ₹0.7L</text>
+            </svg>
+          </div>
+
+          <div id="tablePanel" class="tw-table-wrap" hidden>
+            <table class="tw-table">
+              <thead>
+                <tr>
+                  <th>Day</th>
+                  <th class="num">Total GMV</th>
+                  <th class="num">Collected Cash</th>
+                  <th class="num">Organizer Payable</th>
+                  <th class="num">Platform Revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Mon</td><td class="num">₹5.10L</td><td class="num">₹5.60L</td><td class="num">₹4.25L</td><td class="num">₹0.51L</td></tr>
+                <tr><td>Wed</td><td class="num">₹5.80L</td><td class="num">₹6.35L</td><td class="num">₹4.85L</td><td class="num">₹0.58L</td></tr>
+                <tr><td>Fri</td><td class="num">₹6.60L</td><td class="num">₹7.22L</td><td class="num">₹5.50L</td><td class="num">₹0.66L</td></tr>
+                <tr><td>Sun</td><td class="num">₹7.10L</td><td class="num">₹7.80L</td><td class="num">₹5.90L</td><td class="num">₹0.71L</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Typography & Tabular Numerals (T5) -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="type-title">5. Typography &amp; Text-Style Aliases</h2>
+        <span class="type-footnote">Google Sans Flex primary (400–600) · JetBrains Mono IDs · 12px minimum readable size</span>
+      </div>
+
+      <div class="tw-card">
+        <div>
+          <div class="type-row">
+            <div class="type-footnote mono">Large Title · 28px / 600</div>
+            <div class="type-large-title">Platform Overview</div>
+            <div class="type-footnote mono">Line-height 1.2</div>
+          </div>
+          <div class="type-row">
+            <div class="type-footnote mono">KPI Value · 30px / 600</div>
+            <div class="type-kpi">₹42,84,250</div>
+            <div class="type-footnote mono">tabular-nums</div>
+          </div>
+          <div class="type-row">
+            <div class="type-footnote mono">Title · 19px / 600</div>
+            <div class="type-title">Active events &amp; gate throughput</div>
+            <div class="type-footnote mono">Line-height 1.3</div>
+          </div>
+          <div class="type-row">
+            <div class="type-footnote mono">Headline · 15px / 600</div>
+            <div class="type-headline">Marketplace revenue trend</div>
+            <div class="type-footnote mono">Line-height 1.35</div>
+          </div>
+          <div class="type-row">
+            <div class="type-footnote mono">Body &amp; Callout · 13–14px</div>
+            <div class="type-body">Verified payment captured via UPI gateway; net organizer payable queued for T+2 settlement.</div>
+            <div class="type-footnote mono">Weight 400 / 500</div>
+          </div>
+          <div class="type-row">
+            <div class="type-footnote mono">Footnote &amp; Caption · 12px</div>
+            <div class="type-footnote">Updated 14:22 IST · Order <span class="mono" style="color: var(--text-primary);">#TW-20481</span> · +14.2% vs previous 7 days</div>
+            <div class="type-footnote mono">12px floor</div>
+          </div>
+        </div>
+
+        <div class="tw-grid-2">
+          <div class="tw-recessed">
+            <div class="type-caption" style="color: var(--accent-text); margin-bottom: var(--space-2);">Required: tabular-nums (Active <span class="mono">--accent-text</span>: <span id="activeAccentHex" class="mono"></span>)</div>
+            <div class="num-line tabular"><span>Sunburn Arena Mumbai</span><span>₹18,41,110.00</span></div>
+            <div class="num-line tabular"><span>Zomaland Bengaluru</span><span>₹18,48,880.00</span></div>
+            <div class="num-line tabular"><span>Comedy Night Pune</span><span>₹04,11,111.00</span></div>
+          </div>
+          <div class="tw-recessed">
+            <div class="type-caption" style="color: var(--text-secondary); margin-bottom: var(--space-2);">Avoided: proportional digits (Shifting columns)</div>
+            <div class="num-line" style="font-variant-numeric: proportional-nums;"><span>Sunburn Arena Mumbai</span><span>₹18,41,110.00</span></div>
+            <div class="num-line" style="font-variant-numeric: proportional-nums;"><span>Zomaland Bengaluru</span><span>₹18,48,880.00</span></div>
+            <div class="num-line" style="font-variant-numeric: proportional-nums;"><span>Comedy Night Pune</span><span>₹04,11,111.00</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Numeric Spacing & Quiet 12-Col Grid (T6) -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="type-title">6. Numeric Spacing Scale &amp; 12-Column Grid</h2>
+        <span class="type-footnote">Renamed numeric scale with space-5 (20px) · Neutral grid demo</span>
+      </div>
+
+      <div class="tw-grid-2">
+        <div class="tw-card">
+          <div class="type-headline">Numeric Spacing Scale</div>
+          <div>
+            <div class="space-row"><span class="mono type-footnote">--space-1</span><span class="tabular type-footnote">4px</span><div><div class="space-bar" style="width: 12px;"></div></div><span class="space-usage type-footnote">Micro icon/text gaps</span></div>
+            <div class="space-row"><span class="mono type-footnote">--space-2</span><span class="tabular type-footnote">8px</span><div><div class="space-bar" style="width: 24px;"></div></div><span class="space-usage type-footnote">Compact control gaps</span></div>
+            <div class="space-row"><span class="mono type-footnote">--space-3</span><span class="tabular type-footnote">12px</span><div><div class="space-bar" style="width: 36px;"></div></div><span class="space-usage type-footnote">Bezeled padding / rows</span></div>
+            <div class="space-row"><span class="mono type-footnote">--space-4</span><span class="tabular type-footnote">16px</span><div><div class="space-bar" style="width: 48px;"></div></div><span class="space-usage type-footnote">Grid &amp; field gaps</span></div>
+            <div class="space-row"><span class="mono type-footnote">--space-5</span><span class="tabular type-footnote">20px</span><div><div class="space-bar" style="width: 60px;"></div></div><span class="space-usage type-footnote">Card padding &amp; 20px icon</span></div>
+            <div class="space-row"><span class="mono type-footnote">--space-6</span><span class="tabular type-footnote">24px</span><div><div class="space-bar" style="width: 72px;"></div></div><span class="space-usage type-footnote">Bezel-less &amp; page gutter</span></div>
+            <div class="space-row"><span class="mono type-footnote">--space-8</span><span class="tabular type-footnote">32px</span><div><div class="space-bar" style="width: 96px;"></div></div><span class="space-usage type-footnote">Major section spacing</span></div>
+            <div class="space-row"><span class="mono type-footnote">--space-12</span><span class="tabular type-footnote">48px</span><div><div class="space-bar" style="width: 144px;"></div></div><span class="space-usage type-footnote">Bottom breathing room</span></div>
+          </div>
+        </div>
+
+        <div class="tw-card" style="justify-content: space-between;">
+          <div>
+            <div class="type-headline">12-Column Responsive Layout Grid</div>
+            <div class="type-footnote">Quiet solid-tinted columns on desktop (1280px–1480px); collapses cleanly to 4 columns below 760px and at 200% zoom.</div>
+          </div>
+          <div class="grid-12">
+            <div class="grid-col">1</div><div class="grid-col">2</div><div class="grid-col">3</div><div class="grid-col">4</div>
+            <div class="grid-col">5</div><div class="grid-col">6</div><div class="grid-col">7</div><div class="grid-col">8</div>
+            <div class="grid-col">9</div><div class="grid-col">10</div><div class="grid-col">11</div><div class="grid-col">12</div>
+          </div>
+          <div class="tw-separator-top">
+            <div class="type-footnote">Icon standard: Lucide 1.5px stroke · 16px controls · 18px navigation · 20px topbar utility · Accessible names required on all icon-only buttons.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="tw-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const root = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
+    const themeLabel = document.getElementById('themeLabel');
+    const contrastToggle = document.getElementById('contrastToggle');
+    const contrastLabel = document.getElementById('contrastLabel');
+    const toast = document.getElementById('toast');
+    const btnChartView = document.getElementById('btnChartView');
+    const btnTableView = document.getElementById('btnTableView');
+    const chartPanel = document.getElementById('chartPanel');
+    const tablePanel = document.getElementById('tablePanel');
+    let toastTimer;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+    }
+
+    function parseColor(cssColor) {
+      const m = cssColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+      if (m) return { r: +m[1], g: +m[2], b: +m[3] };
+      const clean = cssColor.replace('#', '').trim();
+      const n = parseInt(clean, 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+
+    function toHex({ r, g, b }) {
+      return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    function luminance({ r, g, b }) {
+      const [rs, gs, bs] = [r, g, b].map(v => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
+    }
+
+    function contrastRatio(rgbA, rgbB) {
+      const l1 = luminance(rgbA);
+      const l2 = luminance(rgbB);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+
+    function readTokenRgb(varName) {
+      const probe = document.createElement('span');
+      probe.style.color = `var(${varName})`;
+      probe.style.display = 'none';
+      document.body.appendChild(probe);
+      const computed = getComputedStyle(probe).color;
+      probe.remove();
+      return parseColor(computed);
+    }
+
+    const coreTokens = [
+      { token: '--bg-canvas', role: 'Page canvas', against: '--bg-surface', label: 'vs Surface', textColor: '--text-primary', bordered: true },
+      { token: '--bg-surface', role: 'Card & table', against: '--bg-canvas', label: 'vs Canvas', textColor: '--text-primary', bordered: true },
+      { token: '--bg-raised', role: 'Popover / drawer', against: '--bg-surface', label: 'vs Surface', textColor: '--text-primary', bordered: true },
+      { token: '--separator', role: 'Row separator', against: '--bg-surface', label: 'vs Surface', textColor: '--text-primary', bordered: false },
+      { token: '--control-border', role: 'Input / outline', against: '--bg-surface', label: 'vs Surface', textColor: '--text-inverse', bordered: false },
+      { token: '--text-primary', role: 'Headings & data', against: '--bg-surface', label: 'on Surface', textColor: '--text-inverse', bordered: false },
+      { token: '--text-secondary', role: 'Subtitles & meta', against: '--bg-surface', label: 'on Surface', textColor: '--text-inverse', bordered: false },
+      { token: '--text-tertiary', role: 'Axis & hints', against: '--bg-surface', label: 'on Surface', textColor: '--text-inverse', bordered: false },
+      { token: '--accent-fill', role: 'Primary button', against: '--accent-on-fill', label: 'w/ Dark Ink', textColor: '--accent-on-fill', bordered: false },
+      { token: '--accent-text', role: 'Interactive link', against: '--bg-surface', label: 'on Surface', textColor: '--bg-surface', bordered: false },
+      { token: '--neutral-fill', role: 'Charcoal action', against: '--neutral-on-fill', label: 'w/ On-Fill', textColor: '--neutral-on-fill', bordered: false },
+      { token: '--focus-ring', role: 'Keyboard focus', against: '--bg-surface', label: 'on Surface', textColor: '--bg-surface', bordered: false }
+    ];
+
+    const semanticTokens = [
+      { token: '--status-success-text', role: 'Verified Paid fg', against: '--status-success-bg', label: 'on Tint', textColor: '--bg-surface', bordered: false },
+      { token: '--status-info-text', role: 'Upcoming Info fg', against: '--status-info-bg', label: 'on Tint', textColor: '--bg-surface', bordered: false },
+      { token: '--status-warning-text', role: 'Pending Verif fg', against: '--status-warning-bg', label: 'on Tint', textColor: '--bg-surface', bordered: false },
+      { token: '--status-danger-text', role: 'Failed / Alert fg', against: '--status-danger-bg', label: 'on Tint', textColor: '--bg-surface', bordered: false },
+      { token: '--status-neutral-text', role: 'Draft / Cancel fg', against: '--status-neutral-bg', label: 'on Tint', textColor: '--bg-surface', bordered: false },
+      { token: '--chart-revenue', role: 'Chart: Revenue', against: '--bg-surface', label: 'on Surface', textColor: '--bg-surface', bordered: false },
+      { token: '--chart-collected', role: 'Chart: Collected', against: '--bg-surface', label: 'on Surface', textColor: '--bg-surface', bordered: false },
+      { token: '--chart-payable', role: 'Chart: Payable', against: '--bg-surface', label: 'on Surface', textColor: '--bg-surface', bordered: false },
+      { token: '--chart-gmv', role: 'Chart: Total GMV', against: '--bg-surface', label: 'on Surface', textColor: '--bg-surface', bordered: false },
+      { token: '--destructive-fill', role: 'Destructive CTA', against: '--destructive-on-fill', label: 'w/ White', textColor: '--destructive-on-fill', bordered: false }
+    ];
+
+    function renderSwatches(containerId, list) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      for (const item of list) {
+        const rgb = readTokenRgb(item.token);
+        const bgRgb = readTokenRgb(item.against);
+        const hex = toHex(rgb);
+        const ratio = contrastRatio(rgb, bgRgb).toFixed(2);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tw-swatch';
+        btn.setAttribute('aria-label', `${item.token} ${hex} ratio ${ratio} to 1. Click to copy`);
+
+        const chip = document.createElement('div');
+        chip.className = 'tw-swatch-chip' + (item.bordered ? ' swatch-chip-bordered' : '');
+        chip.style.backgroundColor = `var(${item.token})`;
+        chip.style.color = `var(${item.textColor})`;
+        const badgeText = (item.token === '--bg-raised' && ratio === '1.00') ? 'Shadow' : `${ratio}:1`;
+        chip.innerHTML = `<span>${badgeText}</span><span>${item.label}</span>`;
+
+        const meta = document.createElement('div');
+        meta.className = 'tw-swatch-meta';
+        meta.innerHTML = `
+          <span class="tw-swatch-name">${item.token.replace('--', '')}</span>
+          <span class="tw-swatch-role">${item.role}</span>
+          <span class="tw-swatch-hex">${hex}</span>
+        `;
+
+        btn.appendChild(chip);
+        btn.appendChild(meta);
+        btn.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(hex); } catch {}
+          showToast(`Copied ${item.token}: ${hex}`);
+        });
+        container.appendChild(btn);
+      }
+    }
+
+    function refreshAllSwatches() {
+      renderSwatches('coreSwatches', coreTokens);
+      renderSwatches('semanticSwatches', semanticTokens);
+      const accentEl = document.getElementById('activeAccentHex');
+      if (accentEl) accentEl.textContent = toHex(readTokenRgb('--accent-text'));
+    }
+
+    themeToggle.addEventListener('click', () => {
+      const isDark = root.getAttribute('data-theme') === 'dark';
+      const next = isDark ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      themeToggle.setAttribute('aria-pressed', String(!isDark));
+      themeLabel.textContent = next === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode';
+      refreshAllSwatches();
+    });
+
+    contrastToggle.addEventListener('click', () => {
+      const isHigh = root.getAttribute('data-contrast') === 'more';
+      if (isHigh) root.removeAttribute('data-contrast');
+      else root.setAttribute('data-contrast', 'more');
+      contrastToggle.setAttribute('aria-pressed', String(!isHigh));
+      contrastLabel.textContent = isHigh ? 'Increased Contrast: Off' : 'Increased Contrast: On';
+      refreshAllSwatches();
+    });
+
+    document.getElementById('copyCssBtn').addEventListener('click', async () => {
+      const summary = coreTokens.concat(semanticTokens).map(t => `${t.token}: ${toHex(readTokenRgb(t.token))};`).join('\n');
+      try { await navigator.clipboard.writeText(summary); } catch {}
+      showToast('Copied active theme tokens');
+    });
+
+    btnChartView.addEventListener('click', () => {
+      btnChartView.setAttribute('aria-pressed', 'true');
+      btnTableView.setAttribute('aria-pressed', 'false');
+      chartPanel.hidden = false;
+      tablePanel.hidden = true;
+    });
+    btnTableView.addEventListener('click', () => {
+      btnChartView.setAttribute('aria-pressed', 'false');
+      btnTableView.setAttribute('aria-pressed', 'true');
+      chartPanel.hidden = true;
+      tablePanel.hidden = false;
+    });
+
+    refreshAllSwatches();
+  </script>
+</body>
+</html>

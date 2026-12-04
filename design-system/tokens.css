@@ -1,0 +1,319 @@
+/* ==========================================================================
+   Ticketwale Super Admin — Master Design Tokens (T1)
+   3-Layer Architecture:
+     1. Primitives (--primitive-*)
+     2. Semantic Tokens (Light default, [data-theme="dark"], prefers-contrast)
+     3. Component Aliases (referencing Semantic tokens only)
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     LAYER 1: PRIMITIVES (Raw scale values — never reference in components)
+     ------------------------------------------------------------------------ */
+
+  /* Neutral Graphite / Slate-Sage Ramp */
+  --primitive-neutral-0: #FFFFFF;
+  --primitive-neutral-50: #F2F4F3;
+  --primitive-neutral-100: #EEF1EF;
+  --primitive-neutral-200: #D9DEDB;
+  --primitive-neutral-300: #BFC7C2;
+  --primitive-neutral-400: #8B968E;
+  --primitive-neutral-450: #8A978D;
+  --primitive-neutral-500: #66726A;
+  --primitive-neutral-550: #667369;
+  --primitive-neutral-600: #5E6A61;
+  --primitive-neutral-650: #4F5B52;
+  --primitive-neutral-700: #4A554D;
+  --primitive-neutral-800: #28332B;
+  --primitive-neutral-850: #1F2620;
+  --primitive-neutral-900: #18201A;
+  --primitive-neutral-925: #151A16;
+  --primitive-neutral-950: #0B0E0C;
+
+  /* Dark Neutral Elevated Helpers */
+  --primitive-dark-text-100: #F1F4F1;
+  --primitive-dark-text-200: #E5EAE6;
+  --primitive-dark-text-300: #A7B3A9;
+  --primitive-dark-border-subtle: #2A332C;
+  --primitive-dark-border-strong: #3A463D;
+
+  /* Brand Olive-Lime Scale (brand-vivid #A3D934 removed from UI per F3) */
+  --primitive-olive-50: #F5F9EA;
+  --primitive-olive-100: #E9F3CE;
+  --primitive-olive-200: #D4E79E;
+  --primitive-olive-400: #B6D86A;
+  --primitive-olive-450: #B9DB6A;
+  --primitive-olive-500: #A5C94B;
+  --primitive-olive-550: #9CBF3F;
+  --primitive-olive-575: #94B83C;
+  --primitive-olive-600: #7FA326; /* Decorative only — < 3:1 on white */
+  --primitive-olive-700: #5B7718;
+  --primitive-olive-800: #3F540F;
+
+  /* Semantic Color Primitives */
+  --primitive-green-100: #E6F5EC;
+  --primitive-green-700: #14703A;
+  --primitive-green-dark-bg: #14281D;
+  --primitive-green-dark-fg: #5BD28A;
+
+  --primitive-blue-100: #E8EEFE;
+  --primitive-blue-400: #8DB4FF;
+  --primitive-blue-450: #6EA0FF;
+  --primitive-blue-700: #1D4ED8;
+  --primitive-blue-dark-bg: #16213D;
+
+  --primitive-amber-100: #FDF1DC;
+  --primitive-amber-400: #F5B74A;
+  --primitive-amber-450: #F5A524;
+  --primitive-amber-700: #B45309;
+  --primitive-amber-800: #8A4B08;
+  --primitive-amber-dark-bg: #2E2410;
+
+  --primitive-red-100: #FDE9E7;
+  --primitive-red-400: #FF8A80;
+  --primitive-red-500: #EF4444;
+  --primitive-red-600: #DC2626;
+  --primitive-red-700: #B42318;
+  --primitive-red-800: #991B1B;
+  --primitive-red-900: #7F1D1D;
+  --primitive-red-dark-bg: #331816;
+
+  /* Typography Primitives (Google Sans Flex primary override + JetBrains Mono IDs) */
+  --primitive-font-sans: 'Google Sans Flex Variable', 'Google Sans Flex', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --primitive-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Numeric Spacing Primitives (4px / 8pt system per F7) */
+  --primitive-space-1: 4px;
+  --primitive-space-2: 8px;
+  --primitive-space-3: 12px;
+  --primitive-space-4: 16px;
+  --primitive-space-5: 20px;
+  --primitive-space-6: 24px;
+  --primitive-space-8: 32px;
+  --primitive-space-12: 48px;
+
+  /* Radius Primitives */
+  --primitive-radius-xs: 4px;
+  --primitive-radius-sm: 8px;
+  --primitive-radius-md: 12px;
+  --primitive-radius-lg: 16px;
+  --primitive-radius-pill: 9999px;
+
+  /* Motion Primitives */
+  --primitive-duration-fast: 150ms;
+  --primitive-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ------------------------------------------------------------------------
+     LAYER 2: SEMANTIC TOKENS — LIGHT THEME (DEFAULT)
+     ------------------------------------------------------------------------ */
+
+  /* Surfaces (Three luminance-stepped layers per F2) */
+  --bg-canvas: var(--primitive-neutral-50);
+  --bg-surface: var(--primitive-neutral-0);
+  --bg-raised: var(--primitive-neutral-0);
+  --bg-surface-recessed: var(--primitive-neutral-100);
+  --bg-surface-tint: var(--primitive-neutral-50);
+  --bg-overlay: rgba(24, 32, 26, 0.45);
+
+  /* Elevation & Highlights */
+  --shadow-surface: none;
+  --shadow-raised: 0 1px 2px rgba(16, 24, 20, 0.06), 0 4px 12px rgba(16, 24, 20, 0.06);
+  --highlight-raised: none;
+
+  /* Separators & Borders (No default card border; 3:1 edge for controls) */
+  --separator: var(--primitive-neutral-200);
+  --control-border: var(--primitive-neutral-400);
+  --control-border-raised: var(--primitive-neutral-400);
+  --card-border-color: transparent;
+  --card-border-width: 0px;
+
+  /* Text Hierarchy (All >= 4.5:1 on canvas, surface & raised) */
+  --text-primary: var(--primitive-neutral-900);
+  --text-secondary: var(--primitive-neutral-650);
+  --text-tertiary: var(--primitive-neutral-500);
+  --text-disabled: var(--primitive-neutral-400);
+  --text-inverse: var(--primitive-neutral-0);
+
+  /* Interactive Brand Accent (One Primary CTA per view; never text on light) */
+  --accent-fill: var(--primitive-olive-500);
+  --accent-fill-hover: var(--primitive-olive-400);
+  --accent-fill-pressed: var(--primitive-olive-575);
+  --accent-on-fill: var(--primitive-neutral-900);
+  --accent-text: var(--primitive-olive-800);
+  --accent-tint: var(--primitive-olive-50);
+
+  /* Neutral Filled Control (Charcoal CTA) */
+  --neutral-fill: var(--primitive-neutral-800);
+  --neutral-fill-hover: var(--primitive-neutral-850);
+  --neutral-fill-pressed: var(--primitive-neutral-900);
+  --neutral-on-fill: var(--primitive-neutral-0);
+
+  /* Destructive Action */
+  --destructive-fill: var(--primitive-red-700);
+  --destructive-fill-hover: var(--primitive-red-800);
+  --destructive-fill-pressed: var(--primitive-red-900);
+  --destructive-on-fill: var(--primitive-neutral-0);
+  --destructive-text: var(--primitive-red-700);
+  --destructive-tint: var(--primitive-red-100);
+
+  /* Focus Ring */
+  --focus-ring: var(--primitive-blue-700);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* Status Pills (Fill + Dot/Shape + Text; No border per F8) */
+  --status-success-bg: var(--primitive-green-100);
+  --status-success-text: var(--primitive-green-700);
+  --status-success-dot: var(--primitive-green-700);
+
+  --status-info-bg: var(--primitive-blue-100);
+  --status-info-text: var(--primitive-blue-700);
+  --status-info-dot: var(--primitive-blue-700);
+
+  --status-warning-bg: var(--primitive-amber-100);
+  --status-warning-text: var(--primitive-amber-800);
+  --status-warning-dot: var(--primitive-amber-800);
+
+  --status-danger-bg: var(--primitive-red-100);
+  --status-danger-text: var(--primitive-red-700);
+  --status-danger-dot: var(--primitive-red-700);
+
+  --status-neutral-bg: var(--primitive-neutral-100);
+  --status-neutral-text: var(--primitive-neutral-700);
+  --status-neutral-dot: var(--primitive-neutral-700);
+
+  /* Chart Palette (Separate from interactive accent per F4) */
+  --chart-revenue: var(--primitive-olive-700);
+  --chart-collected: var(--primitive-blue-700);
+  --chart-payable: var(--primitive-amber-700);
+  --chart-gmv: var(--primitive-neutral-900);
+  --chart-grid: var(--primitive-neutral-200);
+  --chart-axis-text: var(--primitive-neutral-500);
+  --chart-baseline: var(--primitive-neutral-400);
+
+  /* Typography Semantic Roles & Apple-Style Aliases (12px floor per F5/F11) */
+  --font-sans: var(--primitive-font-sans);
+  --font-mono: var(--primitive-font-mono);
+
+  --type-large-title-size: 28px;
+  --type-large-title-weight: 600;
+  --type-large-title-lh: 1.2;
+  --type-large-title-track: -0.02em;
+
+  --type-kpi-size: 30px;
+  --type-kpi-weight: 600;
+  --type-kpi-lh: 1.15;
+  --type-kpi-track: -0.025em;
+
+  --type-title-size: 19px;
+  --type-title-weight: 600;
+  --type-title-lh: 1.3;
+  --type-title-track: -0.015em;
+
+  --type-headline-size: 15px;
+  --type-headline-weight: 600;
+  --type-headline-lh: 1.35;
+  --type-headline-track: -0.01em;
+
+  --type-body-size: 14px;
+  --type-body-weight: 400;
+  --type-body-lh: 1.5;
+
+  --type-callout-size: 13px;
+  --type-callout-weight: 500;
+  --type-callout-lh: 1.4;
+
+  --type-footnote-size: 12px;
+  --type-footnote-weight: 400;
+  --type-footnote-lh: 1.4;
+
+  --type-caption-size: 12px;
+  --type-caption-weight: 500;
+  --type-caption-lh: 1.35;
+
+  /* Spacing Semantic Aliases */
+  --space-1: var(--primitive-space-1);
+  --space-2: var(--primitive-space-2);
+  --space-3: var(--primitive-space-3);
+  --space-4: var(--primitive-space-4);
+  --space-5: var(--primitive-space-5);
+  --space-6: var(--primitive-space-6);
+  --space-8: var(--primitive-space-8);
+  --space-12: var(--primitive-space-12);
+
+  /* Radii Semantic Aliases */
+  --radius-xs: var(--primitive-radius-xs);
+  --radius-sm: var(--primitive-radius-sm);
+  --radius-md: var(--primitive-radius-md);
+  --radius-lg: var(--primitive-radius-lg);
+  --radius-pill: var(--primitive-radius-pill);
+
+  /* Interactive Dimensions */
+  --hit-target-min: 28px;
+  --control-height: 36px;
+  --gap-bezeled: var(--space-3);
+  --gap-bezelless: var(--space-6);
+
+  /* Motion */
+  --transition-fast: var(--primitive-duration-fast) var(--primitive-ease-standard);
+
+  /* ------------------------------------------------------------------------
+     LAYER 3: COMPONENT ALIASES (Reference semantic tokens only)
+     ------------------------------------------------------------------------ */
+  --card-bg: var(--bg-surface);
+  --card-padding: var(--space-5);
+  --card-radius: var(--radius-md);
+  --card-shadow: var(--shadow-surface);
+
+  --raised-bg: var(--bg-raised);
+  --raised-radius: var(--radius-lg);
+  --raised-shadow: var(--shadow-raised);
+  --raised-highlight: var(--highlight-raised);
+
+  --btn-radius: var(--radius-sm);
+  --btn-primary-bg: var(--accent-fill);
+  --btn-primary-bg-hover: var(--accent-fill-hover);
+  --btn-primary-bg-active: var(--accent-fill-pressed);
+  --btn-primary-fg: var(--accent-on-fill);
+
+  --btn-secondary-bg: var(--neutral-fill);
+  --btn-secondary-bg-hover: var(--neutral-fill-hover);
+  --btn-secondary-bg-active: var(--neutral-fill-pressed);
+  --btn-secondary-fg: var(--neutral-on-fill);
+
+  --btn-tertiary-bg: transparent;
+  --btn-tertiary-bg-hover: var(--bg-surface-recessed);
+  --btn-tertiary-fg: var(--text-primary);
+  --btn-tertiary-border: var(--control-border);
+
+  --btn-destructive-bg: var(--destructive-fill);
+  --btn-destructive-bg-hover: var(--destructive-fill-hover);
+  --btn-destructive-bg-active: var(--destructive-fill-pressed);
+  --btn-destructive-fg: var(--destructive-on-fill);
+
+  --input-bg: var(--bg-surface);
+  --input-fg: var(--text-primary);
+  --input-placeholder: var(--text-tertiary);
+  --input-border: var(--control-border);
+  --input-radius: var(--radius-sm);
+}
+
+/* ==========================================================================
+   LIGHT THEME ENFORCED (Single Accessible Palette — Phase 5)
+   ========================================================================== */
+
+/* ==========================================================================
+   ACCESSIBILITY: TOUCH HIT TARGETS & REDUCED MOTION (T7)
+   ========================================================================== */
+@media (pointer: coarse) {
+  :root {
+    --hit-target-min: 44px;
+    --control-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-fast: 1ms linear;
+  }
+}
