@@ -171,7 +171,7 @@ export function EventsPage() {
       key: 'status',
       header: 'Status',
       sortValue: (r) => r.status,
-      render: (r) => <StatusBadge tone={resolveStatusTone(r.status)} label={r.status} />,
+      render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} />,
     },
     { key: 'cap', header: 'Capacity / Sold', align: 'right', sortValue: (r) => r.sold, render: (r) => `${formatNumber(r.sold)} / ${formatNumber(r.capacity)}` },
     {

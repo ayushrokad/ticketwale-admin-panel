@@ -149,7 +149,7 @@ export function TicketsInventoryPage() {
     },
     { key: 'free', header: 'Free', align: 'right', render: (r) => formatNumber(r.free) },
     { key: 'st', header: 'Sell-Through', align: 'right', render: (r) => (r.sellThroughPct !== null ? `${r.sellThroughPct}%` : '—') },
-    { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={r.available < 0 ? 'danger' : 'info'} label={r.status} /> },
+    { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.available < 0 ? 'Anomaly' : r.status, 'ticket')} label={r.status} /> },
   ];
 
   const ticketColumns: TableColumn<IssuedTicketRecord>[] = [
@@ -182,7 +182,7 @@ export function TicketsInventoryPage() {
     { key: 'qty', header: 'Assigned / Returned / Rem', align: 'right', render: (r) => `${r.assignedQty} / ${r.returnedQty} / ${r.remainingBalance}` },
     { key: 'dt', header: 'Date', render: (r) => r.allocationDate },
     { key: 'sync', header: 'Sync Source', render: (r) => <StatusBadge tone={r.syncScope === 'Server Synced' ? 'success' : 'warning'} label={r.syncScope} /> },
-    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone="info" label={r.status} /> },
+    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'ticket')} label={r.status} /> },
   ];
 
   const tabs: SubNavTabItem<TicketsTab>[] = [

@@ -197,12 +197,7 @@ export function DashboardPage({
     {
       key: 'status',
       header: 'Status',
-      render: (r) => (
-        <StatusBadge
-          tone={r.status === 'Ongoing' ? 'success' : r.status === 'Cancelled' ? 'danger' : r.status === 'Draft' ? 'neutral' : 'info'}
-          label={r.status}
-        />
-      ),
+      render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} />,
     },
     { key: 'sold', header: 'Sold / Cap', align: 'right', sortValue: (r) => r.sold, render: (r) => `${formatNumber(r.sold)} / ${formatNumber(r.capacity)}` },
     {

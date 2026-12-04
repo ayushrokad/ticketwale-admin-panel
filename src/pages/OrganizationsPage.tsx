@@ -443,7 +443,7 @@ export function OrganizationsPage() {
                     { key: 'email', header: 'Email', render: (r) => r.email },
                     { key: 'phone', header: 'Phone', render: (r) => r.phoneMasked },
                     { key: 'ev', header: 'Assigned Events', align: 'right', render: (r) => formatNumber(r.assignedEvents) },
-                    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={r.status === 'Active' ? 'success' : 'neutral'} label={r.status} /> },
+                    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'team')} label={r.status} /> },
                     { key: 'dt', header: 'Created', render: (r) => r.createdDate },
                   ]}
                   rows={orgTeamRes.data?.items ?? []}
@@ -466,8 +466,8 @@ export function OrganizationsPage() {
                     { key: 'evt', header: 'Event', render: (r) => r.eventTitle },
                     { key: 'qty', header: 'Qty', align: 'right', render: (r) => formatNumber(r.qty) },
                     { key: 'amt', header: 'Amount', align: 'right', render: (r) => (canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••') },
-                    { key: 'pay', header: 'Payment', render: (r) => <StatusBadge tone={r.paymentStatus === 'Verified Paid' ? 'success' : 'warning'} label={r.paymentStatus} /> },
-                    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone="info" label={r.bookingStatus} /> },
+                    { key: 'pay', header: 'Payment', render: (r) => <StatusBadge tone={resolveStatusTone(r.paymentStatus, 'payment')} label={r.paymentStatus} /> },
+                    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.bookingStatus, 'booking')} label={r.bookingStatus} /> },
                   ]}
                   rows={orgBookingsRes.data?.items ?? []}
                   rowKey={(r) => r.bookingRef}

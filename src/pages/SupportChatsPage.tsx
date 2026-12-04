@@ -194,7 +194,7 @@ export function SupportChatsPage() {
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
                         <strong className="type-callout" style={{ color: 'var(--text-primary)' }}>{c.subject}</strong>
-                        <StatusBadge tone={resolveStatusTone(c.priority)} label={c.priority} />
+                        <StatusBadge tone={resolveStatusTone(c.priority, 'support')} label={c.priority} />
                       </div>
                       <div className="type-footnote">{c.userName} ({c.userType}) · {c.lastUpdated}</div>
                     </div>

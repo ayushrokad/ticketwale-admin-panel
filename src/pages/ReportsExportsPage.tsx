@@ -14,6 +14,7 @@ import { useToast } from '../components/ui/Toast';
 import { useAsyncResource } from '../hooks/useAsyncResource';
 import { mutateApiResource } from '../services/apiClient';
 import type { ReportHistoryRecord } from '../types/entities';
+import { resolveStatusTone } from '../utils/statusTone';
 
 interface ReportsResponse {
   items: ReportHistoryRecord[];
@@ -92,7 +93,7 @@ export function ReportsExportsPage() {
     { key: 'by', header: 'Requested By', render: (r) => r.requestedBy },
     { key: 'flt', header: 'Filters Applied', render: (r) => r.appliedFiltersSummary },
     { key: 'tm', header: 'Requested / Completed', sortValue: (r) => r.requestedTime, render: (r) => `${r.requestedTime} → ${r.completedTime ?? '—'}` },
-    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={r.status === 'Ready' ? 'success' : r.status === 'Failed' ? 'danger' : 'warning'} label={r.status} /> },
+    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'report')} label={r.status} /> },
     { key: 'fmt', header: 'Format', render: (r) => <span className="mono">{r.format}</span> },
     { key: 'exp', header: 'Expires', defaultHidden: true, render: (r) => r.expiration ?? '—' },
     {
