@@ -213,7 +213,7 @@ export function OrganizationsPage() {
       header: 'Collection Model',
       render: (r) => (
         <StatusBadge
-          tone={r.collectionModel === 'platform' ? 'info' : 'neutral'}
+          tone={resolveStatusTone(r.collectionModel, 'collectionModel')}
           label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'}
         />
       ),
@@ -223,7 +223,7 @@ export function OrganizationsPage() {
       header: 'Status',
       render: (r) => (
         <StatusBadge
-          tone={resolveStatusTone(r.accountStatus)}
+          tone={resolveStatusTone(r.accountStatus, 'organization')}
           label={r.accountStatus}
         />
       ),
@@ -374,7 +374,7 @@ export function OrganizationsPage() {
                   <h2 className="type-headline">Organization Profile</h2>
                   <div className="position-grid-2">
                     <div className="mini-stat"><span className="type-footnote">Reference</span><strong className="mono">{selectedOrg.orgRef}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Account Status</span><StatusBadge tone={selectedOrg.accountStatus === 'Active' ? 'success' : 'danger'} label={selectedOrg.accountStatus} /></div>
+                    <div className="mini-stat"><span className="type-footnote">Account Status</span><StatusBadge tone={resolveStatusTone(selectedOrg.accountStatus, 'organization')} label={selectedOrg.accountStatus} /></div>
                     <div className="mini-stat"><span className="type-footnote">Contact</span><strong>{selectedOrg.contactPerson}</strong></div>
                     <div className="mini-stat"><span className="type-footnote">Email</span><strong>{selectedOrg.email}</strong></div>
                     <div className="mini-stat"><span className="type-footnote">Phone</span><strong className="tabular">{selectedOrg.phoneMasked}</strong></div>
@@ -399,9 +399,9 @@ export function OrganizationsPage() {
                 <DataTable
                   columns={[
                     { key: 'title', header: 'Event', render: (r) => <strong>{r.title}</strong> },
-                    { key: 'date', header: 'Date', render: (r) => r.date },
+                    { key: 'date', header: 'Date', render: (r) => r.date || '—' },
                     { key: 'venue', header: 'Venue', render: (r) => `${r.venue}, ${r.city}` },
-                    { key: 'status', header: 'Status', render: (r) => <StatusBadge tone="info" label={r.status} /> },
+                    { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} /> },
                     { key: 'cap', header: 'Cap / Sold / Avail', align: 'right', render: (r) => `${formatNumber(r.capacity)} / ${formatNumber(r.sold)} / ${r.available}` },
                     { key: 'st', header: 'Sell-Through', align: 'right', render: (r) => (r.sellThroughPct !== null ? `${r.sellThroughPct}%` : '—') },
                   ]}

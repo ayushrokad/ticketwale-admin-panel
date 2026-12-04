@@ -340,7 +340,7 @@ export function EventsPage() {
                   <h2 className="type-headline">Overview &amp; Venue</h2>
                   <div className="position-grid-2">
                     <div className="mini-stat"><span className="type-footnote">Organizer</span><strong>{selectedEvent.organizerName}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Status</span><StatusBadge tone={resolveStatusTone(selectedEvent.status)} label={selectedEvent.status} /></div>
+                    <div className="mini-stat"><span className="type-footnote">Status</span><StatusBadge tone={resolveStatusTone(selectedEvent.status, 'event')} label={selectedEvent.status} /></div>
                     <div className="mini-stat"><span className="type-footnote">Venue</span><strong>{selectedEvent.venue}</strong></div>
                     <div className="mini-stat"><span className="type-footnote">Address</span><strong>{selectedEvent.address ?? `${selectedEvent.city}, ${selectedEvent.state}`}</strong></div>
                     <div className="mini-stat"><span className="type-footnote">Start / End</span><strong>{selectedEvent.startDate} → {selectedEvent.endDate}</strong></div>
@@ -350,6 +350,7 @@ export function EventsPage() {
                 <section className="tw-card">
                   <h2 className="type-headline">Publication &amp; Capacity</h2>
                   <div className="position-grid-2">
+                    <div className="mini-stat"><span className="type-footnote">Publication</span><StatusBadge tone={resolveStatusTone(selectedEvent.status === 'Draft' ? 'Draft' : 'Published', 'event')} label={selectedEvent.status === 'Draft' ? 'Draft' : 'Published'} /></div>
                     <div className="mini-stat"><span className="type-footnote">Capacity</span><strong className="tabular">{formatNumber(selectedEvent.capacity)}</strong></div>
                     <div className="mini-stat"><span className="type-footnote">Sold</span><strong className="tabular">{formatNumber(selectedEvent.sold)}</strong></div>
                     <div className="mini-stat"><span className="type-footnote">Available</span><strong className="tabular">{selectedEvent.available < 0 ? `${selectedEvent.available} (Anomaly)` : formatNumber(selectedEvent.available)}</strong></div>
@@ -369,7 +370,7 @@ export function EventsPage() {
                     { key: 'res', header: 'Reserved', align: 'right', render: (z) => formatNumber(z.reserved) },
                     { key: 'avail', header: 'Available', align: 'right', render: (z) => (z.available < 0 ? <StatusBadge tone="danger" label={`${z.available} Anomaly`} /> : formatNumber(z.available)) },
                     { key: 'free', header: 'Free', align: 'right', render: (z) => formatNumber(z.free) },
-                    { key: 'st', header: 'Status', render: (z) => <StatusBadge tone={z.available < 0 ? 'danger' : 'info'} label={z.status} /> },
+                    { key: 'st', header: 'Status', render: (z) => <StatusBadge tone={resolveStatusTone(z.available < 0 ? 'Anomaly' : z.status, 'ticket')} label={z.status} /> },
                   ]}
                   rows={zones}
                   rowKey={(z) => z.zoneId}
@@ -391,7 +392,7 @@ export function EventsPage() {
                     { key: 'price', header: 'Price', align: 'right', render: (c) => formatCurrency(c.price, c.currency) },
                     { key: 'cap', header: 'Cap / Sold / Avail', align: 'right', render: (c) => `${c.capacity} / ${c.sold} / ${c.available}` },
                     { key: 'win', header: 'Sale Window', render: (c) => `${c.bookingWindowStart} → ${c.bookingWindowEnd}` },
-                    { key: 'st', header: 'Status', render: (c) => <StatusBadge tone="info" label={c.status} /> },
+                    { key: 'st', header: 'Status', render: (c) => <StatusBadge tone={resolveStatusTone(c.status, 'ticket')} label={c.status} /> },
                   ]}
                   rows={categories}
                   rowKey={(c) => c.categoryId}

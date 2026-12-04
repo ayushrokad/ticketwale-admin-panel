@@ -255,7 +255,7 @@ export function FinancialManagementPage() {
     { key: 'gross', header: 'Gross Amount', align: 'right', sortValue: (r) => r.grossAmount, render: (r) => (canSeeMoney ? formatCurrency(r.grossAmount, r.currency) : '••••') },
     { key: 'fees', header: 'Fees / Tax', align: 'right', defaultHidden: true, render: (r) => (canSeeMoney && r.fees !== null ? formatCurrency(r.fees, r.currency) : '—') },
     { key: 'net', header: 'Net Amount', align: 'right', render: (r) => (canSeeMoney && r.netAmount !== null ? formatCurrency(r.netAmount, r.currency) : '—') },
-    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status)} label={r.status} /> },
+    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'payment')} label={r.status} /> },
     { key: 'dt', header: 'Date', sortValue: (r) => r.date, render: (r) => r.date },
   ];
 
@@ -266,7 +266,7 @@ export function FinancialManagementPage() {
     { key: 'inh', header: 'Source', render: (r) => r.inheritance },
     { key: 'prov', header: 'Provider', render: (r) => r.provider },
     { key: 'eff', header: 'Effective Period', render: (r) => `${r.effectiveFrom} → ${r.effectiveUntil ?? 'Ongoing'}` },
-    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={r.status === 'Active' ? 'success' : 'neutral'} label={r.status} /> },
+    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'organization')} label={r.status} /> },
     { key: 'by', header: 'Updated By', render: (r) => `${r.updatedBy} (${r.lastUpdated})` },
   ];
 
@@ -278,7 +278,7 @@ export function FinancialManagementPage() {
     { key: 'rate', header: 'Rate / Value', align: 'right', render: (r) => r.rateDisplay },
     { key: 'fee', header: 'Service Fee', render: (r) => r.feeType },
     { key: 'eff', header: 'Effective Date', render: (r) => r.effectiveDate },
-    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={r.status === 'Active' ? 'success' : 'neutral'} label={r.status} /> },
+    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'organization')} label={r.status} /> },
   ];
 
   const balanceColumns: TableColumn<OrganizerBalanceRecord>[] = [
@@ -300,7 +300,7 @@ export function FinancialManagementPage() {
     { key: 'mod', header: 'Model', render: (r) => <StatusBadge tone={r.collectionModel === 'platform' ? 'info' : 'neutral'} label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'} /> },
     { key: 'req', header: 'Requested / Completed', align: 'right', render: (r) => (canSeeMoney ? `${formatCurrency(r.requestedAmount, r.currency)} / ${r.completedAmount !== null ? formatCurrency(r.completedAmount, r.currency) : '—'}` : '••••') },
     { key: 'reason', header: 'Reason', render: (r) => r.reason },
-    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={r.status === 'Completed' ? 'success' : r.status === 'Failed' ? 'danger' : 'warning'} label={r.status} /> },
+    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'refund')} label={r.status} /> },
   ];
 
   const payoutColumns: TableColumn<PayoutRecord>[] = [
@@ -308,7 +308,7 @@ export function FinancialManagementPage() {
     { key: 'org', header: 'Organization', render: (r) => <strong>{r.organizationName}</strong> },
     { key: 'amt', header: 'Amount', align: 'right', render: (r) => (canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••') },
     { key: 'dst', header: 'Destination (Masked)', render: (r) => <span className="mono">{r.destinationMasked}</span> },
-    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={r.status === 'Completed' ? 'success' : r.status === 'Failed' ? 'danger' : 'warning'} label={r.status} /> },
+    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'payout')} label={r.status} /> },
     { key: 'ini', header: 'Initiated / Completed', render: (r) => `${r.initiatedDate} → ${r.completedDate ?? '—'}` },
     { key: 'pref', header: 'Provider Ref', render: (r) => <span className="mono">{r.providerRefMasked ?? '—'}</span> },
   ];
@@ -319,7 +319,7 @@ export function FinancialManagementPage() {
     { key: 'per', header: 'Period', render: (r) => r.period },
     { key: 'exp', header: 'Expected / Actual', align: 'right', render: (r) => (canSeeMoney ? `${formatCurrency(r.expectedAmount, r.currency)} / ${formatCurrency(r.actualAmount, r.currency)}` : '••••') },
     { key: 'var', header: 'Variance', align: 'right', render: (r) => (canSeeMoney ? formatCurrency(r.variance, r.currency) : '••••') },
-    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={r.status === 'Settled' ? 'success' : r.status === 'Variance Flagged' ? 'danger' : 'warning'} label={r.status} /> },
+    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'settlement')} label={r.status} /> },
     { key: 'dt', header: 'Date', render: (r) => r.settlementDate },
   ];
 
@@ -329,7 +329,7 @@ export function FinancialManagementPage() {
     { key: 'diff', header: 'Expected / Actual / Diff', align: 'right', render: (r) => (canSeeMoney ? `${formatCurrency(r.expectedValue, r.currency)} / ${formatCurrency(r.actualValue, r.currency)} (${formatCurrency(r.difference, r.currency)})` : '••••') },
     { key: 'txn', header: 'Related TXN', render: (r) => <span className="mono">{r.relatedTransactionRef}</span> },
     { key: 'src', header: 'Source', render: (r) => r.source },
-    { key: 'st', header: 'Reconciliation Status', render: (r) => <StatusBadge tone={r.reconciliationStatus === 'Matched' ? 'success' : r.reconciliationStatus === 'Variance' || r.reconciliationStatus === 'Unreconciled' ? 'danger' : 'info'} label={r.reconciliationStatus} /> },
+    { key: 'st', header: 'Reconciliation Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.reconciliationStatus, 'payment')} label={r.reconciliationStatus} /> },
     { key: 'dt', header: 'Date', render: (r) => r.date },
   ];
 

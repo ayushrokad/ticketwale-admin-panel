@@ -896,12 +896,44 @@ export function getLocalPreviewResource<T>(
   const orgMatch = cleanPath.match(/^\/api\/super-admin\/organizations\/([^/]+)\/(events|team|bookings|activity)$/);
   if (orgMatch) {
     const [, orgId, sub] = orgMatch;
-    if (sub === 'events') return { items: EVENTS.filter((e) => e.organizerRef === orgId) } as unknown as T;
+    if (sub === 'events') {
+      return {
+        items: EVENTS.filter((e) => e.organizerRef === orgId).map((e) => ({
+          ...e,
+          date: e.startDate.slice(0, 10),
+        })),
+      } as unknown as T;
+    }
     if (sub === 'bookings') {
       const org = ORGANIZATIONS.find((o) => o.orgRef === orgId);
-      return { items: BOOKINGS.filter((b) => (org ? b.organizerName === org.name : true)) } as unknown as T;
+      return {
+        items: BOOKINGS.filter((b) => (org ? b.organizerName === org.name : true)).map((b) => ({
+          bookingRef: b.bookingRef,
+          customerMasked: `${b.customerName} (${b.customerContactMasked})`,
+          eventTitle: b.eventTitle,
+          qty: b.ticketQuantity,
+          amount: b.grossAmount,
+          currency: b.currency,
+          paymentStatus: b.paymentStatus,
+          bookingStatus: b.bookingStatus,
+          date: b.bookingDate.slice(0, 10),
+        })),
+      } as unknown as T;
     }
-    if (sub === 'team') return { items: PLATFORM_TEAM.slice(0, 3) } as unknown as T;
+    if (sub === 'team') {
+      return {
+        items: PLATFORM_TEAM.slice(0, 3).map((m, i) => ({
+          memberId: m.teamRef,
+          name: m.fullName,
+          role: m.roleLabel,
+          email: m.email,
+          phoneMasked: '+91 98***10450',
+          status: m.accountStatus,
+          assignedEvents: 2 - (i % 2),
+          createdDate: m.createdDate,
+        })),
+      } as unknown as T;
+    }
     if (sub === 'activity') {
       return {
         items: ACTIVITY_FEED.map((a) => ({

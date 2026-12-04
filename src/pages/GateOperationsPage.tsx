@@ -108,16 +108,13 @@ export function GateOperationsPage() {
     ];
   }, [res.data, res.status]);
 
-  const scanTone = (r: GateScanRecord['result']): 'success' | 'warning' | 'danger' | 'neutral' =>
-    r === 'valid' ? 'success' : r === 'used' ? 'warning' : r === 'not-found' || r === 'expired' ? 'neutral' : 'danger';
-
   const scanColumns: TableColumn<GateScanRecord>[] = [
     { key: 'ref', header: 'Scan Ref', render: (r) => <span className="mono">{r.scanRef}</span> },
     { key: 'tref', header: 'Ticket Ref', render: (r) => <span className="mono">{r.ticketRefMasked}</span> },
     { key: 'bref', header: 'Booking Ref', render: (r) => <span className="mono">{r.bookingRef}</span> },
     { key: 'evt', header: 'Event / Zone', render: (r) => `${r.eventTitle} · ${r.zoneName}` },
     { key: 'gate', header: 'Gate / Operator', render: (r) => `${r.gateName} · ${r.operatorName}` },
-    { key: 'res', header: 'Result', render: (r) => <StatusBadge tone={scanTone(r.result)} label={r.result} /> },
+    { key: 'res', header: 'Result', render: (r) => <StatusBadge tone={resolveStatusTone(r.result, 'gate')} label={r.result} /> },
     { key: 'tm', header: 'Timestamp', sortValue: (r) => r.scanTimestamp, render: (r) => r.scanTimestamp },
   ];
 
@@ -258,7 +255,7 @@ export function GateOperationsPage() {
             <div className="mini-stat"><span className="type-footnote">Email</span><strong>{selectedStaff.email}</strong></div>
             <div className="mini-stat"><span className="type-footnote">Assigned Gate</span><strong>{selectedStaff.assignedGate}</strong></div>
             <div className="mini-stat"><span className="type-footnote">Verified Check-ins</span><strong className="tabular">{formatNumber(selectedStaff.checkInCount)}</strong></div>
-            <div className="mini-stat"><span className="type-footnote">Account Status</span><StatusBadge tone="info" label={selectedStaff.accountStatus} /></div>
+            <div className="mini-stat"><span className="type-footnote">Account Status</span><StatusBadge tone={resolveStatusTone(selectedStaff.accountStatus, 'gate')} label={selectedStaff.accountStatus} /></div>
           </div>
         )}
       </DetailDrawer>
