@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Button } from '../Button';
+import { SmartPopover } from '../SmartPopover';
 import { buildMonthGrid, formatDisplayDate, formatIsoDate, parseIsoDate } from './DatePicker';
 
 export interface DateRangePreset {
@@ -68,29 +69,6 @@ export function DateRangePicker({
   const anchor = parseIsoDate(startDate) ?? parseIsoDate(endDate) ?? new Date();
   const [viewYear, setViewYear] = useState(anchor.getFullYear());
   const [viewMonth, setViewMonth] = useState(anchor.getMonth());
-
-  useEffect(() => {
-    if (!open) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
-        setOpen(false);
-        setPickingEnd(false);
-      }
-    };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        setPickingEnd(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [open]);
 
   const cells = useMemo(() => buildMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
 
@@ -180,12 +158,24 @@ export function DateRangePicker({
         ) : null}
       </button>
 
-      {open ? (
-        <div
-          role="dialog"
-          aria-label="Select date range"
-          className={`tw-ctrl-popover range-popover ${align === 'right' ? 'align-right' : ''}`.trim()}
-        >
+      <SmartPopover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (!nextOpen) {
+            setPickingEnd(false);
+            triggerRef.current?.focus();
+          }
+        }}
+        anchor={triggerRef}
+        align={align}
+        minWidth={300}
+        maxWidth={380}
+        maxHeight={430}
+        role="dialog"
+        ariaLabel="Select date range"
+        className="range-popover"
+      >
           <div className="tw-cal-presets">
             {defaultPresets.map((preset) => {
               const active = startDate === preset.startDate && endDate === preset.endDate;
@@ -277,8 +267,7 @@ export function DateRangePicker({
               Done
             </Button>
           </div>
-        </div>
-      ) : null}
+      </SmartPopover>
     </div>
   );
 }

@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '../Button';
+import { SmartPopover } from '../SmartPopover';
 import { Checkbox } from './Checkbox';
 import { SearchField } from './SearchField';
 import type { SelectOption } from './SelectField';
@@ -52,29 +53,6 @@ export function MultiSelect<T extends string = string>({
     return options.filter((opt) => opt.label.toLowerCase().includes(q));
   }, [options, query]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
-        setOpen(false);
-        setQuery('');
-      }
-    };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        setQuery('');
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [open]);
-
   const toggleValue = (val: T) => {
     if (values.includes(val)) {
       onChange(values.filter((v) => v !== val));
@@ -122,8 +100,20 @@ export function MultiSelect<T extends string = string>({
         <ChevronDown size={14} aria-hidden="true" style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
       </button>
 
-      {open ? (
-        <div className={`tw-ctrl-popover full-width ${align === 'right' ? 'align-right' : ''}`.trim()}>
+      <SmartPopover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (!nextOpen) {
+            setQuery('');
+            triggerRef.current?.focus();
+          }
+        }}
+        anchor={triggerRef}
+        align={align}
+        matchAnchorWidth
+        className="full-width"
+      >
           {enableSearch ? (
             <div className="tw-ctrl-menu-search">
               <SearchField
@@ -174,8 +164,7 @@ export function MultiSelect<T extends string = string>({
               Done
             </Button>
           </div>
-        </div>
-      ) : null}
+      </SmartPopover>
     </div>
   );
 }

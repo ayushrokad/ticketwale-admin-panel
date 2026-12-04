@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { SmartPopover } from '../SmartPopover';
 import { SearchField } from './SearchField';
 
 export interface SelectOption<T extends string = string> {
@@ -69,29 +70,6 @@ export function SelectField<T extends string = string>({
         (opt.description && opt.description.toLowerCase().includes(q)),
     );
   }, [options, query]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
-        setOpen(false);
-        setQuery('');
-      }
-    };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        setQuery('');
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [open]);
 
   const openMenu = () => {
     if (isDisabled) return;
@@ -170,8 +148,20 @@ export function SelectField<T extends string = string>({
         <ChevronDown size={14} aria-hidden="true" style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
       </button>
 
-      {open ? (
-        <div className={`tw-ctrl-popover full-width ${align === 'right' ? 'align-right' : ''}`.trim()}>
+      <SmartPopover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (!nextOpen) {
+            setQuery('');
+            triggerRef.current?.focus();
+          }
+        }}
+        anchor={triggerRef}
+        align={align}
+        matchAnchorWidth
+        className="full-width"
+      >
           {enableSearch ? (
             <div className="tw-ctrl-menu-search">
               <SearchField
@@ -235,8 +225,7 @@ export function SelectField<T extends string = string>({
               })
             )}
           </div>
-        </div>
-      ) : null}
+      </SmartPopover>
     </div>
   );
 }

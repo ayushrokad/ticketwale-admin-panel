@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, Columns3, Download, RefreshCw } from 'lucide-react';
 import { Button } from './Button';
 import { Pagination } from './Pagination';
+import { SmartPopover } from './SmartPopover';
 import { ErrorState } from './StateViews';
 import { Checkbox } from './controls/Checkbox';
 import { SearchField } from './controls/SearchField';
@@ -85,6 +86,7 @@ export function DataTable<T>({
     () => new Set(columns.filter((c) => c.defaultHidden).map((c) => c.key))
   );
   const [chooserOpen, setChooserOpen] = useState(false);
+  const columnsAnchorRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
 
@@ -213,7 +215,7 @@ export function DataTable<T>({
             )}
 
             {enableColumnChooser && (
-              <div style={{ position: 'relative' }}>
+              <div ref={columnsAnchorRef} style={{ position: 'relative' }}>
                 <Button
                   size="sm"
                   variant="tertiary"
@@ -224,8 +226,18 @@ export function DataTable<T>({
                   <Columns3 size={14} strokeWidth={1.5} aria-hidden="true" />
                   <span>Columns</span>
                 </Button>
-                {chooserOpen && (
-                  <div className="popover-menu surface-raised" role="menu" aria-label="Visible columns">
+                <SmartPopover
+                  open={chooserOpen}
+                  onOpenChange={setChooserOpen}
+                  anchor={columnsAnchorRef}
+                  align="right"
+                  minWidth={210}
+                  maxWidth={260}
+                  maxHeight={320}
+                  role="menu"
+                  ariaLabel="Visible columns"
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', padding: 'var(--space-2) var(--space-3)' }}>
                     {columns.map((c) => (
                       <Checkbox
                         key={c.key}
@@ -235,7 +247,7 @@ export function DataTable<T>({
                       />
                     ))}
                   </div>
-                )}
+                </SmartPopover>
               </div>
             )}
             {onExport && (

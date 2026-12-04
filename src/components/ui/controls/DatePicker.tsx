@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { SmartPopover } from '../SmartPopover';
 
 export function parseIsoDate(iso: string): Date | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
@@ -106,27 +107,6 @@ export function DatePicker({
     }
   }, [value]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleOutside = (event: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [open]);
-
   const cells = useMemo(() => buildMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
 
   const stepMonth = (delta: number) => {
@@ -179,12 +159,21 @@ export function DatePicker({
         ) : null}
       </button>
 
-      {open ? (
-        <div
-          role="dialog"
-          aria-label="Choose date"
-          className={`tw-ctrl-popover calendar-popover ${align === 'right' ? 'align-right' : ''}`.trim()}
-        >
+      <SmartPopover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          setOpen(nextOpen);
+          if (!nextOpen) triggerRef.current?.focus();
+        }}
+        anchor={triggerRef}
+        align={align}
+        minWidth={280}
+        maxWidth={340}
+        maxHeight={390}
+        role="dialog"
+        ariaLabel="Choose date"
+        className="calendar-popover"
+      >
           <div className="tw-cal-header">
             <button
               type="button"
@@ -260,8 +249,7 @@ export function DatePicker({
               </button>
             ) : null}
           </div>
-        </div>
-      ) : null}
+      </SmartPopover>
     </div>
   );
 }
