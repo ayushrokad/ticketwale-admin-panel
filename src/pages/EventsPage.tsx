@@ -23,7 +23,7 @@ import { mutateApiResource } from '../services/apiClient';
 import { registerSearchableRecords } from '../services/globalRecordIndex';
 import type { EventRecord, EventZoneRecord, TicketCategoryRecord } from '../types/entities';
 import { exportRowsToCsv } from '../utils/exportCsv';
-import { formatCurrency, formatNumber } from '../utils/formatters';
+import { formatCurrency, formatNumber, formatScheduleWindow } from '../utils/formatters';
 import { resolveStatusTone } from '../utils/statusTone';
 
 interface EventsApiResponse {
@@ -156,47 +156,83 @@ export function EventsPage() {
     {
       key: 'title',
       header: 'Event',
+      minWidth: 230,
       sortValue: (r) => r.title,
       render: (r) => (
         <div>
-          <strong>{r.title}</strong>
-          <div className="type-footnote mono">{r.eventRef} · {r.category}</div>
+          <div className="tw-cell-primary">{r.title}</div>
+          <div className="tw-cell-meta">
+            <span className="mono">{r.eventRef}</span>
+            <span>·</span>
+            <span>{r.category}</span>
+          </div>
         </div>
       ),
     },
-    { key: 'org', header: 'Organizer', sortValue: (r) => r.organizerName, render: (r) => r.organizerName },
-    { key: 'venue', header: 'Venue & Location', render: (r) => `${r.venue} · ${r.city}, ${r.state}, ${r.country}` },
-    { key: 'dates', header: 'Schedule', sortValue: (r) => r.startDate, render: (r) => `${r.startDate} → ${r.endDate}` },
+    {
+      key: 'org',
+      header: 'Organizer',
+      minWidth: 165,
+      sortValue: (r) => r.organizerName,
+      render: (r) => <div className="tw-cell-nowrap" style={{ fontWeight: 500 }}>{r.organizerName}</div>,
+    },
+    {
+      key: 'venue',
+      header: 'Venue & Location',
+      minWidth: 195,
+      render: (r) => (
+        <div>
+          <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{r.venue}</div>
+          <div className="tw-cell-meta">{r.city}, {r.state}, {r.country}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'dates',
+      header: 'Schedule',
+      minWidth: 175,
+      sortValue: (r) => r.startDate,
+      render: (r) => {
+        const sched = formatScheduleWindow(r.startDate, r.endDate);
+        return (
+          <div title={sched.fullTimestampTitle}>
+            <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>{sched.dateLabel}</div>
+            <div className="tw-cell-meta tabular">{sched.rangeLabel}</div>
+          </div>
+        );
+      },
+    },
     {
       key: 'status',
       header: 'Status',
       sortValue: (r) => r.status,
-      render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} />,
+      render: (r) => <div className="tw-cell-nowrap"><StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} /></div>,
     },
-    { key: 'cap', header: 'Capacity / Sold', align: 'right', sortValue: (r) => r.sold, render: (r) => `${formatNumber(r.sold)} / ${formatNumber(r.capacity)}` },
+    { key: 'cap', header: 'Capacity / Sold', align: 'right', sortValue: (r) => r.sold, render: (r) => <span className="tabular tw-cell-nowrap">{formatNumber(r.sold)} / {formatNumber(r.capacity)}</span> },
     {
       key: 'avail',
       header: 'Available',
       align: 'right',
       sortValue: (r) => r.available,
       render: (r) =>
-        r.available < 0 ? <StatusBadge tone="danger" label={`${r.available} Anomaly`} /> : formatNumber(r.available),
+        r.available < 0 ? <StatusBadge tone="danger" label={`${r.available} Anomaly`} /> : <span className="tabular tw-cell-nowrap">{formatNumber(r.available)}</span>,
     },
-    { key: 'sellthrough', header: 'Sell-Through', align: 'right', sortValue: (r) => r.sellThroughPct ?? -1, render: (r) => (r.sellThroughPct !== null ? `${r.sellThroughPct}%` : '—') },
+    { key: 'sellthrough', header: 'Sell-Through', align: 'right', sortValue: (r) => r.sellThroughPct ?? -1, render: (r) => <span className="tabular tw-cell-nowrap">{r.sellThroughPct !== null ? `${r.sellThroughPct}%` : '—'}</span> },
     {
       key: 'gmv',
       header: 'GMV',
       align: 'right',
       sortValue: (r) => r.gmv ?? -1,
-      render: (r) => (!canSeeMoney ? '••••' : r.gmv !== null ? formatCurrency(r.gmv, r.currency, true) : '—'),
+      render: (r) => <span className="tabular tw-cell-nowrap">{!canSeeMoney ? '••••' : r.gmv !== null ? formatCurrency(r.gmv, r.currency, true) : '—'}</span>,
     },
     {
       key: 'model',
       header: 'Collection Model',
+      minWidth: 135,
       render: (r) => (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <StatusBadge tone={r.collectionModel === 'platform' ? 'info' : 'neutral'} label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'} />
-          <span className="type-footnote">{r.configSource === 'event_override' ? 'Event override' : 'Inherited'}</span>
+        <div className="tw-cell-nowrap">
+          <StatusBadge tone={resolveStatusTone(r.collectionModel, 'collectionModel')} label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'} />
+          <div className="tw-cell-meta">{r.configSource === 'event_override' ? 'Event override' : 'Inherited'}</div>
         </div>
       ),
     },
@@ -204,10 +240,12 @@ export function EventsPage() {
       key: 'actions',
       header: 'Actions',
       render: (r) => (
-        <Button size="sm" variant="tertiary" onClick={(e) => { e.stopPropagation(); navigate(`/events/${r.eventRef}`); }}>
-          <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
-          <span>View</span>
-        </Button>
+        <div className="tw-cell-nowrap">
+          <Button size="sm" variant="tertiary" onClick={(e) => { e.stopPropagation(); navigate(`/events/${r.eventRef}`); }}>
+            <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+            <span>View</span>
+          </Button>
+        </div>
       ),
     },
   ];

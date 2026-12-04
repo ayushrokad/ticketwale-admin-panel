@@ -228,6 +228,7 @@ export function GateOperationsPage() {
             searchPlaceholder="Search scan ref, ticket ref, booking ref, gate, or operator..."
             enableColumnChooser
             enablePagination
+            density="compact"
           />
         </section>
       )}

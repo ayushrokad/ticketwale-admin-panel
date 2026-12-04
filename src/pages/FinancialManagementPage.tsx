@@ -519,6 +519,7 @@ export function FinancialManagementPage() {
             onSearchChange={setSearch}
             searchPlaceholder="Search organization or balance ref..."
             enablePagination
+            density="comfortable"
           />
         </section>
       )}
@@ -570,6 +571,7 @@ export function FinancialManagementPage() {
             onSearchChange={setSearch}
             searchPlaceholder="Search settlement ref or organization..."
             enablePagination
+            density="comfortable"
           />
         </section>
       )}

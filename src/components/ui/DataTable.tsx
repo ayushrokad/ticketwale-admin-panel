@@ -6,10 +6,13 @@ import { ErrorState } from './StateViews';
 import { Checkbox } from './controls/Checkbox';
 import { SearchField } from './controls/SearchField';
 
+export type TableDensity = 'standard' | 'compact' | 'comfortable';
+
 export interface TableColumn<T> {
   key: string;
   header: string;
   align?: 'left' | 'right';
+  minWidth?: number;
   defaultHidden?: boolean;
   sortValue?: (row: T) => string | number;
   render: (row: T) => React.ReactNode;
@@ -40,6 +43,7 @@ interface DataTableProps<T> {
   bulkActions?: React.ReactNode;
   onExport?: () => void;
   toolbarExtra?: React.ReactNode;
+  density?: TableDensity;
 }
 
 /**
@@ -72,9 +76,11 @@ export function DataTable<T>({
   bulkActions,
   onExport,
   toolbarExtra,
+  density: initialDensity = 'standard',
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [density, setDensity] = useState<TableDensity>(initialDensity);
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(
     () => new Set(columns.filter((c) => c.defaultHidden).map((c) => c.key))
   );
@@ -196,6 +202,19 @@ export function DataTable<T>({
             {enableColumnChooser && (
               <div style={{ position: 'relative' }}>
                 <Button
+                  variant="tertiary"
+                  size="sm"
+                  onClick={() => setDensity((d) => (d === 'standard' ? 'compact' : d === 'compact' ? 'comfortable' : 'standard'))}
+                  aria-label={`Table density: ${density}`}
+                >
+                  <span>Density: {density === 'standard' ? 'Standard' : density === 'compact' ? 'Compact' : 'Comfortable'}</span>
+                </Button>
+              </div>
+            )}
+
+            {enableColumnChooser && (
+              <div style={{ position: 'relative' }}>
+                <Button
                   size="sm"
                   variant="tertiary"
                   onClick={() => setChooserOpen((v) => !v)}
@@ -230,7 +249,7 @@ export function DataTable<T>({
       )}
 
       <div className="tw-table-wrap">
-        <table className="tw-table tw-table-sticky">
+        <table className={`tw-table tw-table-sticky tw-density-${density}`}>
           <thead>
             <tr>
               {selectable && (
@@ -244,7 +263,11 @@ export function DataTable<T>({
                 </th>
               )}
               {visibleColumns.map((col) => (
-                <th key={col.key} className={col.align === 'right' ? 'num' : undefined}>
+                <th
+                  key={col.key}
+                  className={col.align === 'right' ? 'num' : undefined}
+                  style={col.minWidth ? { minWidth: col.minWidth } : undefined}
+                >
                   {col.sortValue ? (
                     <button
                       type="button"

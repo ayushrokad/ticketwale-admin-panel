@@ -482,10 +482,38 @@ body {
   white-space: nowrap;
 }
 .tw-cell-entity {
-  min-width: 200px;
+  min-width: 210px;
+}
+.tw-cell-primary {
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+.tw-cell-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--type-footnote-size);
+  color: var(--text-secondary);
+  margin-top: 2px;
+  white-space: nowrap;
 }
 .tw-cell-nowrap {
   white-space: nowrap;
+}
+
+/* Three DataTable Density Modes */
+.tw-table.tw-density-compact th {
+  padding: var(--space-2) var(--space-3);
+}
+.tw-table.tw-density-compact td {
+  padding: var(--space-2) var(--space-3);
+}
+.tw-table.tw-density-comfortable th {
+  padding: var(--space-3) var(--space-4);
+}
+.tw-table.tw-density-comfortable td {
+  padding: 14px var(--space-4);
 }
 
 /* Responsive Layout & Content-Aware Grids (T6 / F9) */

@@ -6,6 +6,7 @@ import { AppShell } from '../components/layout/AppShell';
 import { DataTable, type TableColumn } from '../components/ui/DataTable';
 import { KpiCard } from '../components/ui/KpiCard';
 import type { KpiValueItem } from '../types/dashboard';
+import { formatScheduleWindow } from '../utils/formatters';
 
 interface SampleRow {
   id: string;
@@ -132,5 +133,29 @@ describe('Interaction Affordance, Global Row Hover & Adaptive Workspace Sidebar'
     const expandBtn = screen.getByRole('button', { name: 'Expand sidebar' });
     expect(expandBtn).toHaveAttribute('aria-expanded', 'false');
     expect(window.localStorage.getItem('tw_sidebar_collapsed')).toBe('true');
+  });
+
+  it('formats readable IST schedules cleanly while preserving ISO tooltip metadata and DataTable density modes', () => {
+    const sched = formatScheduleWindow('2026-12-18T17:00:00Z', '2026-12-18T23:30:00Z', 'Asia/Kolkata');
+    expect(sched.dateLabel).toContain('Dec 2026');
+    expect(sched.rangeLabel).toContain('IST');
+    expect(sched.fullTimestampTitle).toContain('2026-12-18T17:00:00Z');
+
+    const { container } = render(
+      <DataTable
+        columns={[{ key: 'name', header: 'Event', minWidth: 230, render: (r) => r.name }]}
+        rows={[{ id: '1', name: 'Sunburn Arena' }]}
+        rowKey={(r) => r.id}
+        density="compact"
+        enableColumnChooser
+      />
+    );
+
+    const table = container.querySelector('table')!;
+    expect(table).toHaveClass('tw-density-compact');
+    expect(screen.getByRole('columnheader', { name: 'Event' })).toHaveStyle({ minWidth: '230px' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Table density: compact' }));
+    expect(table).toHaveClass('tw-density-comfortable');
   });
 });

@@ -240,6 +240,7 @@ export function LiveActivityPage() {
             searchPlaceholder="Search activity ref, title, actor, organization, event, or booking ref..."
             enableColumnChooser
             enablePagination
+            density="compact"
             onRowClick={setSelectedActivity}
           />
         </section>
