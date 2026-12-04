@@ -1,5 +1,7 @@
-import React, { useEffect, useId } from 'react';
+import React from 'react';
+import { Dialog } from '@base-ui/react/dialog';
 import { RotateCcw, X } from 'lucide-react';
+import { Button } from './Button';
 
 export interface FilterDrawerProps {
   open: boolean;
@@ -26,85 +28,58 @@ export function FilterDrawer({
   resetLabel = 'Reset',
   children,
 }: FilterDrawerProps) {
-  const titleId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', handleKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [onClose, open]);
-
-  if (!open) return null;
-
   return (
-    <div
-      className="overlay-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
+    <Dialog.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
       }}
     >
-      <aside
-        className="filter-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-      >
-        <div className="filter-drawer-header">
-          <div className="tw-flex-col tw-gap-1">
-            <div className="tw-flex-row tw-gap-2">
-              <h2 id={titleId} className="type-title">
-                {title}
-              </h2>
-              {activeCount > 0 ? (
-                <span className="filter-btn-count">{activeCount}</span>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="overlay-backdrop" />
+        <Dialog.Popup
+          className="filter-drawer"
+          style={{ position: 'fixed', top: 0, right: 0, zIndex: 61 }}
+        >
+          <div className="filter-drawer-header">
+            <div className="tw-flex-col tw-gap-1">
+              <div className="tw-flex-row tw-gap-2">
+                <Dialog.Title className="type-title">{title}</Dialog.Title>
+                {activeCount > 0 ? <span className="filter-btn-count">{activeCount}</span> : null}
+              </div>
+              {subtitle ? (
+                <Dialog.Description className="type-footnote" style={{ color: 'var(--text-secondary)' }}>
+                  {subtitle}
+                </Dialog.Description>
               ) : null}
             </div>
-            {subtitle ? (
-              <p className="type-footnote" style={{ color: 'var(--text-secondary)' }}>
-                {subtitle}
-              </p>
-            ) : null}
+            <Dialog.Close
+              render={
+                <Button iconOnly variant="tertiary" aria-label="Close filters" tooltip="Close">
+                  <X size={16} strokeWidth={1.5} aria-hidden="true" />
+                </Button>
+              }
+            />
           </div>
-          <button
-            type="button"
-            className="tw-btn tw-btn-icon"
-            onClick={onClose}
-            aria-label="Close filters"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
 
-        <div className="filter-drawer-body">{children}</div>
+          <div className="filter-drawer-body">{children}</div>
 
-        <div className="filter-drawer-footer">
-          <button type="button" className="tw-btn tw-btn-tertiary" onClick={onReset}>
-            <RotateCcw size={14} aria-hidden="true" />
-            <span>{resetLabel}</span>
-          </button>
-          <div className="tw-flex-row tw-gap-2">
-            <button type="button" className="tw-btn tw-btn-tertiary" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="button" className="tw-btn tw-btn-primary" onClick={onApply}>
-              {applyLabel}
-            </button>
+          <div className="filter-drawer-footer">
+            <Button variant="tertiary" onClick={onReset}>
+              <RotateCcw size={14} aria-hidden="true" />
+              <span>{resetLabel}</span>
+            </Button>
+            <div className="tw-flex-row tw-gap-2">
+              <Button variant="tertiary" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={onApply}>
+                {applyLabel}
+              </Button>
+            </div>
           </div>
-        </div>
-      </aside>
-    </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

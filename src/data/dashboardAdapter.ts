@@ -529,6 +529,10 @@ export async function fetchDashboardSnapshot(
 ): Promise<DashboardSnapshot> {
   const effectiveBase = (options?.baseUrl ?? API_CONFIG.baseUrl).trim().replace(/\/+$/, '');
   if (!effectiveBase) {
+    if (import.meta.env.DEV && !import.meta.env.VITEST) {
+      const { buildLocalPreviewDashboardSnapshot } = await import('./localPreviewDataset');
+      return buildLocalPreviewDashboardSnapshot(filters, role);
+    }
     return buildUnconfiguredSnapshot(filters, role);
   }
 

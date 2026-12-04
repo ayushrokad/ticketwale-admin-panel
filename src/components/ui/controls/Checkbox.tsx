@@ -1,4 +1,5 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
+import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox';
 import { Check, Minus } from 'lucide-react';
 
 export interface CheckboxProps {
@@ -24,36 +25,25 @@ export function Checkbox({
   ariaLabel,
   className = '',
 }: CheckboxProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (inputRef.current) {
-      inputRef.current.indeterminate = indeterminate;
-    }
-  }, [indeterminate]);
-
   return (
     <label className={`tw-checkbox-row ${disabled ? 'is-disabled' : ''} ${className}`.trim()} htmlFor={id}>
-      <input
-        ref={inputRef}
+      <BaseCheckbox.Root
         id={id}
-        type="checkbox"
-        className="tw-checkbox-native"
         checked={checked}
+        indeterminate={indeterminate}
         disabled={disabled}
         aria-label={ariaLabel}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span
+        onCheckedChange={(nextChecked) => onChange(nextChecked)}
         className={`tw-checkbox-box ${checked ? 'is-checked' : ''} ${indeterminate ? 'is-indeterminate' : ''}`.trim()}
-        aria-hidden="true"
       >
-        {indeterminate ? (
-          <Minus size={12} strokeWidth={2.5} />
-        ) : checked ? (
-          <Check size={12} strokeWidth={2.5} />
-        ) : null}
-      </span>
+        <BaseCheckbox.Indicator keepMounted={false}>
+          {indeterminate ? (
+            <Minus size={12} strokeWidth={2.5} aria-hidden="true" />
+          ) : checked ? (
+            <Check size={12} strokeWidth={2.5} aria-hidden="true" />
+          ) : null}
+        </BaseCheckbox.Indicator>
+      </BaseCheckbox.Root>
       {label || description ? (
         <span className="tw-flex-col tw-gap-1">
           {label ? <span>{label}</span> : null}

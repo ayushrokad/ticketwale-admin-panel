@@ -124,7 +124,12 @@ export function DashboardPage({
   const metricSpec = activeMetricId ? METRIC_REGISTRY[activeMetricId] : null;
 
   const orgColumns: TableColumn<OrganizationSummary>[] = [
-    { key: 'name', header: 'Organization', sortValue: (r) => r.name, render: (r) => <strong>{r.name}</strong> },
+    {
+      key: 'name',
+      header: 'Organization',
+      sortValue: (r) => r.name,
+      render: (r) => <div className="tw-cell-entity"><strong>{r.name}</strong></div>,
+    },
     {
       key: 'model',
       header: 'Default Model',
@@ -168,7 +173,7 @@ export function DashboardPage({
       header: 'Event',
       sortValue: (r) => r.eventTitle,
       render: (r) => (
-        <div>
+        <div className="tw-cell-entity">
           <div style={{ fontWeight: 500 }}>{r.eventTitle}</div>
           <div className="type-footnote">{r.organizerName} · {r.city}</div>
         </div>
@@ -586,7 +591,7 @@ export function DashboardPage({
               chartView={
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
                   <RankedComparisonBars
-                    items={snapshot.inventorySummary.events.map((e) => ({
+                    items={snapshot.inventorySummary.events.slice(0, 5).map((e) => ({
                       label: e.eventTitle,
                       secondaryLabel: `Cap ${formatNumber(e.capacity)} · Free ${formatNumber(e.free)}`,
                       value: e.available < 0 ? e.available : e.sold,
@@ -635,8 +640,8 @@ export function DashboardPage({
             />
           </section>
 
-          {/* Row 5: Top Organizations & Top Events */}
-          <section className="grid-split-2" aria-label="Organization and event rankings">
+          {/* Row 5: Top Organizations & Top Events (Full-width tables for zero cramped wrapping) */}
+          <section className="grid-split-12" aria-label="Organization and event rankings">
             <article className="tw-card">
               <div className="kpi-card-top">
                 <h3 className="type-headline">Top Organizations</h3>

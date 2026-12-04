@@ -215,8 +215,8 @@ describe('Compact Filter UX, Right FilterDrawer & Custom Controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
     expect(onMultiChange).toHaveBeenCalledWith(['music', 'sports']);
 
-    const cb = screen.getByLabelText('Partial rows') as HTMLInputElement;
-    expect(cb.indeterminate).toBe(true);
+    const cb = screen.getByRole('checkbox', { name: 'Partial rows' });
+    expect(cb).toHaveAttribute('aria-checked', 'mixed');
 
     fireEvent.click(screen.getByRole('radio', { name: 'Organizer' }));
     expect(onRadioChange).toHaveBeenCalledWith('organizer');

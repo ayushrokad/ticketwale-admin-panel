@@ -33,6 +33,13 @@ export async function fetchApiResource<T>(
   const ts = stampNow();
 
   if (!baseUrl) {
+    if (import.meta.env.DEV && !import.meta.env.VITEST) {
+      const { getLocalPreviewResource } = await import('../data/localPreviewDataset');
+      const previewData = getLocalPreviewResource<T>(path, params);
+      if (previewData !== null) {
+        return { status: 'ready', data: previewData, lastUpdated: ts };
+      }
+    }
     return { status: 'unavailable', reason: unavailableMessage, lastUpdated: ts };
   }
 

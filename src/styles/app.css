@@ -399,7 +399,7 @@
   font-family: inherit;
 }
 
-/* Dashboard Grids */
+/* Dashboard Grids — Content-Aware Independent Heights (align-items: start) */
 .kpi-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -410,13 +410,31 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  align-items: stretch;
+  align-items: start;
+}
+.grid-split-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
 }
 .grid-split-8-4 {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: stretch;
+  align-items: start;
+}
+.grid-split-7-5 {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.grid-split-12 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
 }
 .metric-strip-grid {
   display: grid;
@@ -432,13 +450,16 @@
   .kpi-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .grid-split-8-4 {
+  .grid-split-8-4,
+  .grid-split-7-5,
+  .grid-split-3 {
     grid-template-columns: 1fr;
   }
 }
 @media (max-width: 720px) {
   .kpi-grid-4,
-  .grid-split-2 {
+  .grid-split-2,
+  .grid-split-3 {
     grid-template-columns: 1fr;
   }
 }

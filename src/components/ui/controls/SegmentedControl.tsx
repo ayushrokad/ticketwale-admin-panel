@@ -1,3 +1,5 @@
+import { Tabs } from '@base-ui/react/tabs';
+
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
@@ -21,26 +23,32 @@ export function SegmentedControl<T extends string>({
   className = '',
 }: SegmentedControlProps<T>) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className={`tw-ctrl-segmented ${className}`.trim()}>
-      {options.map((option) => {
-        const active = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            disabled={option.disabled}
-            onClick={() => onChange(option.value)}
-            className={`tw-ctrl-seg-btn ${active ? 'is-active' : ''}`.trim()}
-          >
-            <span>{option.label}</span>
-            {option.count !== undefined ? (
-              <span className="tw-ctrl-count-badge">{option.count}</span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
+    <Tabs.Root
+      value={value}
+      onValueChange={(next) => {
+        if (typeof next === 'string') {
+          onChange(next as T);
+        }
+      }}
+    >
+      <Tabs.List aria-label={ariaLabel} className={`tw-ctrl-segmented ${className}`.trim()}>
+        {options.map((option) => {
+          const active = option.value === value;
+          return (
+            <Tabs.Tab
+              key={option.value}
+              value={option.value}
+              disabled={option.disabled}
+              className={`tw-ctrl-seg-btn ${active ? 'is-active' : ''}`.trim()}
+            >
+              <span>{option.label}</span>
+              {option.count !== undefined ? (
+                <span className="tw-ctrl-count-badge">{option.count}</span>
+              ) : null}
+            </Tabs.Tab>
+          );
+        })}
+      </Tabs.List>
+    </Tabs.Root>
   );
 }

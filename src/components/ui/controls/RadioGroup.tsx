@@ -1,3 +1,6 @@
+import { Radio } from '@base-ui/react/radio';
+import { RadioGroup as BaseRadioGroup } from '@base-ui/react/radio-group';
+
 export interface RadioOption<T extends string> {
   value: T;
   label: string;
@@ -25,27 +28,29 @@ export function RadioGroup<T extends string>({
   className = '',
 }: RadioGroupProps<T>) {
   return (
-    <div
+    <BaseRadioGroup
       id={id}
-      role="radiogroup"
+      value={value}
       aria-label={ariaLabel}
+      onValueChange={(next) => {
+        if (typeof next === 'string') {
+          onChange(next as T);
+        }
+      }}
       className={`tw-radio-group ${orientation === 'horizontal' ? 'is-horizontal' : ''} ${className}`.trim()}
     >
       {options.map((opt) => {
         const selected = opt.value === value;
         return (
-          <button
+          <Radio.Root
             key={opt.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
+            value={opt.value}
             disabled={opt.disabled}
-            onClick={() => onChange(opt.value)}
             className={`tw-radio-option ${selected ? 'is-selected' : ''} ${opt.disabled ? 'is-disabled' : ''}`.trim()}
             style={{ textAlign: 'left', fontFamily: 'inherit', color: 'var(--text-primary)' }}
           >
             <span className="tw-radio-circle" aria-hidden="true">
-              {selected ? <span className="tw-radio-dot" /> : null}
+              <Radio.Indicator className="tw-radio-dot" />
             </span>
             <span className="tw-flex-col tw-gap-1">
               <span className="type-callout">{opt.label}</span>
@@ -55,9 +60,9 @@ export function RadioGroup<T extends string>({
                 </span>
               ) : null}
             </span>
-          </button>
+          </Radio.Root>
         );
       })}
-    </div>
+    </BaseRadioGroup>
   );
 }

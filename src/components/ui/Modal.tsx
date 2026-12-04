@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Dialog } from '@base-ui/react/dialog';
 import { Clock, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { MASTER_NAVIGATION } from '../../auth/permissions';
@@ -186,39 +187,50 @@ export function CommandPaletteModal({
     }
   }
 
-  if (!open) return null;
-
   let flatCursor = -1;
 
   return (
-    <div
-      className="overlay-backdrop centered"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Global search"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+    <Dialog.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
       }}
     >
-      <div className="modal-panel surface-raised">
-        <div className="modal-panel-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <SearchField
-                autoFocus
-                loading={searching}
-                value={query}
-                onChange={setQuery}
-                onKeyDown={handleSearchKeyDown}
-                placeholder="Search organizations, events, customers, bookings, tickets, alerts…"
-                ariaLabel="Global search input"
+      <Dialog.Portal>
+        <Dialog.Backdrop className="overlay-backdrop" />
+        <Dialog.Popup
+          aria-label="Global search"
+          className="modal-panel surface-raised"
+          style={{
+            position: 'fixed',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            zIndex: 61,
+          }}
+        >
+          <div className="modal-panel-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <SearchField
+                  autoFocus
+                  loading={searching}
+                  value={query}
+                  onChange={setQuery}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder="Search organizations, events, customers, bookings, tickets, alerts…"
+                  ariaLabel="Global search input"
+                />
+              </div>
+              <Dialog.Close
+                render={
+                  <Button iconOnly variant="tertiary" aria-label="Close search" tooltip="Close">
+                    <X size={16} strokeWidth={1.5} aria-hidden="true" />
+                  </Button>
+                }
               />
             </div>
-            <Button iconOnly variant="tertiary" aria-label="Close search" tooltip="Close" onClick={onClose}>
-              <X size={16} strokeWidth={1.5} aria-hidden="true" />
-            </Button>
           </div>
-        </div>
 
         <div className="modal-panel-body">
           {!query && recentQueries.length > 0 && (
@@ -307,7 +319,8 @@ export function CommandPaletteModal({
             </div>
           )}
         </div>
-      </div>
-    </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

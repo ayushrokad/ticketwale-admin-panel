@@ -13,12 +13,14 @@
     "deploy:production": "npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@fontsource-variable/google-sans-flex": "^5.2.0",
     "@fontsource/jetbrains-mono": "^5.2.0",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "react-router-dom": "^7.5.0"
+    "react-router-dom": "^7.5.0",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",

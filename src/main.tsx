@@ -8,11 +8,7 @@ import '../design-system/components.css';
 import './styles/app.css';
 import { App } from './App';
 
-const params = new URLSearchParams(window.location.search);
-document.documentElement.setAttribute('data-theme', params.get('theme') === 'dark' ? 'dark' : 'light');
-if (params.get('contrast') === 'more') {
-  document.documentElement.setAttribute('data-contrast', 'more');
-}
+document.documentElement.setAttribute('data-theme', 'light');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Switch as BaseSwitch } from '@base-ui/react/switch';
 
 export interface SwitchProps {
   id?: string;
@@ -22,14 +23,12 @@ export function Switch({
   className = '',
 }: SwitchProps) {
   return (
-    <button
+    <BaseSwitch.Root
       id={id}
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
+      checked={checked}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
+      aria-label={ariaLabel ?? (typeof label === 'string' ? label : undefined)}
+      onCheckedChange={(nextChecked) => onChange(nextChecked)}
       className={`tw-switch-btn ${className}`.trim()}
     >
       {label || description ? (
@@ -43,8 +42,8 @@ export function Switch({
         </span>
       ) : null}
       <span className={`tw-switch-track ${checked ? 'is-on' : ''}`.trim()} aria-hidden="true">
-        <span className="tw-switch-thumb" />
+        <BaseSwitch.Thumb className="tw-switch-thumb" />
       </span>
-    </button>
+    </BaseSwitch.Root>
   );
 }

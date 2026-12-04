@@ -400,15 +400,24 @@ body {
   padding: var(--space-3);
   border-bottom: 1px solid var(--separator);
   color: var(--text-primary);
+  vertical-align: middle;
 }
 .tw-table tbody tr:last-child td {
   border-bottom: none;
 }
-.tw-table .num {
+.tw-table .num,
+.tw-table td.num {
   text-align: right;
+  white-space: nowrap;
+}
+.tw-cell-entity {
+  min-width: 200px;
+}
+.tw-cell-nowrap {
+  white-space: nowrap;
 }
 
-/* Responsive Layout & Equal-Height Grids (T6 / F9) */
+/* Responsive Layout & Content-Aware Grids (T6 / F9) */
 .tw-container {
   width: 100%;
   max-width: 1480px;
@@ -423,7 +432,7 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  align-items: stretch;
+  align-items: start;
 }
 .tw-grid-auto-4 {
   display: grid;

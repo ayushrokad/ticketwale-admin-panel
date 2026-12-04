@@ -58,6 +58,10 @@ export function Topbar({ onOpenMobileNav, onOpenSearch }: TopbarProps) {
         </div>
 
         <div className="topbar-right">
+          {import.meta.env.DEV && !import.meta.env.VITE_API_BASE_URL && (
+            <StatusBadge tone="info" label="Sample Data" />
+          )}
+
           {can('alerts') && (
             <Button iconOnly variant="tertiary" aria-label="Open Alerts Center" tooltip="Alerts Center" onClick={() => navigate('/alerts')}>
               <ShieldAlert size={18} strokeWidth={1.5} aria-hidden="true" />
