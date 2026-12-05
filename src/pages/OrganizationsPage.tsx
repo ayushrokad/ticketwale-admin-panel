@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Download, Eye, Settings2 } from 'lucide-react';
+import { ArrowLeft, Download, Eye, Settings2, ShieldCheck } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { canViewFinancialAmounts } from '../auth/permissions';
 import { useAuth } from '../auth/AuthContext';
@@ -11,6 +11,7 @@ import { FormField } from '../components/ui/FormField';
 import { RadioGroup, TextField } from '../components/ui/controls';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SubNavTabs, type SubNavTabItem } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
@@ -30,12 +31,23 @@ interface OrganizationsApiResponse {
   summary?: {
     total?: number | null;
     active?: number | null;
-    newlyRegistered?: number | null;
-    withActiveEvents?: number | null;
     withoutEvents?: number | null;
     suspended?: number | null;
   };
   items: OrganizationRecord[];
+}
+
+interface OrgTeamMemberRow {
+  memberId: string;
+  name: string;
+  role: string;
+  email: string;
+  phoneMasked: string;
+  status: string;
+  invitationStatus?: string;
+  scope?: string;
+  assignedEvents: number;
+  createdDate: string;
 }
 
 type OrgDetailTab = 'overview' | 'events' | 'financials' | 'team' | 'bookings' | 'activity' | 'configuration';
@@ -69,6 +81,7 @@ export function OrganizationsPage() {
   const [editForm, setEditForm] = useState({ contactPerson: '', email: '', collectionModel: 'platform' as 'platform' | 'organizer' });
   const [formError, setFormError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [selectedTeamMember, setSelectedTeamMember] = useState<OrgTeamMemberRow | null>(null);
 
   useEffect(() => {
     setSelectedOrgRef(orgId ?? null);
@@ -121,11 +134,13 @@ export function OrganizationsPage() {
     [items, selectedOrgRef]
   );
 
+  const hasActiveFilter = Boolean(search.trim() || Object.values(filterVals).some(Boolean));
+
   const kpis: SimpleKpiMetric[] = useMemo(() => {
-    const sum = res.data?.summary;
+    const sum = hasActiveFilter ? undefined : res.data?.summary;
     const isErr = res.status === 'error';
     const isOk = res.status === 'ready';
-    const d = isOk ? deriveOrganizationSummary(items) : null;
+    const d = isOk ? deriveOrganizationSummary(hasActiveFilter ? filteredItems : items) : null;
     const pick = (explicit: number | null | undefined, derived: number | null | undefined) =>
       explicit !== undefined && explicit !== null ? explicit : derived;
     const st = (v: number | null | undefined): SimpleKpiMetric['status'] =>
@@ -134,20 +149,44 @@ export function OrganizationsPage() {
 
     const total = pick(sum?.total, d?.total);
     const active = pick(sum?.active, d?.active);
-    const newlyRegistered = pick(sum?.newlyRegistered, d?.newlyRegistered);
-    const withActive = pick(sum?.withActiveEvents, d?.withActiveEvents);
     const withoutEvents = pick(sum?.withoutEvents, d?.withoutEvents);
     const suspended = pick(sum?.suspended, d?.suspended);
 
     return [
-      { id: 'total', label: 'Total Organizations', value: fmt(total), status: st(total) },
-      { id: 'active', label: 'Active Organizations', value: fmt(active), status: st(active) },
-      { id: 'new', label: 'Newly Registered', value: fmt(newlyRegistered), status: st(newlyRegistered) },
-      { id: 'with_events', label: 'With Active Events', value: fmt(withActive), status: st(withActive) },
-      { id: 'no_events', label: 'Without Events', value: fmt(withoutEvents), status: st(withoutEvents) },
-      { id: 'suspended', label: 'Suspended Organizations', value: fmt(suspended), status: st(suspended) },
+      {
+        id: 'total',
+        label: 'Total Organizers',
+        value: fmt(total),
+        sublabel: 'Distinct registered organizers',
+        tooltip: 'Distinct registered organizer accounts in the current dataset.',
+        status: st(total),
+      },
+      {
+        id: 'active',
+        label: 'Active Organizers',
+        value: fmt(active),
+        sublabel: 'Active with ≥1 event',
+        tooltip: 'Distinct organizers with Active status and at least 1 event created (mutually exclusive from Organizers Without Events and Suspended Organizers).',
+        status: st(active),
+      },
+      {
+        id: 'no_events',
+        label: 'Organizers Without Events',
+        value: fmt(withoutEvents),
+        sublabel: 'Non-suspended · 0 events',
+        tooltip: 'Distinct non-suspended organizers that have not created any events yet.',
+        status: st(withoutEvents),
+      },
+      {
+        id: 'suspended',
+        label: 'Suspended Organizers',
+        value: fmt(suspended),
+        sublabel: 'Account status suspended',
+        tooltip: 'Distinct organizers whose account status is Suspended.',
+        status: st(suspended),
+      },
     ];
-  }, [items, res.data, res.status]);
+  }, [filteredItems, hasActiveFilter, items, res.data, res.status]);
 
   const orgEventsRes = useAsyncResource<{ items: Array<{ eventRef: string; title: string; date: string; venue: string; city: string; status: string; capacity: number; sold: number; available: number; sellThroughPct: number | null }> }>(
     selectedOrg ? `/api/super-admin/organizations/${selectedOrg.orgRef}/events` : '',
@@ -156,7 +195,7 @@ export function OrganizationsPage() {
     { items: [] }
   );
 
-  const orgTeamRes = useAsyncResource<{ items: Array<{ memberId: string; name: string; role: string; email: string; phoneMasked: string; status: string; assignedEvents: number; createdDate: string }> }>(
+  const orgTeamRes = useAsyncResource<{ items: OrgTeamMemberRow[] }>(
     selectedOrg ? `/api/super-admin/organizations/${selectedOrg.orgRef}/team` : '',
     {},
     'Organization member directory not connected.',
@@ -397,9 +436,11 @@ export function OrganizationsPage() {
               <section className="tw-card">
                 <h2 className="type-headline">Organization Events</h2>
                 <DataTable
+                  viewId="organizations.detail.events"
+                  cardColumns={2}
                   columns={[
-                    { key: 'title', header: 'Event', render: (r) => <strong>{r.title}</strong> },
-                    { key: 'date', header: 'Date', render: (r) => r.date || '—' },
+                    { key: 'title', header: 'Event', sortValue: (r) => r.title, render: (r) => <strong>{r.title}</strong> },
+                    { key: 'date', header: 'Date', sortValue: (r) => r.date, render: (r) => r.date || '—' },
                     { key: 'venue', header: 'Venue', render: (r) => `${r.venue}, ${r.city}` },
                     { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} /> },
                     { key: 'cap', header: 'Cap / Sold / Avail', align: 'right', render: (r) => `${formatNumber(r.capacity)} / ${formatNumber(r.sold)} / ${r.available}` },
@@ -413,6 +454,26 @@ export function OrganizationsPage() {
                   onRetry={() => void orgEventsRes.reload()}
                   enablePagination
                   onRowClick={(r) => navigate(`/events/${r.eventRef}`)}
+                  renderCard={(r) => (
+                    <RecordCard
+                      title={r.title}
+                      subtitle={`${r.venue}, ${r.city}`}
+                      badges={<StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} />}
+                      fields={[
+                        { label: 'Event Date', value: r.date || '—', tabular: true },
+                        { label: 'Sell-Through', value: r.sellThroughPct !== null ? `${r.sellThroughPct}%` : '—', tabular: true },
+                        { label: 'Capacity / Sold / Avail', value: `${formatNumber(r.capacity)} / ${formatNumber(r.sold)} / ${formatNumber(r.available)}`, tabular: true, fullWidth: true },
+                      ]}
+                      footerMeta={r.eventRef}
+                      onClick={() => navigate(`/events/${r.eventRef}`)}
+                      actions={
+                        <Button size="sm" variant="tertiary" onClick={() => navigate(`/events/${r.eventRef}`)}>
+                          <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                          <span>Open Event</span>
+                        </Button>
+                      }
+                    />
+                  )}
                 />
               </section>
             )}
@@ -433,39 +494,182 @@ export function OrganizationsPage() {
               </section>
             )}
 
-            {detailTab === 'team' && (
-              <section className="tw-card">
-                <h2 className="type-headline">Organizer Team Members (Admin / Sub Admin / Gate Staff)</h2>
-                <DataTable
-                  columns={[
-                    { key: 'name', header: 'Member', render: (r) => <strong>{r.name}</strong> },
-                    { key: 'role', header: 'Product Role', render: (r) => <StatusBadge tone="info" label={r.role} /> },
-                    { key: 'email', header: 'Email', render: (r) => r.email },
-                    { key: 'phone', header: 'Phone', render: (r) => r.phoneMasked },
-                    { key: 'ev', header: 'Assigned Events', align: 'right', render: (r) => formatNumber(r.assignedEvents) },
-                    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'team')} label={r.status} /> },
-                    { key: 'dt', header: 'Created', render: (r) => r.createdDate },
-                  ]}
-                  rows={orgTeamRes.data?.items ?? []}
-                  rowKey={(r) => r.memberId}
-                  status={orgTeamRes.status}
-                  unavailableReason={orgTeamRes.unavailableReason}
-                  errorMessage={orgTeamRes.errorMessage}
-                  onRetry={() => void orgTeamRes.reload()}
-                />
-              </section>
-            )}
+            {detailTab === 'team' && (() => {
+              const teamMembers = orgTeamRes.data?.items ?? [];
+              const roleCounts = {
+                Admin: teamMembers.filter((m) => m.role === 'Admin').length,
+                'Sub Admin': teamMembers.filter((m) => m.role === 'Sub Admin').length,
+                'Gate Staff': teamMembers.filter((m) => m.role === 'Gate Staff').length,
+              };
+              const roleTone = (role: string) =>
+                role === 'Admin' ? 'info' : role === 'Sub Admin' ? 'warning' : 'neutral';
+
+              return (
+                <div className="tab-content-stack">
+                  <section className="tw-card" aria-label="Member Roles">
+                    <div className="kpi-card-top">
+                      <div>
+                        <h2 className="type-headline">Member Roles</h2>
+                        <p className="type-footnote" style={{ marginTop: 2 }}>
+                          Organization-level access for {selectedOrg.name}. Strictly separate from internal Ticketwale platform Super Admin permissions.
+                        </p>
+                      </div>
+                      <span className="type-footnote" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+                        <ShieldCheck size={14} strokeWidth={1.5} aria-hidden="true" />
+                        Org-scoped roles only
+                      </span>
+                    </div>
+
+                    <div className="org-role-summary-grid">
+                      <div className="mini-stat">
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)' }}>
+                          <StatusBadge tone="info" label="Admin" />
+                          <strong className="type-title tabular">{formatNumber(roleCounts.Admin)}</strong>
+                        </div>
+                        <span className="type-footnote">
+                          Primary organization account owner; manages organization events, inventory, and team members.
+                        </span>
+                      </div>
+                      <div className="mini-stat">
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)' }}>
+                          <StatusBadge tone="warning" label="Sub Admin" />
+                          <strong className="type-title tabular">{formatNumber(roleCounts['Sub Admin'])}</strong>
+                        </div>
+                        <span className="type-footnote">
+                          Delegated operations coordinator for assigned events, ticket categories, and booking oversight.
+                        </span>
+                      </div>
+                      <div className="mini-stat">
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)' }}>
+                          <StatusBadge tone="neutral" label="Gate Staff" />
+                          <strong className="type-title tabular">{formatNumber(roleCounts['Gate Staff'])}</strong>
+                        </div>
+                        <span className="type-footnote">
+                          Event entry validation operator assigned to specific events and venue gates.
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="tw-card">
+                    <h2 className="type-headline">Organization Team Members</h2>
+                    <DataTable
+                      viewId="organizations.detail.team"
+                      cardColumns={2}
+                      columns={[
+                        {
+                          key: 'name',
+                          header: 'Member',
+                          sortValue: (r) => r.name,
+                          render: (r) => (
+                            <div>
+                              <strong>{r.name}</strong>
+                              <div className="type-footnote mono">{r.memberId}</div>
+                            </div>
+                          ),
+                        },
+                        { key: 'role', header: 'Organization Role', sortValue: (r) => r.role, render: (r) => <StatusBadge tone={roleTone(r.role)} label={r.role} /> },
+                        {
+                          key: 'contact',
+                          header: 'Email / Contact',
+                          render: (r) => (
+                            <div>
+                              <div>{r.email}</div>
+                              <div className="type-footnote tabular">{r.phoneMasked}</div>
+                            </div>
+                          ),
+                        },
+                        {
+                          key: 'scope',
+                          header: 'Assigned Events / Scope',
+                          render: (r) => r.scope ?? `${formatNumber(r.assignedEvents)} assigned event(s)`,
+                        },
+                        {
+                          key: 'inv',
+                          header: 'Invitation',
+                          render: (r) => (
+                            <StatusBadge
+                              tone={resolveStatusTone(r.invitationStatus ?? (r.status === 'Pending Invitation' ? 'Pending' : 'Accepted'), 'team')}
+                              label={r.invitationStatus ?? (r.status === 'Pending Invitation' ? 'Pending' : 'Accepted')}
+                            />
+                          ),
+                        },
+                        { key: 'st', header: 'Account Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'team')} label={r.status} /> },
+                        { key: 'dt', header: 'Date Added', sortValue: (r) => r.createdDate, render: (r) => r.createdDate },
+                        {
+                          key: 'act',
+                          header: 'Actions',
+                          render: (r) => (
+                            <Button
+                              size="sm"
+                              variant="tertiary"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedTeamMember(r);
+                              }}
+                            >
+                              <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                              <span>Inspect</span>
+                            </Button>
+                          ),
+                        },
+                      ]}
+                      rows={teamMembers}
+                      rowKey={(r) => r.memberId}
+                      status={orgTeamRes.status}
+                      unavailableReason={orgTeamRes.unavailableReason}
+                      errorMessage={orgTeamRes.errorMessage}
+                      onRetry={() => void orgTeamRes.reload()}
+                      onRowClick={setSelectedTeamMember}
+                      renderCard={(r) => {
+                        const inviteLabel =
+                          r.invitationStatus ?? (r.status === 'Pending Invitation' ? 'Pending' : 'Accepted');
+                        return (
+                          <RecordCard
+                            title={r.name}
+                            subtitle={r.memberId}
+                            badges={
+                              <>
+                                <StatusBadge tone={roleTone(r.role)} label={r.role} />
+                                <StatusBadge tone={resolveStatusTone(r.status, 'team')} label={r.status} />
+                              </>
+                            }
+                            fields={[
+                              { label: 'Email', value: r.email },
+                              { label: 'Contact', value: r.phoneMasked, tabular: true },
+                              { label: 'Assigned Scope', value: r.scope ?? `${formatNumber(r.assignedEvents)} event(s)`, fullWidth: true },
+                              { label: 'Invitation Status', value: <StatusBadge tone={resolveStatusTone(inviteLabel, 'team')} label={inviteLabel} /> },
+                              { label: 'Date Added', value: r.createdDate, tabular: true },
+                            ]}
+                            footerMeta={`${formatNumber(r.assignedEvents)} assigned event(s)`}
+                            onClick={() => setSelectedTeamMember(r)}
+                            actions={
+                              <Button size="sm" variant="tertiary" onClick={() => setSelectedTeamMember(r)}>
+                                <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                                <span>Inspect</span>
+                              </Button>
+                            }
+                          />
+                        );
+                      }}
+                    />
+                  </section>
+                </div>
+              );
+            })()}
 
             {detailTab === 'bookings' && (
               <section className="tw-card">
                 <h2 className="type-headline">Organization Bookings</h2>
                 <DataTable
+                  viewId="organizations.detail.bookings"
+                  cardColumns={2}
                   columns={[
-                    { key: 'ref', header: 'Booking Ref', render: (r) => <span className="mono">{r.bookingRef}</span> },
+                    { key: 'ref', header: 'Booking Ref', sortValue: (r) => r.bookingRef, render: (r) => <span className="mono">{r.bookingRef}</span> },
                     { key: 'cust', header: 'Customer', render: (r) => r.customerMasked },
                     { key: 'evt', header: 'Event', render: (r) => r.eventTitle },
-                    { key: 'qty', header: 'Qty', align: 'right', render: (r) => formatNumber(r.qty) },
-                    { key: 'amt', header: 'Amount', align: 'right', render: (r) => (canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••') },
+                    { key: 'qty', header: 'Qty', align: 'right', sortValue: (r) => r.qty, render: (r) => formatNumber(r.qty) },
+                    { key: 'amt', header: 'Amount', align: 'right', sortValue: (r) => r.amount, render: (r) => (canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••') },
                     { key: 'pay', header: 'Payment', render: (r) => <StatusBadge tone={resolveStatusTone(r.paymentStatus, 'payment')} label={r.paymentStatus} /> },
                     { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.bookingStatus, 'booking')} label={r.bookingStatus} /> },
                   ]}
@@ -474,6 +678,31 @@ export function OrganizationsPage() {
                   status={orgBookingsRes.status}
                   unavailableReason={orgBookingsRes.unavailableReason}
                   onRowClick={(r) => navigate(`/bookings/${r.bookingRef}`)}
+                  renderCard={(r) => (
+                    <RecordCard
+                      title={r.bookingRef}
+                      subtitle={r.eventTitle}
+                      badges={
+                        <>
+                          <StatusBadge tone={resolveStatusTone(r.paymentStatus, 'payment')} label={r.paymentStatus} />
+                          <StatusBadge tone={resolveStatusTone(r.bookingStatus, 'booking')} label={r.bookingStatus} />
+                        </>
+                      }
+                      fields={[
+                        { label: 'Customer', value: r.customerMasked },
+                        { label: 'Tickets', value: formatNumber(r.qty), tabular: true },
+                        { label: 'Amount', value: canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••', tabular: true },
+                        { label: 'Booking Date', value: r.date, tabular: true },
+                      ]}
+                      onClick={() => navigate(`/bookings/${r.bookingRef}`)}
+                      actions={
+                        <Button size="sm" variant="tertiary" onClick={() => navigate(`/bookings/${r.bookingRef}`)}>
+                          <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                          <span>Details</span>
+                        </Button>
+                      }
+                    />
+                  )}
                 />
               </section>
             )}
@@ -549,6 +778,29 @@ export function OrganizationsPage() {
           onConfirm={() => void confirmUpdateOrg()}
           onCancel={() => setConfirmOpen(false)}
         />
+
+        <DetailDrawer
+          open={Boolean(selectedTeamMember)}
+          title={selectedTeamMember?.name ?? 'Team Member'}
+          subtitle={selectedTeamMember ? `${selectedOrg?.name ?? selectedOrgRef} · Organization Member` : undefined}
+          onClose={() => setSelectedTeamMember(null)}
+        >
+          {selectedTeamMember && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+              <div className="mini-stat"><span className="type-footnote">Member Reference</span><strong className="mono">{selectedTeamMember.memberId}</strong></div>
+              <div className="mini-stat"><span className="type-footnote">Organization Role</span><StatusBadge tone={selectedTeamMember.role === 'Admin' ? 'info' : selectedTeamMember.role === 'Sub Admin' ? 'warning' : 'neutral'} label={selectedTeamMember.role} /></div>
+              <div className="mini-stat"><span className="type-footnote">Email</span><strong>{selectedTeamMember.email}</strong></div>
+              <div className="mini-stat"><span className="type-footnote">Masked Contact</span><strong className="tabular">{selectedTeamMember.phoneMasked}</strong></div>
+              <div className="mini-stat"><span className="type-footnote">Assigned Events / Scope</span><strong>{selectedTeamMember.scope ?? `${formatNumber(selectedTeamMember.assignedEvents)} event(s)`}</strong></div>
+              <div className="mini-stat"><span className="type-footnote">Invitation Status</span><strong>{selectedTeamMember.invitationStatus ?? (selectedTeamMember.status === 'Pending Invitation' ? 'Pending' : 'Accepted')}</strong></div>
+              <div className="mini-stat"><span className="type-footnote">Account Status</span><StatusBadge tone={resolveStatusTone(selectedTeamMember.status, 'team')} label={selectedTeamMember.status} /></div>
+              <div className="mini-stat"><span className="type-footnote">Date Added</span><strong className="tabular">{selectedTeamMember.createdDate}</strong></div>
+              <div className="tw-recessed type-footnote">
+                Organization-level member permissions are scoped exclusively to {selectedOrg?.name ?? 'this organizer'} and never grant internal Ticketwale Super Admin access.
+              </div>
+            </div>
+          )}
+        </DetailDrawer>
       </div>
     );
   }
@@ -582,6 +834,8 @@ export function OrganizationsPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="organizations.list"
+          cardColumns={2}
           columns={columns}
           rows={filteredItems}
           rowKey={(r) => r.orgRef}
@@ -600,6 +854,47 @@ export function OrganizationsPage() {
           enablePagination
           onExport={canExport ? handleExport : undefined}
           onRowClick={(r) => navigate(`/organizations/${r.orgRef}`)}
+          renderCard={(r) => (
+            <RecordCard
+              title={r.name}
+              subtitle={`${r.orgRef} · ${r.city}, ${r.state}, ${r.country}`}
+              leading={
+                <div className="tw-avatar" aria-hidden="true">
+                  {r.name.slice(0, 2).toUpperCase()}
+                </div>
+              }
+              badges={
+                <>
+                  <StatusBadge
+                    tone={resolveStatusTone(r.collectionModel, 'collectionModel')}
+                    label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'}
+                  />
+                  <StatusBadge
+                    tone={resolveStatusTone(r.accountStatus, 'organization')}
+                    label={r.accountStatus}
+                  />
+                </>
+              }
+              fields={[
+                { label: 'Contact Person', value: r.contactPerson },
+                { label: 'Email', value: r.email },
+                { label: 'Phone', value: r.phoneMasked, tabular: true },
+                { label: 'Total / Active Events', value: `${formatNumber(r.totalEvents)} / ${formatNumber(r.activeEvents)}`, tabular: true },
+                { label: 'Bookings', value: formatNumber(r.totalBookings), tabular: true },
+                { label: 'Tickets Sold', value: formatNumber(r.ticketsSold), tabular: true },
+                { label: 'GMV', value: !canSeeMoney ? '••••' : r.gmv !== null ? formatCurrency(r.gmv, r.currency, true) : '—', tabular: true },
+                { label: 'Registered', value: r.registrationDate.slice(0, 10), tabular: true },
+              ]}
+              footerMeta={`Config: ${r.financialConfigStatus}`}
+              onClick={() => navigate(`/organizations/${r.orgRef}`)}
+              actions={
+                <Button size="sm" variant="tertiary" onClick={() => navigate(`/organizations/${r.orgRef}`)}>
+                  <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>View</span>
+                </Button>
+              }
+            />
+          )}
         />
       </section>
     </div>

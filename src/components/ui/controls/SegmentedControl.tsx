@@ -1,8 +1,10 @@
+import type React from 'react';
 import { Tabs } from '@base-ui/react/tabs';
 
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  icon?: React.ReactNode;
   count?: number | string;
   disabled?: boolean;
 }
@@ -41,6 +43,7 @@ export function SegmentedControl<T extends string>({
               disabled={option.disabled}
               className={`tw-ctrl-seg-btn ${active ? 'is-active' : ''}`.trim()}
             >
+              {option.icon}
               <span>{option.label}</span>
               {option.count !== undefined ? (
                 <span className="tw-ctrl-count-badge">{option.count}</span>

@@ -1,21 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  AlertCircle,
-  ArrowRight,
-  Download,
-  RefreshCw,
-  ServerOff,
-} from 'lucide-react';
+import { AlertCircle, ArrowRight, Download, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { canViewFinancialAmounts, MASTER_NAVIGATION } from '../auth/permissions';
+import { canViewFinancialAmounts } from '../auth/permissions';
 import { useAuth } from '../auth/AuthContext';
-import { BookingStatusBarChart } from '../charts/BookingStatusBarChart';
-import { MultiLineFinancialChart } from '../charts/MultiLineFinancialChart';
-import { RankedComparisonBars } from '../charts/RankedComparisonBars';
+import { PlatformTrendChart, type TrendMetricKey } from '../charts/PlatformTrendChart';
 import { Breadcrumbs } from '../components/layout/Breadcrumbs';
 import { Button } from '../components/ui/Button';
 import { ChartCard } from '../components/ui/ChartCard';
-import { DataTable, type TableColumn } from '../components/ui/DataTable';
 import { DetailDrawer } from '../components/ui/DetailDrawer';
 import { DEFAULT_FILTERS, FilterBar } from '../components/ui/FilterBar';
 import { KpiCard } from '../components/ui/KpiCard';
@@ -28,7 +19,6 @@ import {
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SegmentedControl } from '../components/ui/controls/SegmentedControl';
 import { useToast } from '../components/ui/Toast';
-import { resolveStatusTone } from '../utils/statusTone';
 import {
   buildUnconfiguredSnapshot,
   fetchDashboardSnapshot,
@@ -37,17 +27,40 @@ import { METRIC_REGISTRY } from '../data/metricRegistry';
 import type {
   DashboardFilterState,
   DashboardSnapshot,
-  InventoryEventSummary,
-  MaskedBookingRow,
-  MaskedPayoutRow,
-  MaskedRefundRow,
-  MaskedTransactionRow,
-  OrganizationSummary,
+  KpiValueItem,
 } from '../types/dashboard';
 import { exportRowsToCsv } from '../utils/exportCsv';
-import { formatCurrency, formatNumber } from '../utils/formatters';
+import {
+  formatCurrency,
+  formatDateShort,
+  formatNumber,
+  formatTimeShort,
+} from '../utils/formatters';
 
-type SummaryTab = 'bookings' | 'transactions' | 'refunds' | 'payouts';
+const PRIMARY_KPI_ORDER = ['total_bookings', 'tickets_sold', 'active_events', 'gmv'] as const;
+const SECONDARY_KPI_ORDER = [
+  'total_organizations',
+  'active_organizations',
+  'total_customers',
+  'active_customers',
+] as const;
+
+interface AttentionItem {
+  id: string;
+  severity: 'critical' | 'warning' | 'info';
+  title: string;
+  detail: string;
+  actionLabel: string;
+  to: string;
+}
+
+function formatReadableTimestamp(raw: string): string {
+  if (!raw) return '—';
+  if (!raw.includes('T')) return raw;
+  const datePart = formatDateShort(raw).replace(/\s+\d{4}$/, '');
+  const timePart = formatTimeShort(raw);
+  return timePart ? `${datePart} · ${timePart}` : datePart;
+}
 
 export function DashboardPage({
   apiBaseUrlOverride,
@@ -64,15 +77,19 @@ export function DashboardPage({
   );
   const [loading, setLoading] = useState(false);
   const [activeMetricId, setActiveMetricId] = useState<string | null>(null);
-  const [summaryTab, setSummaryTab] = useState<SummaryTab>('bookings');
-  const [selectedRecord, setSelectedRecord] = useState<{
-    title: string;
-    subtitle: string;
-    fields: Array<[string, string]>;
-  } | null>(null);
 
   const canSeeMoney = canViewFinancialAmounts(user.role);
   const canExport = can('dashboard', 'export');
+
+  const [trendMetric, setTrendMetric] = useState<TrendMetricKey>(() =>
+    canSeeMoney ? 'gmv' : 'bookings'
+  );
+
+  useEffect(() => {
+    if (!canSeeMoney) {
+      setTrendMetric((current) => (current === 'gmv' ? 'bookings' : current));
+    }
+  }, [canSeeMoney]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -95,18 +112,92 @@ export function DashboardPage({
     const params = new URLSearchParams();
     params.set('range', filters.datePreset);
     if (filters.collectionModel !== 'all') params.set('model', filters.collectionModel);
-    if (filters.organizationId) params.set('org', filters.organizationId);
-    if (filters.eventId) params.set('event', filters.eventId);
-    if (filters.city) params.set('city', filters.city);
+    if (filters.organizationId && filters.organizationId !== 'all') params.set('org', filters.organizationId);
+    if (filters.eventId && filters.eventId !== 'all') params.set('event', filters.eventId);
+    if (filters.city && filters.city !== 'all') params.set('city', filters.city);
     return `?${params.toString()}`;
   }, [filters]);
+
+  const primaryKpis = useMemo<KpiValueItem[]>(() => {
+    const byId = new Map(snapshot.executiveKpis.map((k) => [k.id, k]));
+    return PRIMARY_KPI_ORDER.map((id) => byId.get(id)).filter(
+      (item): item is KpiValueItem => Boolean(item)
+    );
+  }, [snapshot.executiveKpis]);
+
+  const secondaryKpis = useMemo<KpiValueItem[]>(() => {
+    const byId = new Map(snapshot.executiveKpis.map((k) => [k.id, k]));
+    return SECONDARY_KPI_ORDER.map((id) => byId.get(id)).filter(
+      (item): item is KpiValueItem => Boolean(item)
+    );
+  }, [snapshot.executiveKpis]);
+
+  const attentionItems = useMemo<AttentionItem[]>(() => {
+    const list: AttentionItem[] = [];
+
+    for (const al of snapshot.alerts.rows) {
+      list.push({
+        id: al.id,
+        severity: al.severity,
+        title: al.title,
+        detail: `${al.relatedEntity} · ${formatReadableTimestamp(al.detectedAt)}`,
+        actionLabel: 'Investigate',
+        to: `/alerts/${al.id}`,
+      });
+    }
+
+    if (snapshot.inventorySummary.status === 'ready') {
+      const alreadyMentioned = new Set(list.map((i) => i.title.toLowerCase()));
+      for (const ev of snapshot.inventorySummary.events) {
+        if (ev.available < 0) {
+          list.push({
+            id: `neg-${ev.eventRef}`,
+            severity: 'critical',
+            title: `Negative inventory: ${ev.eventTitle}`,
+            detail: `${ev.available} available · ${ev.organizerName}`,
+            actionLabel: 'Inspect',
+            to: `/events/${ev.eventRef}`,
+          });
+        } else if (
+          ev.capacity > 0 &&
+          ev.available > 0 &&
+          ev.available / ev.capacity <= 0.15 &&
+          !alreadyMentioned.has(ev.eventTitle.toLowerCase())
+        ) {
+          const pctLeft = Math.round((ev.available / ev.capacity) * 100);
+          list.push({
+            id: `low-${ev.eventRef}`,
+            severity: 'warning',
+            title: `Low inventory: ${ev.eventTitle}`,
+            detail: `${formatNumber(ev.available)} left (${pctLeft}% remaining)`,
+            actionLabel: 'Review',
+            to: `/events/${ev.eventRef}`,
+          });
+        }
+      }
+    }
+
+    const severityOrder = { critical: 0, warning: 1, info: 2 };
+    return list.sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]);
+  }, [snapshot.alerts.rows, snapshot.inventorySummary.events, snapshot.inventorySummary.status]);
+
+  const topEvents = useMemo(() => {
+    return [...snapshot.inventorySummary.events]
+      .sort((a, b) => b.sold - a.sold)
+      .slice(0, 5);
+  }, [snapshot.inventorySummary.events]);
+
+  const recentActivityRows = useMemo(
+    () => snapshot.recentActivity.rows.slice(0, 5),
+    [snapshot.recentActivity.rows]
+  );
 
   function handleExportCsv() {
     if (!canExport) return;
     exportRowsToCsv(
       `ticketwale-dashboard-${filters.datePreset}.csv`,
       ['Metric', 'Value', 'Status', 'Freshness'],
-      snapshot.executiveKpis.map((k) => [
+      [...primaryKpis, ...secondaryKpis].map((k) => [
         k.label,
         k.valueDisplay ?? k.errorMessage ?? '—',
         k.status,
@@ -118,184 +209,86 @@ export function DashboardPage({
         ['Display Currency', filters.currency],
       ]
     );
-    pushToast({ tone: 'success', title: 'Dashboard snapshot exported', description: `Currency: ${filters.currency} · Range: ${filters.datePreset}` });
+    pushToast({
+      tone: 'success',
+      title: 'Dashboard snapshot exported',
+      description: `Currency: ${filters.currency} · Range: ${filters.datePreset}`,
+    });
   }
 
   const metricSpec = activeMetricId ? METRIC_REGISTRY[activeMetricId] : null;
 
-  const orgColumns: TableColumn<OrganizationSummary>[] = [
-    {
-      key: 'name',
-      header: 'Organization',
-      sortValue: (r) => r.name,
-      render: (r) => <div className="tw-cell-entity"><strong>{r.name}</strong></div>,
-    },
-    {
-      key: 'model',
-      header: 'Default Model',
-      render: (r) => (
-        <StatusBadge
-          tone={r.defaultModel === 'platform' ? 'info' : 'neutral'}
-          label={r.defaultModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'}
-        />
-      ),
-    },
-    { key: 'events', header: 'Events', align: 'right', sortValue: (r) => r.eventsCount, render: (r) => formatNumber(r.eventsCount) },
-    { key: 'bookings', header: 'Bookings', align: 'right', sortValue: (r) => r.bookingsCount, render: (r) => formatNumber(r.bookingsCount) },
-    { key: 'tickets', header: 'Tickets Sold', align: 'right', sortValue: (r) => r.ticketsSold, render: (r) => formatNumber(r.ticketsSold) },
-    {
-      key: 'gmv',
-      header: 'GMV',
-      align: 'right',
-      sortValue: (r) => r.gmv,
-      render: (r) => (canSeeMoney ? formatCurrency(r.gmv, filters.currency, true) : '••••'),
-    },
-    {
-      key: 'rev',
-      header: 'Platform Rev',
-      align: 'right',
-      render: (r) =>
-        canSeeMoney ? (
-          r.platformRevenueContribution !== null ? (
-            formatCurrency(r.platformRevenueContribution, filters.currency, true)
-          ) : (
-            <span className="type-footnote">—</span>
-          )
-        ) : (
-          '••••'
-        ),
-    },
-  ];
+  const seriesPoints = snapshot.financialSeriesState.points;
 
-  const eventColumns: TableColumn<InventoryEventSummary>[] = [
-    {
-      key: 'title',
-      header: 'Event',
-      sortValue: (r) => r.eventTitle,
-      render: (r) => (
-        <div className="tw-cell-entity">
-          <div style={{ fontWeight: 500 }}>{r.eventTitle}</div>
-          <div className="type-footnote">{r.organizerName} · {r.city}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'model',
-      header: 'Collection Model',
-      render: (r) => (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <StatusBadge
-            tone={r.collectionModel === 'platform' ? 'info' : 'neutral'}
-            label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'}
-          />
-          <span className="type-footnote">
-            {r.configSource === 'event_override' ? 'Event override' : 'Inherited'}
-          </span>
-        </div>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} />,
-    },
-    { key: 'sold', header: 'Sold / Cap', align: 'right', sortValue: (r) => r.sold, render: (r) => `${formatNumber(r.sold)} / ${formatNumber(r.capacity)}` },
-    {
-      key: 'avail',
-      header: 'Available',
-      align: 'right',
-      sortValue: (r) => r.available,
-      render: (r) =>
-        r.available < 0 ? (
-          <StatusBadge tone="danger" label={`${r.available} Anomaly`} />
-        ) : (
-          formatNumber(r.available)
-        ),
-    },
-    {
-      key: 'gmv',
-      header: 'Booking Value',
-      align: 'right',
-      sortValue: (r) => r.gmv,
-      render: (r) => (canSeeMoney ? formatCurrency(r.gmv, filters.currency, true) : '••••'),
-    },
-  ];
+  const trendSummary = useMemo(() => {
+    const valid = seriesPoints
+      .map((pt) => ({ label: pt.label, val: pt[trendMetric] }))
+      .filter((x): x is { label: string; val: number } => x.val !== null && x.val !== undefined && Number.isFinite(x.val));
+    if (valid.length === 0) return null;
+    const total = valid.reduce((sum, x) => sum + x.val, 0);
+    const avg = Math.round(total / valid.length);
+    const peak = valid.reduce((best, x) => (x.val > best.val ? x : best), valid[0]);
+    const fmt = (v: number) =>
+      trendMetric === 'gmv' ? formatCurrency(v, filters.currency, true) : formatNumber(v);
+    return {
+      totalDisplay: fmt(total),
+      avgDisplay: fmt(avg),
+      peakDisplay: `${fmt(peak.val)} (${peak.label})`,
+    };
+  }, [filters.currency, seriesPoints, trendMetric]);
+  const hasActiveSeriesData = useMemo(() => {
+    if (seriesPoints.length === 0) return false;
+    return seriesPoints.some((pt) => {
+      const val = pt[trendMetric];
+      return val !== null && val !== undefined && Number.isFinite(val);
+    });
+  }, [seriesPoints, trendMetric]);
 
-  const bookingColumns: TableColumn<MaskedBookingRow>[] = [
-    { key: 'ref', header: 'Booking Ref', render: (r) => <span className="mono">{r.bookingRef}</span> },
-    { key: 'cust', header: 'Customer', render: (r) => r.customerMasked },
-    { key: 'evt', header: 'Event', render: (r) => r.eventTitle },
-    { key: 'qty', header: 'Qty', align: 'right', render: (r) => formatNumber(r.ticketQty) },
-    { key: 'val', header: 'Value', align: 'right', render: (r) => (canSeeMoney ? formatCurrency(r.bookingValue, r.currency) : '••••') },
-    {
-      key: 'status',
-      header: 'Payment Status',
-      render: (r) => <StatusBadge tone={resolveStatusTone(r.paymentStatus)} label={r.paymentStatus} />,
-    },
-    { key: 'time', header: 'Time', align: 'right', render: (r) => r.timestamp },
-  ];
+  const trendChartStatus = useMemo(() => {
+    if (trendMetric === 'gmv' && !canSeeMoney) return 'unavailable' as const;
+    if (snapshot.financialSeriesState.status === 'error') return 'error' as const;
+    if (snapshot.financialSeriesState.status === 'unavailable') return 'unavailable' as const;
+    if (!hasActiveSeriesData) return 'empty' as const;
+    return 'ready' as const;
+  }, [canSeeMoney, hasActiveSeriesData, snapshot.financialSeriesState.status, trendMetric]);
 
-  const txnColumns: TableColumn<MaskedTransactionRow>[] = [
-    { key: 'ref', header: 'TXN Ref', render: (r) => <span className="mono">{r.txnRef}</span> },
-    { key: 'bref', header: 'Booking Ref', render: (r) => <span className="mono">{r.bookingRef}</span> },
-    {
-      key: 'model',
-      header: 'Model',
-      render: (r) => (
-        <StatusBadge tone={r.collectionModel === 'platform' ? 'info' : 'neutral'} label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'} />
-      ),
+  const trendMetricMeta = {
+    gmv: {
+      summary: 'Confirmed Gross Merchandise Value across active collection models.',
+      specId: 'gmv',
+      emptyReason: 'No GMV trend data available for this period.',
     },
-    { key: 'prov', header: 'Provider', render: (r) => r.provider },
-    { key: 'amt', header: 'Amount', align: 'right', render: (r) => (canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••') },
-    {
-      key: 'st',
-      header: 'Status',
-      render: (r) => <StatusBadge tone={resolveStatusTone(r.status)} label={r.status} />,
+    bookings: {
+      summary: 'Verified confirmed booking count across the selected timeframe.',
+      specId: 'total_bookings',
+      emptyReason: 'No daily booking trend points available for this period.',
     },
-    { key: 'tm', header: 'Time', align: 'right', render: (r) => r.timestamp },
-  ];
-
-  const refundColumns: TableColumn<MaskedRefundRow>[] = [
-    { key: 'ref', header: 'Refund Ref', render: (r) => <span className="mono">{r.refundRef}</span> },
-    { key: 'bref', header: 'Booking', render: (r) => <span className="mono">{r.bookingRef}</span> },
-    { key: 'cust', header: 'Customer', render: (r) => r.customerMasked },
-    { key: 'amt', header: 'Amount', align: 'right', render: (r) => (canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••') },
-    {
-      key: 'st',
-      header: 'Status',
-      render: (r) => <StatusBadge tone={resolveStatusTone(r.status)} label={r.status} />,
+    ticketsSold: {
+      summary: 'Paid tickets issued across confirmed bookings (excludes complimentary passes).',
+      specId: 'tickets_sold',
+      emptyReason: 'No daily ticket sales trend points available for this period.',
     },
-    { key: 'tm', header: 'Time', align: 'right', render: (r) => r.timestamp },
-  ];
+  }[trendMetric];
 
-  const payoutColumns: TableColumn<MaskedPayoutRow>[] = [
-    { key: 'ref', header: 'Payout Ref', render: (r) => <span className="mono">{r.payoutRef}</span> },
-    { key: 'org', header: 'Organizer', render: (r) => r.organizerName },
-    { key: 'amt', header: 'Amount', align: 'right', render: (r) => (canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••') },
-    {
-      key: 'st',
-      header: 'Status',
-      render: (r) => <StatusBadge tone={resolveStatusTone(r.status)} label={r.status} />,
-    },
-    { key: 'dt', header: 'Settlement Date', align: 'right', render: (r) => r.settlementDate },
-  ];
-
-  const quickActions = MASTER_NAVIGATION.filter((n) => n.id !== 'dashboard' && can(n.resource)).slice(0, 12);
-
-  const financialChartStatus = !canSeeMoney
-    ? 'unavailable'
-    : snapshot.financialSeriesState.status;
+  const attentionStatus = useMemo(() => {
+    if (snapshot.alerts.status === 'error') return 'error' as const;
+    if (snapshot.alerts.status === 'unavailable' && attentionItems.length === 0) {
+      return 'unavailable' as const;
+    }
+    if (attentionItems.length === 0) return 'empty' as const;
+    return 'ready' as const;
+  }, [attentionItems.length, snapshot.alerts.status]);
 
   return (
     <div className="tab-content-stack">
       <Breadcrumbs items={[{ label: 'Overview', to: '/dashboard' }, { label: 'Main Dashboard' }]} />
 
-      {/* Section 01: Header */}
+      {/* Header */}
       <header className="page-header">
         <div>
           <h1 className="type-large-title">Main Dashboard</h1>
           <p className="type-callout" style={{ marginTop: 'var(--space-1)' }}>
-            Platform-wide business, hybrid financial, inventory, check-in, and operational overview across Ticketwale.
+            Executive platform overview and operational snapshot across Ticketwale.
           </p>
         </div>
 
@@ -324,7 +317,7 @@ export function DashboardPage({
         </div>
       </header>
 
-      {/* Global Cascading Filter Bar */}
+      {/* Compact Global Filter Bar */}
       <FilterBar
         filters={filters}
         options={snapshot.filterOptions}
@@ -334,7 +327,7 @@ export function DashboardPage({
 
       {loading ? (
         <div className="kpi-grid-4">
-          {Array.from({ length: 8 }).map((_, i) => (
+          {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="tw-card">
               <LoadingSkeleton lines={3} />
             </div>
@@ -342,10 +335,10 @@ export function DashboardPage({
         </div>
       ) : (
         <>
-          {/* Row 1 & Row 2: 8 Executive KPIs */}
-          <section aria-label="Executive KPIs">
+          {/* Section 01: Four Primary Executive KPIs + Secondary Ecosystem Grouping */}
+          <section aria-label="Primary Executive KPIs">
             <div className="kpi-grid-4">
-              {snapshot.executiveKpis.map((kpi) => (
+              {primaryKpis.map((kpi) => (
                 <KpiCard
                   key={kpi.id}
                   item={kpi}
@@ -356,515 +349,356 @@ export function DashboardPage({
             </div>
           </section>
 
-          {/* Row 3: Financial Performance & Hybrid Architecture */}
-          <section aria-label="Financial performance" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-            <div className="grid-split-8-4">
-              <ChartCard
-                title="GMV & Hybrid Collection Trend"
-                summary="Separates consolidated GMV, Platform-Collected Cash (Model A), and Organizer-Collected Value (Model B) without double counting."
-                status={financialChartStatus}
-                unavailableReason={
-                  !canSeeMoney
-                    ? 'Financial charts are restricted to Executive and Finance roles.'
-                    : snapshot.financialSeriesState.reason ?? 'Financial data source not connected.'
-                }
-                emptyReason={snapshot.financialSeriesState.reason}
-                errorMessage={snapshot.financialSeriesState.errorMessage}
-                onRetry={() => void load()}
-                onInspectSpec={() => setActiveMetricId('gmv')}
-                chartView={<MultiLineFinancialChart points={snapshot.financialSeriesState.points} currency={filters.currency} />}
-                tableView={
-                  <table className="tw-table">
-                    <thead>
-                      <tr>
-                        <th>Period</th>
-                        <th className="num">Total GMV</th>
-                        <th className="num">Platform Cash (A)</th>
-                        <th className="num">Organizer Value (B)</th>
-                        <th className="num">Platform Revenue</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {snapshot.financialSeriesState.points.map((pt) => (
-                        <tr key={pt.label}>
-                          <td>{pt.label}</td>
-                          <td className="num">{formatCurrency(pt.gmv, filters.currency)}</td>
-                          <td className="num">{formatCurrency(pt.platformCollectedCash, filters.currency)}</td>
-                          <td className="num">{formatCurrency(pt.organizerCollectedValue, filters.currency)}</td>
-                          <td className="num">
-                            {pt.platformRevenue !== null ? formatCurrency(pt.platformRevenue, filters.currency) : '—'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                }
-              />
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                {/* Hybrid Collection Model Comparison */}
-                <article className="tw-card">
-                  <div className="kpi-card-top">
-                    <h3 className="type-headline">Collection Model Comparison</h3>
-                    <Link to="/financial-management/collection-models" className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
-                      Configure
-                    </Link>
-                  </div>
-                  {!canSeeMoney ? (
-                    <UnavailableState
-                      title="Restricted"
-                      reason="Restricted to Executive & Finance roles."
-                      onInspectSpec={() => setActiveMetricId('platform_collected_cash')}
-                    />
-                  ) : snapshot.hybridComparison.status === 'error' ? (
-                    <ErrorState
-                      title="Collection comparison failed"
-                      message={snapshot.hybridComparison.errorMessage ?? 'Unable to load collection split.'}
-                      onRetry={() => void load()}
-                    />
-                  ) : snapshot.hybridComparison.status === 'unavailable' ? (
-                    <UnavailableState
-                      title="Collection source unavailable"
-                      reason={snapshot.hybridComparison.reason ?? 'Financial ledger source not connected.'}
-                      onInspectSpec={() => setActiveMetricId('platform_collected_cash')}
-                    />
-                  ) : snapshot.hybridComparison.status === 'empty' ? (
-                    <EmptyState
-                      title="No collection records"
-                      description="No platform or organizer collections exist for this selection."
-                    />
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-                      <div className="mini-stat">
-                        <span className="type-footnote">Platform Collection (Model A · {snapshot.hybridComparison.platformCollectionCount} events)</span>
-                        <span className="type-title tabular">{formatCurrency(snapshot.hybridComparison.platformCollectedCash, filters.currency)}</span>
-                      </div>
-                      <div className="mini-stat">
-                        <span className="type-footnote">Organizer Collection (Model B · {snapshot.hybridComparison.organizerCollectionCount} events)</span>
-                        <span className="type-title tabular">{formatCurrency(snapshot.hybridComparison.organizerCollectedValue, filters.currency)}</span>
-                      </div>
-                      <span className="type-footnote">
-                        Event-level model overrides active: <strong>{snapshot.hybridComparison.eventOverrideCount}</strong>
-                      </span>
-                    </div>
-                  )}
-                </article>
-
-                {/* Platform Financial Position */}
-                <article className="tw-card">
-                  <div className="kpi-card-top">
-                    <h3 className="type-headline">Platform Financial Position</h3>
-                    <Link to="/financial-management/balances" className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
-                      Balances
-                    </Link>
-                  </div>
-                  {snapshot.financialPosition.status === 'error' ? (
-                    <ErrorState
-                      title="Financial position unavailable"
-                      message={snapshot.financialPosition.errorMessage ?? 'Failed to fetch ledger metrics.'}
-                      onRetry={() => void load()}
-                    />
-                  ) : (
-                    <div className="position-grid-2">
-                      <div className="mini-stat">
-                        <span className="type-footnote">Platform Revenue</span>
-                        <span className="type-callout tabular">{snapshot.financialPosition.recognizedPlatformRevenue ?? '—'}</span>
-                      </div>
-                      <div className="mini-stat">
-                        <span className="type-footnote">Comm. Assessed</span>
-                        <span className="type-callout tabular">{snapshot.financialPosition.commissionAssessed ?? '—'}</span>
-                      </div>
-                      <div className="mini-stat">
-                        <span className="type-footnote">Comm. Collected</span>
-                        <span className="type-callout tabular">{snapshot.financialPosition.commissionCollected ?? '—'}</span>
-                      </div>
-                      <div className="mini-stat">
-                        <span className="type-footnote">Comm. Receivable</span>
-                        <span className="type-callout tabular">{snapshot.financialPosition.commissionReceivable ?? '—'}</span>
-                      </div>
-                      <div className="mini-stat">
-                        <span className="type-footnote">Org Net Payable</span>
-                        <span className="type-callout tabular">{snapshot.financialPosition.organizerNetPayable ?? '—'}</span>
-                      </div>
-                      <div className="mini-stat">
-                        <span className="type-footnote">Outstanding Settlement</span>
-                        <span className="type-callout tabular">{snapshot.financialPosition.outstandingSettlement ?? '—'}</span>
-                      </div>
-                    </div>
-                  )}
-                </article>
-              </div>
+          <section className="kpi-secondary-section" aria-label="Platform Ecosystem KPIs">
+            <div className="kpi-secondary-header">
+              <h2 className="type-headline">Platform Ecosystem</h2>
+              <span className="type-footnote">Organizer &amp; customer health across Ticketwale</span>
             </div>
-
-            {/* Extended Financial Summary Strip */}
-            <div className="tw-card">
-              <div className="kpi-card-top">
-                <h3 className="type-headline">Financial &amp; Settlement Breakdown</h3>
-                <Link to="/financial-management" className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
-                  Open Financial Management
-                </Link>
-              </div>
-              <div className="metric-strip-grid">
-                <div className="mini-stat"><span className="type-footnote">Average Order Value</span><strong className="tabular">{snapshot.financialPosition.averageOrderValue ?? '—'}</strong></div>
-                <div className="mini-stat"><span className="type-footnote">Payment Success Rate</span><strong className="tabular">{snapshot.financialPosition.paymentSuccessRate ?? '—'}</strong></div>
-                <div className="mini-stat"><span className="type-footnote">Completed Refunds</span><strong className="tabular">{snapshot.financialPosition.completedRefunds ?? '—'}</strong></div>
-                <div className="mini-stat"><span className="type-footnote">Pending Refunds</span><strong className="tabular">{snapshot.financialPosition.pendingRefunds ?? '—'}</strong></div>
-                <div className="mini-stat"><span className="type-footnote">Completed Payouts</span><strong className="tabular">{snapshot.financialPosition.completedPayouts ?? '—'}</strong></div>
-                <div className="mini-stat"><span className="type-footnote">Pending Payouts</span><strong className="tabular">{snapshot.financialPosition.pendingPayouts ?? '—'}</strong></div>
-                <div className="mini-stat"><span className="type-footnote">Discounts Applied</span><strong className="tabular">{snapshot.financialPosition.discounts ?? '—'}</strong></div>
-                <div className="mini-stat"><span className="type-footnote">Gateway Charges</span><strong className="tabular">{snapshot.financialPosition.gatewayCharges ?? '—'}</strong></div>
-                <div className="mini-stat"><span className="type-footnote">Taxes Collected</span><strong className="tabular">{snapshot.financialPosition.taxesCollected ?? '—'}</strong></div>
-              </div>
+            <div className="kpi-grid-4">
+              {secondaryKpis.map((kpi) => (
+                <KpiCard
+                  key={kpi.id}
+                  item={kpi}
+                  compact
+                  filterQueryString={filterQueryString}
+                  onOpenDefinition={(id) => setActiveMetricId(id)}
+                />
+              ))}
             </div>
           </section>
 
-          {/* Row 4: Booking Performance & Ticket Inventory */}
-          <section className="grid-split-2" aria-label="Bookings and ticket inventory">
+          {/* Section 02 (Dominant Chart) + Sections 03 & 04 (Operational Snapshot) */}
+          <section className="grid-split-8-4 dash-hero-split" aria-label="Platform Performance and Operational Snapshot">
             <ChartCard
-              title="Booking Performance & Status Distribution"
-              summary={
-                snapshot.bookingStats.status === 'ready'
-                  ? `${formatNumber(snapshot.bookingStats.confirmed)} confirmed of ${formatNumber(snapshot.bookingStats.attempts)} attempts${snapshot.bookingStats.ticketsPerBooking ? ` · Avg ${snapshot.bookingStats.ticketsPerBooking} tickets/booking.` : '.'}`
-                  : 'Confirmed, pending, failed, cancelled, and refunded booking breakdown.'
+              title="Performance Over Time"
+              summary={trendMetricMeta.summary}
+              status={trendChartStatus}
+              unavailableReason={
+                trendMetric === 'gmv' && !canSeeMoney
+                  ? 'Financial charts are restricted to Executive and Finance roles.'
+                  : snapshot.financialSeriesState.reason ?? 'Trend data source not connected.'
               }
-              status={snapshot.bookingStats.status}
-              unavailableReason={snapshot.bookingStats.reason ?? 'Booking performance source not connected.'}
-              emptyReason={snapshot.bookingStats.reason ?? 'No bookings recorded for this period.'}
-              errorMessage={snapshot.bookingStats.errorMessage}
+              emptyReason={trendMetricMeta.emptyReason}
+              errorMessage={snapshot.financialSeriesState.errorMessage}
               onRetry={() => void load()}
-              onInspectSpec={() => setActiveMetricId('total_bookings')}
+              onInspectSpec={() => setActiveMetricId(trendMetricMeta.specId)}
+              headerControls={
+                <SegmentedControl<TrendMetricKey>
+                  value={trendMetric}
+                  ariaLabel="Performance chart metric"
+                  onChange={setTrendMetric}
+                  options={[
+                    { value: 'gmv', label: 'GMV' },
+                    { value: 'bookings', label: 'Bookings' },
+                    { value: 'ticketsSold', label: 'Tickets Sold' },
+                  ]}
+                />
+              }
               chartView={
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                  <BookingStatusBarChart slices={snapshot.bookingStats.distribution} currency={filters.currency} />
-                  <div className="tw-separator-top metric-strip-grid">
-                    <div className="mini-stat"><span className="type-footnote">Partial Refunds</span><strong className="tabular">{formatNumber(snapshot.bookingStats.partialRefunds)}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Conversion Rate</span><strong>{snapshot.bookingStats.conversionRate ?? '—'}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Abandonment Rate</span><strong>{snapshot.bookingStats.abandonmentRate ?? '—'}</strong></div>
-                  </div>
-                </div>
-              }
-              tableView={
-                <table className="tw-table">
-                  <thead>
-                    <tr>
-                      <th>Status</th>
-                      <th className="num">Bookings</th>
-                      <th className="num">Value</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {snapshot.bookingStats.distribution.map((s) => (
-                      <tr key={s.status}>
-                        <td>{s.status}</td>
-                        <td className="num">{formatNumber(s.count)}</td>
-                        <td className="num">{canSeeMoney ? formatCurrency(s.value, filters.currency) : '••••'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              }
-            />
-
-            <ChartCard
-              title="Ticket & Inventory Utilization"
-              summary={
-                snapshot.inventorySummary.status === 'ready'
-                  ? `${formatNumber(snapshot.inventorySummary.sold)} sold · ${formatNumber(snapshot.inventorySummary.available)} available · ${snapshot.inventorySummary.utilizationPct}% utilized.`
-                  : 'Sold versus available tickets, holds, complimentary allocations, and utilization.'
-              }
-              badge={
-                snapshot.inventorySummary.negativeInventoryCount > 0 ? (
-                  <StatusBadge tone="danger" label={`${snapshot.inventorySummary.negativeInventoryCount} Negative Inventory Anomaly`} />
-                ) : undefined
-              }
-              status={snapshot.inventorySummary.status}
-              unavailableReason={snapshot.inventorySummary.reason ?? 'Inventory telemetry source not connected.'}
-              emptyReason={snapshot.inventorySummary.reason ?? 'No event inventory available for this period.'}
-              errorMessage={snapshot.inventorySummary.errorMessage}
-              onRetry={() => void load()}
-              onInspectSpec={() => setActiveMetricId('inventory_utilization')}
-              chartView={
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                  <RankedComparisonBars
-                    items={snapshot.inventorySummary.events.slice(0, 5).map((e) => ({
-                      label: e.eventTitle,
-                      secondaryLabel: `Cap ${formatNumber(e.capacity)} · Free ${formatNumber(e.free)}`,
-                      value: e.available < 0 ? e.available : e.sold,
-                      max: e.capacity,
-                      displayValue:
-                        e.available < 0
-                          ? `${formatNumber(e.sold)} sold (${e.available} avail)`
-                          : `${formatNumber(e.sold)} sold · ${formatNumber(e.available)} avail`,
-                      alert: e.available < 0,
-                    }))}
+                  <PlatformTrendChart
+                    points={seriesPoints}
+                    metric={trendMetric}
+                    currency={filters.currency}
                   />
-                  <div className="tw-separator-top metric-strip-grid">
-                    <div className="mini-stat"><span className="type-footnote">Total Capacity</span><strong className="tabular">{formatNumber(snapshot.inventorySummary.totalCapacity)}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Reserved / Held</span><strong className="tabular">{formatNumber(snapshot.inventorySummary.reserved)}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Complimentary (Free)</span><strong className="tabular">{formatNumber(snapshot.inventorySummary.free)}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Sold-out / Low Inv</span><strong className="tabular">{snapshot.inventorySummary.soldOutEventsCount} / {snapshot.inventorySummary.lowInventoryEventsCount}</strong></div>
-                  </div>
+                  {trendSummary && (
+                    <div className="tw-separator-top dash-checkins-grid">
+                      <div className="mini-stat">
+                        <span className="type-footnote">Series Total</span>
+                        <strong className="type-title tabular">{trendSummary.totalDisplay}</strong>
+                      </div>
+                      <div className="mini-stat">
+                        <span className="type-footnote">Average / Period</span>
+                        <strong className="type-title tabular">{trendSummary.avgDisplay}</strong>
+                      </div>
+                      <div className="mini-stat">
+                        <span className="type-footnote">Peak Period</span>
+                        <strong className="type-title tabular">{trendSummary.peakDisplay}</strong>
+                      </div>
+                    </div>
+                  )}
                 </div>
               }
               tableView={
                 <table className="tw-table">
                   <thead>
                     <tr>
-                      <th>Event</th>
-                      <th className="num">Capacity</th>
-                      <th className="num">Sold</th>
-                      <th className="num">Reserved</th>
-                      <th className="num">Available</th>
-                      <th className="num">Free</th>
+                      <th>Period</th>
+                      {canSeeMoney && <th className="num">GMV</th>}
+                      <th className="num">Bookings</th>
+                      <th className="num">Tickets Sold</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {snapshot.inventorySummary.events.map((e) => (
-                      <tr key={e.eventRef}>
-                        <td>{e.eventTitle}</td>
-                        <td className="num">{formatNumber(e.capacity)}</td>
-                        <td className="num">{formatNumber(e.sold)}</td>
-                        <td className="num">{formatNumber(e.reserved)}</td>
-                        <td className="num">{e.available}</td>
-                        <td className="num">{formatNumber(e.free)}</td>
+                    {seriesPoints.map((pt) => (
+                      <tr key={pt.label}>
+                        <td>{pt.label}</td>
+                        {canSeeMoney && (
+                          <td className="num">{formatCurrency(pt.gmv, filters.currency)}</td>
+                        )}
+                        <td className="num">
+                          {pt.bookings !== null && pt.bookings !== undefined
+                            ? formatNumber(pt.bookings)
+                            : '—'}
+                        </td>
+                        <td className="num">
+                          {pt.ticketsSold !== null && pt.ticketsSold !== undefined
+                            ? formatNumber(pt.ticketsSold)
+                            : '—'}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               }
             />
+
+            <div className="dash-side-stack">
+              {/* Section 03: Needs Attention */}
+              <article className="tw-card" aria-label="Needs Attention">
+                <div className="kpi-card-top">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                    <h2 className="type-headline">Needs Attention</h2>
+                    {attentionStatus === 'ready' && (
+                      <StatusBadge
+                        tone={attentionItems.some((i) => i.severity === 'critical') ? 'danger' : 'warning'}
+                        label={`${attentionItems.length} open`}
+                      />
+                    )}
+                  </div>
+                  <Link to="/alerts" className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
+                    Alerts Center
+                  </Link>
+                </div>
+
+                {attentionStatus === 'error' ? (
+                  <ErrorState
+                    title="Alerts stream failed"
+                    message={snapshot.alerts.errorMessage ?? 'Unable to load action items.'}
+                    onRetry={() => void load()}
+                  />
+                ) : attentionStatus === 'unavailable' ? (
+                  <UnavailableState
+                    title="Alert stream unavailable"
+                    reason={snapshot.alerts.reason ?? 'No active alert stream connected.'}
+                  />
+                ) : attentionStatus === 'empty' ? (
+                  <EmptyState
+                    title="All clear"
+                    description="No critical alerts, payment exceptions, or low-inventory events require action."
+                  />
+                ) : (
+                  <>
+                    <div className="feed-list">
+                      {attentionItems.slice(0, 4).map((item) => (
+                        <div key={item.id} className="feed-item">
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)', minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+                              <StatusBadge
+                                tone={
+                                  item.severity === 'critical'
+                                    ? 'danger'
+                                    : item.severity === 'warning'
+                                      ? 'warning'
+                                      : 'info'
+                                }
+                                label={
+                                  item.severity === 'critical'
+                                    ? 'Critical'
+                                    : item.severity === 'warning'
+                                      ? 'Action'
+                                      : 'Info'
+                                }
+                              />
+                              <span className="type-callout" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                                {item.title}
+                              </span>
+                            </div>
+                            <span className="type-footnote">{item.detail}</span>
+                          </div>
+                          <Link
+                            to={item.to}
+                            className="tw-link"
+                            style={{ fontSize: 'var(--type-footnote-size)', whiteSpace: 'nowrap', flexShrink: 0 }}
+                          >
+                            {item.actionLabel}
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="dash-section-footer">
+                      <span className="type-footnote">
+                        {attentionItems.length > 4
+                          ? `Showing top 4 of ${attentionItems.length} items`
+                          : 'System health & full triage'}
+                      </span>
+                      <Link
+                        to="/alerts"
+                        className="tw-link"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)', fontSize: 'var(--type-footnote-size)', textDecoration: 'none' }}
+                      >
+                        <span>View all</span>
+                        <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </>
+                )}
+              </article>
+
+              {/* Section 04: Today's Check-ins (Compact Operational Snapshot) */}
+              <article className="tw-card" aria-label="Today's Check-ins">
+                <div className="kpi-card-top">
+                  <h2 className="type-headline">Today&apos;s Check-ins</h2>
+                  <Link
+                    to={`/gate-operations${filterQueryString}`}
+                    className="tw-link"
+                    style={{ fontSize: 'var(--type-footnote-size)' }}
+                  >
+                    Gate Ops
+                  </Link>
+                </div>
+
+                {snapshot.gateOperations.status === 'error' ? (
+                  <ErrorState
+                    title="Gate check-ins unavailable"
+                    message={snapshot.gateOperations.errorMessage ?? 'Unable to fetch check-in snapshot.'}
+                    onRetry={() => void load()}
+                  />
+                ) : snapshot.gateOperations.status === 'unavailable' ? (
+                  <UnavailableState
+                    title="Gate telemetry unavailable"
+                    reason={snapshot.gateOperations.reason ?? 'Gate validation telemetry source not connected.'}
+                    onInspectSpec={() => setActiveMetricId('todays_checkins')}
+                  />
+                ) : (
+                  <div className="dash-checkins-grid">
+                    <div className="mini-stat">
+                      <span className="type-footnote">Checked In</span>
+                      <strong className="type-title tabular">
+                        {formatNumber(snapshot.gateOperations.todayCheckIns)}
+                      </strong>
+                    </div>
+                    <div className="mini-stat">
+                      <span className="type-footnote">Check-in Rate</span>
+                      <strong className="type-title tabular">
+                        {snapshot.gateOperations.checkInRatePct !== null
+                          ? `${snapshot.gateOperations.checkInRatePct}%`
+                          : '—'}
+                      </strong>
+                    </div>
+                    <div className="mini-stat">
+                      <span className="type-footnote">Remaining</span>
+                      <strong className="type-title tabular">
+                        {formatNumber(snapshot.gateOperations.remainingEligible)}
+                      </strong>
+                    </div>
+                  </div>
+                )}
+              </article>
+            </div>
           </section>
 
-          {/* Row 5: Top Organizations & Top Events (Full-width tables for zero cramped wrapping) */}
-          <section className="grid-split-12" aria-label="Organization and event rankings">
-            <article className="tw-card">
+          {/* Sections 05 & 06: Top Performing Events & Recent Activity */}
+          <section className="grid-split-7-5" aria-label="Top Performing Events and Recent Activity">
+            {/* Section 05: Top Performing Events */}
+            <article className="tw-card" aria-label="Top Performing Events">
               <div className="kpi-card-top">
-                <h3 className="type-headline">Top Organizations</h3>
-                <Link to={`/organizations${filterQueryString}`} className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
-                  View all organizations
-                </Link>
-              </div>
-              <DataTable
-                columns={orgColumns}
-                rows={snapshot.topOrganizations.rows}
-                rowKey={(r) => r.orgRef}
-                status={snapshot.topOrganizations.status}
-                unavailableReason={snapshot.topOrganizations.reason ?? 'No organizations found.'}
-                emptyTitle="No organizations found"
-                emptyDescription="No organizations match the active filter criteria."
-                errorMessage={snapshot.topOrganizations.errorMessage}
-                onRetry={() => void load()}
-              />
-            </article>
-
-            <article className="tw-card">
-              <div className="kpi-card-top">
-                <h3 className="type-headline">Top Events</h3>
-                <Link to={`/events${filterQueryString}`} className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
+                <div>
+                  <h2 className="type-headline">Top Performing Events</h2>
+                  <p className="type-footnote" style={{ marginTop: 2 }}>
+                    Ranked by paid ticket volume and capacity sell-through
+                  </p>
+                </div>
+                <Link
+                  to={`/events${filterQueryString}`}
+                  className="tw-link"
+                  style={{ fontSize: 'var(--type-footnote-size)', whiteSpace: 'nowrap' }}
+                >
                   View all events
                 </Link>
               </div>
-              <DataTable
-                columns={eventColumns}
-                rows={snapshot.inventorySummary.events}
-                rowKey={(r) => r.eventRef}
-                status={snapshot.inventorySummary.status}
-                unavailableReason={snapshot.inventorySummary.reason ?? 'No events found.'}
-                emptyTitle="No events found"
-                emptyDescription="No events match the active filter criteria."
-                errorMessage={snapshot.inventorySummary.errorMessage}
-                onRetry={() => void load()}
-              />
-            </article>
-          </section>
 
-          {/* Row 6 & Row 7: Customer Insights & Gate Operations */}
-          <section className="grid-split-2" aria-label="Customer insights and gate operations">
-            <article className="tw-card">
-              <div className="kpi-card-top">
-                <h3 className="type-headline">Customer &amp; Geographic Insights</h3>
-                <Link to={`/customers${filterQueryString}`} className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
-                  Open Customers
-                </Link>
-              </div>
-              {snapshot.customerInsights.status === 'error' ? (
+              {snapshot.inventorySummary.status === 'error' ? (
                 <ErrorState
-                  title="Customer insights failed"
-                  message={snapshot.customerInsights.errorMessage ?? 'Unable to load customer metrics.'}
+                  title="Events summary failed"
+                  message={snapshot.inventorySummary.errorMessage ?? 'Unable to load top events.'}
                   onRetry={() => void load()}
                 />
-              ) : snapshot.customerInsights.status === 'unavailable' ? (
+              ) : snapshot.inventorySummary.status === 'unavailable' ? (
                 <UnavailableState
-                  title="Customer source unavailable"
-                  reason={snapshot.customerInsights.reason ?? 'Customer directory source not connected.'}
+                  title="Events source unavailable"
+                  reason={snapshot.inventorySummary.reason ?? 'Event inventory telemetry not connected.'}
                 />
-              ) : snapshot.customerInsights.status === 'empty' ? (
+              ) : topEvents.length === 0 ? (
                 <EmptyState
-                  title="No customer activity recorded"
-                  description={snapshot.customerInsights.reason ?? 'No customer records match the selected filters.'}
+                  title="No active events found"
+                  description="No events match the active filter criteria."
                 />
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                  <div className="metric-strip-grid">
-                    <div className="mini-stat"><span className="type-footnote">New Customers</span><strong className="tabular">{formatNumber(snapshot.customerInsights.newCustomers)}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">First-time vs Returning</span><strong className="tabular">{formatNumber(snapshot.customerInsights.firstTimeBuyers)} / {formatNumber(snapshot.customerInsights.returningBuyers)}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Repeat Buyer Rate</span><strong className="tabular">{snapshot.customerInsights.repeatRatePct !== null ? `${snapshot.customerInsights.repeatRatePct}%` : '—'}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Customer LTV</span><strong>—</strong></div>
-                  </div>
-                  {snapshot.customerInsights.topCities.length > 0 ? (
-                    <RankedComparisonBars
-                      items={snapshot.customerInsights.topCities.map((c) => ({
-                        label: c.city,
-                        value: c.bookings,
-                        max: Math.max(...snapshot.customerInsights.topCities.map((x) => x.bookings), 1),
-                        displayValue: `${formatNumber(c.bookings)} bookings`,
-                      }))}
-                    />
-                  ) : (
-                    <EmptyState title="No geographic breakdown" description="No city-level bookings recorded for this period." />
-                  )}
+                <div className="dash-event-list">
+                  {topEvents.map((ev) => {
+                    const sellThrough =
+                      ev.capacity > 0 ? Math.round((ev.sold / ev.capacity) * 1000) / 10 : 0;
+                    const barPct = Math.min(100, Math.max(0, sellThrough));
+                    const isAnomaly = ev.available < 0;
+                    return (
+                      <div key={ev.eventRef} className="dash-event-row">
+                        <div className="dash-event-row-top">
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+                              <Link to={`/events/${ev.eventRef}`} className="dash-event-title-link">
+                                {ev.eventTitle}
+                              </Link>
+                              {isAnomaly && <StatusBadge tone="danger" label={`${ev.available} Anomaly`} />}
+                            </div>
+                            <div className="type-footnote">
+                              {ev.organizerName} · {ev.city}
+                            </div>
+                          </div>
+                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                            <div className="type-callout tabular" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                              {formatNumber(ev.sold)} tickets
+                            </div>
+                            <div className="type-footnote tabular">
+                              {sellThrough}% of {formatNumber(ev.capacity)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="bar-track" aria-hidden="true">
+                          <div
+                            className={`bar-fill ${isAnomaly ? 'danger' : 'info'}`}
+                            style={{ width: `${barPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </article>
 
-            <article className="tw-card">
+            {/* Section 06: Recent Activity */}
+            <article className="tw-card" aria-label="Recent Activity">
               <div className="kpi-card-top">
-                <h3 className="type-headline">Gate &amp; Entry Operations</h3>
-                <Link to={`/gate-operations${filterQueryString}`} className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
-                  Open Gate Operations
-                </Link>
-              </div>
-              {snapshot.gateOperations.status === 'error' ? (
-                <ErrorState
-                  title="Gate operations failed"
-                  message={snapshot.gateOperations.errorMessage ?? 'Unable to fetch scan telemetry.'}
-                  onRetry={() => void load()}
-                />
-              ) : snapshot.gateOperations.status === 'unavailable' ? (
-                <UnavailableState
-                  title="Gate telemetry unavailable"
-                  reason={snapshot.gateOperations.reason ?? 'Gate validation telemetry source not connected.'}
-                  onInspectSpec={() => setActiveMetricId('todays_checkins')}
-                />
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-                  <div className="metric-strip-grid">
-                    <div className="mini-stat"><span className="type-footnote">Today&apos;s Check-ins</span><strong className="tabular">{formatNumber(snapshot.gateOperations.todayCheckIns)}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Check-in Rate</span><strong className="tabular">{snapshot.gateOperations.checkInRatePct !== null ? `${snapshot.gateOperations.checkInRatePct}%` : '—'}</strong></div>
-                    <div className="mini-stat"><span className="type-footnote">Remaining Eligible</span><strong className="tabular">{formatNumber(snapshot.gateOperations.remainingEligible)}</strong></div>
-                  </div>
-                  <div className="tw-separator-top" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
-                    <StatusBadge tone="success" label={`Valid: ${snapshot.gateOperations.scanOutcomes.valid}`} />
-                    <StatusBadge tone="warning" label={`Duplicate (Used): ${snapshot.gateOperations.scanOutcomes.usedDuplicate}`} />
-                    <StatusBadge tone="danger" label={`Invalid: ${snapshot.gateOperations.scanOutcomes.invalid}`} />
-                    <StatusBadge tone="danger" label={`Wrong Event: ${snapshot.gateOperations.scanOutcomes.wrongEvent}`} />
-                    <StatusBadge tone="neutral" label={`Expired: ${snapshot.gateOperations.scanOutcomes.expired}`} />
-                  </div>
+                <div>
+                  <h2 className="type-headline">Recent Activity</h2>
+                  <p className="type-footnote" style={{ marginTop: 2 }}>
+                    Latest verified platform milestones
+                  </p>
                 </div>
-              )}
-            </article>
-          </section>
-
-          {/* Row 8: Tabbed Summary Tables & Recent Platform Activity */}
-          <section className="grid-split-8-4" aria-label="Recent records and live activity">
-            <article className="tw-card">
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
-                <h3 className="type-headline">Operational Records (Masked PII)</h3>
-                <SegmentedControl<'bookings' | 'transactions' | 'refunds' | 'payouts'>
-                  value={summaryTab}
-                  ariaLabel="Summary table tabs"
-                  onChange={setSummaryTab}
-                  options={[
-                    { value: 'bookings', label: 'Bookings' },
-                    { value: 'transactions', label: 'Transactions' },
-                    { value: 'refunds', label: 'Refunds' },
-                    { value: 'payouts', label: 'Payouts' },
-                  ]}
-                />
-              </div>
-
-              {summaryTab === 'bookings' && (
-                <DataTable
-                  columns={bookingColumns}
-                  rows={snapshot.tables.recentBookings.rows}
-                  rowKey={(r) => r.bookingRef}
-                  status={snapshot.tables.recentBookings.status}
-                  unavailableReason={snapshot.tables.recentBookings.reason}
-                  emptyTitle="No bookings found"
-                  emptyDescription="No bookings match the active dashboard filters."
-                  errorMessage={snapshot.tables.recentBookings.errorMessage}
-                  onRetry={() => void load()}
-                  onRowClick={(r) =>
-                    setSelectedRecord({
-                      title: r.bookingRef,
-                      subtitle: r.eventTitle,
-                      fields: [
-                        ['Customer (Masked)', r.customerMasked],
-                        ['Tickets', String(r.ticketQty)],
-                        ['Value', canSeeMoney ? formatCurrency(r.bookingValue, r.currency) : '••••'],
-                        ['Collection Model', r.collectionModel === 'platform' ? 'Platform Collection (Model A)' : 'Organizer Collection (Model B)'],
-                        ['Payment Status', r.paymentStatus],
-                        ['Timestamp', r.timestamp],
-                      ],
-                    })
-                  }
-                />
-              )}
-
-              {summaryTab === 'transactions' && (
-                <DataTable
-                  columns={txnColumns}
-                  rows={snapshot.tables.recentTransactions.rows}
-                  rowKey={(r) => r.txnRef}
-                  status={snapshot.tables.recentTransactions.status}
-                  unavailableReason={snapshot.tables.recentTransactions.reason}
-                  emptyTitle="No transactions available"
-                  emptyDescription="No payment transactions were found for the active filters."
-                  errorMessage={snapshot.tables.recentTransactions.errorMessage}
-                  onRetry={() => void load()}
-                />
-              )}
-
-              {summaryTab === 'refunds' && (
-                <DataTable
-                  columns={refundColumns}
-                  rows={snapshot.tables.recentRefunds.rows}
-                  rowKey={(r) => r.refundRef}
-                  status={snapshot.tables.recentRefunds.status}
-                  unavailableReason={snapshot.tables.recentRefunds.reason}
-                  emptyTitle="No refund records"
-                  emptyDescription="No refunds have been requested or settled in this window."
-                  errorMessage={snapshot.tables.recentRefunds.errorMessage}
-                  onRetry={() => void load()}
-                />
-              )}
-
-              {summaryTab === 'payouts' && (
-                <DataTable
-                  columns={payoutColumns}
-                  rows={snapshot.tables.recentPayouts.rows}
-                  rowKey={(r) => r.payoutRef}
-                  status={snapshot.tables.recentPayouts.status}
-                  unavailableReason={snapshot.tables.recentPayouts.reason}
-                  emptyTitle="No payout records"
-                  emptyDescription="No organizer settlements scheduled or completed in this window."
-                  errorMessage={snapshot.tables.recentPayouts.errorMessage}
-                  onRetry={() => void load()}
-                />
-              )}
-            </article>
-
-            <article className="tw-card">
-              <div className="kpi-card-top">
-                <h3 className="type-headline">Recent Platform Activity</h3>
-                <Link to="/live-activity" className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
-                  Full feed
+                <Link
+                  to="/live-activity"
+                  className="tw-link"
+                  style={{ fontSize: 'var(--type-footnote-size)', whiteSpace: 'nowrap' }}
+                >
+                  View all
                 </Link>
               </div>
+
               {snapshot.recentActivity.status === 'error' ? (
                 <ErrorState
                   title="Activity feed failed"
-                  message={snapshot.recentActivity.errorMessage ?? 'Unable to load activity events.'}
+                  message={snapshot.recentActivity.errorMessage ?? 'Unable to load recent activity.'}
                   onRetry={() => void load()}
                 />
               ) : snapshot.recentActivity.status === 'unavailable' ? (
@@ -872,123 +706,35 @@ export function DashboardPage({
                   title="Activity source unavailable"
                   reason={snapshot.recentActivity.reason ?? 'Activity stream source not connected.'}
                 />
-              ) : snapshot.recentActivity.status === 'empty' ? (
+              ) : recentActivityRows.length === 0 ? (
                 <EmptyState
                   title="No activity recorded"
                   description="No platform activity events exist for this window."
                 />
               ) : (
                 <div className="feed-list">
-                  {snapshot.recentActivity.rows.map((act) => (
+                  {recentActivityRows.map((act) => (
                     <div key={act.id} className="feed-item">
-                      <div>
-                        <div className="type-callout" style={{ color: 'var(--text-primary)' }}>{act.summary}</div>
-                        <div className="type-footnote">
+                      <div style={{ minWidth: 0 }}>
+                        <div className="type-callout" style={{ color: 'var(--text-primary)' }}>
+                          {act.summary}
+                        </div>
+                        <div className="type-footnote" style={{ marginTop: 2 }}>
                           <span className="mono">{act.entityRef}</span> · {act.actor}
                         </div>
                       </div>
-                      <span className="type-footnote" style={{ whiteSpace: 'nowrap' }}>{act.timestamp}</span>
+                      <span
+                        className="type-footnote tabular"
+                        style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+                        title={act.timestamp}
+                      >
+                        {formatReadableTimestamp(act.timestamp)}
+                      </span>
                     </div>
                   ))}
                 </div>
               )}
             </article>
-          </section>
-
-          {/* Row 9: Alerts, System Health & Permission-Filtered Quick Actions */}
-          <section className="grid-split-2" aria-label="Alerts and system health">
-            <article className="tw-card">
-              <div className="kpi-card-top">
-                <h3 className="type-headline">Alerts &amp; Exceptions</h3>
-                <Link to="/alerts" className="tw-link" style={{ fontSize: 'var(--type-footnote-size)' }}>
-                  Alerts Center
-                </Link>
-              </div>
-              {snapshot.alerts.status === 'error' ? (
-                <ErrorState
-                  title="Alerts stream failed"
-                  message={snapshot.alerts.errorMessage ?? 'Unable to fetch operational exceptions.'}
-                  onRetry={() => void load()}
-                />
-              ) : snapshot.alerts.status === 'unavailable' ? (
-                <UnavailableState
-                  title="Alert stream unavailable"
-                  reason={snapshot.alerts.reason ?? 'No active alert stream connected.'}
-                />
-              ) : snapshot.alerts.status === 'empty' ? (
-                <EmptyState
-                  title="No active exceptions"
-                  description="No critical operational anomalies detected."
-                />
-              ) : (
-                <div className="feed-list">
-                  {snapshot.alerts.rows.map((al) => (
-                    <div key={al.id} className="feed-item">
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-1)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-                          <StatusBadge
-                            tone={al.severity === 'critical' ? 'danger' : al.severity === 'warning' ? 'warning' : 'info'}
-                            label={al.severity === 'critical' ? 'Critical' : 'Warning'}
-                          />
-                          <strong className="type-callout" style={{ color: 'var(--text-primary)' }}>{al.title}</strong>
-                        </div>
-                        <p className="type-footnote">{al.description}</p>
-                        <div className="type-footnote">
-                          Entity: <span className="mono">{al.relatedEntity}</span> · {al.detectedAt}
-                        </div>
-                      </div>
-                      <Link to={al.destinationPath} className="tw-link" style={{ fontSize: 'var(--type-footnote-size)', whiteSpace: 'nowrap' }}>
-                        Investigate
-                      </Link>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </article>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-              <article className="tw-card">
-                <div className="kpi-card-top">
-                  <h3 className="type-headline">System Health</h3>
-                  <StatusBadge
-                    tone={snapshot.systemHealth.status === 'error' ? 'danger' : snapshot.systemHealth.monitored ? 'success' : 'neutral'}
-                    label={snapshot.systemHealth.status === 'error' ? 'Error' : snapshot.systemHealth.monitored ? 'Healthy' : 'Not Monitored'}
-                  />
-                </div>
-                {snapshot.systemHealth.status === 'error' ? (
-                  <ErrorState
-                    title="Health check failed"
-                    message={snapshot.systemHealth.errorMessage ?? snapshot.systemHealth.message}
-                    onRetry={() => void load()}
-                  />
-                ) : (
-                  <div className="tw-recessed" style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-3)' }}>
-                    <ServerOff size={18} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
-                    <div>
-                      <div className="type-callout" style={{ color: 'var(--text-primary)' }}>
-                        {snapshot.systemHealth.monitored ? 'Health Telemetry Connected' : 'Health Telemetry Unconnected'}
-                      </div>
-                      <p className="type-footnote" style={{ marginTop: 'var(--space-1)' }}>{snapshot.systemHealth.message}</p>
-                    </div>
-                  </div>
-                )}
-              </article>
-
-              <article className="tw-card">
-                <div className="kpi-card-top">
-                  <h3 className="type-headline">Quick Actions ({user.roleLabel})</h3>
-                  <span className="type-footnote">Permission-scoped</span>
-                </div>
-                <div className="quick-actions-grid">
-                  {quickActions.map((nav) => (
-                    <Link key={nav.id} to={`${nav.path}${filterQueryString}`} className="quick-action-link">
-                      <span>{nav.label}</span>
-                      <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
-                    </Link>
-                  ))}
-                </div>
-              </article>
-            </div>
           </section>
         </>
       )}
@@ -1002,35 +748,39 @@ export function DashboardPage({
       >
         {metricSpec && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-            <div className="mini-stat"><span className="type-footnote">Formula</span><span className="mono type-footnote" style={{ color: 'var(--text-primary)' }}>{metricSpec.formula}</span></div>
-            <div className="mini-stat"><span className="type-footnote">Date Basis</span><span>{metricSpec.dateBasis}</span></div>
-            <div className="mini-stat"><span className="type-footnote">Currency</span><span>{metricSpec.currency}</span></div>
-            <div className="mini-stat"><span className="type-footnote">Collection Model</span><span>{metricSpec.collectionModel}</span></div>
-            <div className="mini-stat"><span className="type-footnote">Update Frequency</span><span>{metricSpec.updateFrequency}</span></div>
+            <div className="mini-stat">
+              <span className="type-footnote">Formula</span>
+              <span className="mono type-footnote" style={{ color: 'var(--text-primary)' }}>
+                {metricSpec.formula}
+              </span>
+            </div>
+            <div className="mini-stat">
+              <span className="type-footnote">Date Basis</span>
+              <span>{metricSpec.dateBasis}</span>
+            </div>
+            <div className="mini-stat">
+              <span className="type-footnote">Currency</span>
+              <span>{metricSpec.currency}</span>
+            </div>
+            <div className="mini-stat">
+              <span className="type-footnote">Collection Model</span>
+              <span>{metricSpec.collectionModel}</span>
+            </div>
+            <div className="mini-stat">
+              <span className="type-footnote">Update Frequency</span>
+              <span>{metricSpec.updateFrequency}</span>
+            </div>
             <div className="tw-recessed" style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-2)' }}>
               <AlertCircle size={16} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
               <div>
-                <div className="type-callout" style={{ color: 'var(--text-primary)' }}>Notes &amp; Exclusions</div>
+                <div className="type-callout" style={{ color: 'var(--text-primary)' }}>
+                  Notes &amp; Exclusions
+                </div>
                 <p className="type-footnote">{metricSpec.limitations}</p>
               </div>
             </div>
           </div>
         )}
-      </DetailDrawer>
-
-      {/* Masked Record Inspection Drawer */}
-      <DetailDrawer
-        open={Boolean(selectedRecord)}
-        title={selectedRecord?.title ?? 'Record'}
-        subtitle={selectedRecord?.subtitle}
-        onClose={() => setSelectedRecord(null)}
-      >
-        {selectedRecord?.fields.map(([k, v]) => (
-          <div key={k} className="mini-stat">
-            <span className="type-footnote">{k}</span>
-            <strong className="type-callout" style={{ color: 'var(--text-primary)' }}>{v}</strong>
-          </div>
-        ))}
       </DetailDrawer>
     </div>
   );

@@ -28,6 +28,7 @@ import { useAuth } from '../../auth/AuthContext';
 import type { NavCategory } from '../../types/navigation';
 import { Button } from '../ui/Button';
 import { Tooltip } from '../ui/Tooltip';
+import { SidebarNavItem } from './SidebarNavItem';
 
 const CATEGORIES: NavCategory[] = ['Overview', 'Business', 'Finance', 'Operations', 'Insights', 'Administration'];
 const GROUP_STORAGE_KEY = 'tw_sidebar_groups_v1';
@@ -65,7 +66,8 @@ interface SidebarProps {
 export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile }: SidebarProps) {
   const { user, can } = useAuth();
   const location = useLocation();
-  const fullLogoSrc = '/assets/brand/ticketwale-logo-dark.png';
+  const fullLogoSrc = '/assets/brand/ticketwale-logo-light.png';
+  const isCollapsed = collapsed && !mobileOpen;
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const defaults: Record<string, boolean> = Object.fromEntries(CATEGORIES.map((c) => [c, true]));
@@ -110,12 +112,12 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile
     <>
       {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile} aria-hidden="true" />}
       <aside
-        className={`app-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`.trim()}
+        className={`app-sidebar ${isCollapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`.trim()}
         aria-label="Primary navigation"
       >
         <div className="sidebar-header">
           <NavLink to="/dashboard" className="sidebar-brand" onClick={onCloseMobile}>
-            {collapsed ? (
+            {isCollapsed ? (
               <img
                 src="/assets/brand/ticketwale-icon.png"
                 alt="Ticketwale"
@@ -161,11 +163,11 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile
           {CATEGORIES.map((category) => {
             const items = MASTER_NAVIGATION.filter((item) => item.category === category && can(item.resource));
             if (items.length === 0) return null;
-            const isExpanded = collapsed || Boolean(openGroups[category]);
+            const isExpanded = isCollapsed || Boolean(openGroups[category]);
 
             return (
               <div key={category} className="nav-group">
-                {!collapsed && (
+                {!isCollapsed && (
                   <button
                     type="button"
                     className="nav-group-toggle"
@@ -182,35 +184,23 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile
                 )}
 
                 {isExpanded &&
-                  items.map((item) => {
-                    const linkNode = (
-                      <NavLink
-                        key={item.id}
-                        to={item.path}
-                        onClick={onCloseMobile}
-                        aria-label={item.label}
-                        className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                      >
-                        {getNavIcon(item.id)}
-                        <span className="nav-item-label">{item.label}</span>
-                      </NavLink>
-                    );
-
-                    return collapsed ? (
-                      <Tooltip key={item.id} content={item.label} side="right" delay={150}>
-                        {linkNode}
-                      </Tooltip>
-                    ) : (
-                      linkNode
-                    );
-                  })}
+                  items.map((item) => (
+                    <SidebarNavItem
+                      key={item.id}
+                      to={item.path}
+                      label={item.label}
+                      icon={getNavIcon(item.id)}
+                      collapsed={isCollapsed}
+                      onNavigate={onCloseMobile}
+                    />
+                  ))}
               </div>
             );
           })}
         </nav>
 
         <div className="sidebar-footer" aria-label="Signed-in workspace account">
-          {collapsed ? (
+          {isCollapsed ? (
             <Tooltip content={`${user.displayName} (${user.roleLabel})`} side="right" delay={150}>
               <div className="sidebar-profile-card" tabIndex={0}>
                 <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
@@ -220,10 +210,10 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile
             <div className="sidebar-profile-card">
               <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
               <div className="sidebar-footer-meta">
-                <span className="type-callout" style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="type-callout sidebar-profile-name">
                   {user.displayName}
                 </span>
-                <span className="type-footnote" style={{ color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="type-footnote sidebar-profile-role">
                   {user.roleLabel}
                 </span>
               </div>

@@ -291,6 +291,22 @@
   --btn-destructive-bg-active: var(--destructive-fill-pressed);
   --btn-destructive-fg: var(--destructive-on-fill);
 
+  /* Navigation Sidebar (Dark Charcoal Shell + Light Ticket-Stub Active Item) */
+  --sidebar-bg: #141715;
+  --sidebar-surface-elevated: #1C201D;
+  --sidebar-border: #272D29;
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.07);
+  --sidebar-fg-muted: #A7B0AA;
+  --sidebar-fg-group: #8E9992;
+  --sidebar-fg-strong: #F4F5F3;
+  --sidebar-ticket-bg: #F4F5F3;
+  --sidebar-ticket-bg-hover: #EAECE9;
+  --sidebar-ticket-fg: #141715;
+  --sidebar-ticket-icon-accent: var(--primitive-olive-200);
+  --sidebar-ticket-icon-border: var(--primitive-olive-500);
+  --sidebar-ticket-perforation: rgba(20, 23, 21, 0.24);
+  --sidebar-focus-ring: var(--primitive-olive-400);
+
   --input-bg: var(--bg-surface);
   --input-fg: var(--text-primary);
   --input-placeholder: var(--text-tertiary);

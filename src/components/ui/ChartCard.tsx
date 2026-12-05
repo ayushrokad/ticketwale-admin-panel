@@ -6,6 +6,7 @@ interface ChartCardProps {
   title: string;
   summary: string;
   badge?: React.ReactNode;
+  headerControls?: React.ReactNode;
   status: 'ready' | 'empty' | 'unavailable' | 'error';
   unavailableReason?: string;
   emptyReason?: string;
@@ -26,6 +27,7 @@ export function ChartCard({
   title,
   summary,
   badge,
+  headerControls,
   status,
   unavailableReason = 'No connected data source for this chart yet.',
   emptyReason = 'No chart data available for this period.',
@@ -48,17 +50,20 @@ export function ChartCard({
           <p className="type-footnote" style={{ marginTop: 'var(--space-1)' }}>{summary}</p>
         </div>
 
-        {status === 'ready' && (
-          <SegmentedControl<'chart' | 'table'>
-            value={mode}
-            ariaLabel={`${title} display mode`}
-            onChange={setMode}
-            options={[
-              { value: 'chart', label: 'Chart' },
-              { value: 'table', label: 'Data table' },
-            ]}
-          />
-        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-2)' }}>
+          {headerControls}
+          {status === 'ready' && (
+            <SegmentedControl<'chart' | 'table'>
+              value={mode}
+              ariaLabel={`${title} display mode`}
+              onChange={setMode}
+              options={[
+                { value: 'chart', label: 'Chart' },
+                { value: 'table', label: 'Data table' },
+              ]}
+            />
+          )}
+        </div>
       </div>
 
       {status === 'error' ? (

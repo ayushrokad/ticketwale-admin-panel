@@ -88,12 +88,16 @@ interface InventoryPayload {
 interface OrganizationsPayload {
   totalOrganizations?: number | null;
   previousOrganizations?: number | null;
+  activeOrganizations?: number | null;
+  previousActiveOrganizations?: number | null;
   items?: OrganizationSummary[];
 }
 
 interface CustomersPayload {
   totalCustomers?: number | null;
   previousCustomers?: number | null;
+  activeCustomers?: number | null;
+  previousActiveCustomers?: number | null;
   newCustomers?: number;
   firstTimeBuyers?: number;
   returningBuyers?: number;
@@ -261,8 +265,19 @@ export function buildUnconfiguredSnapshot(
       },
       {
         id: 'total_organizations',
-        label: 'Total Organizations',
+        label: 'Total Organizers',
         metricSpecId: 'total_organizations',
+        valueDisplay: null,
+        numericValue: null,
+        status: 'unavailable',
+        unavailableReason: API_CONFIG.endpoints.organizations.documentedStatus,
+        freshness: 'Not connected',
+        drilldownPath: '/organizations',
+      },
+      {
+        id: 'active_organizations',
+        label: 'Active Organizers',
+        metricSpecId: 'active_organizations',
         valueDisplay: null,
         numericValue: null,
         status: 'unavailable',
@@ -285,6 +300,17 @@ export function buildUnconfiguredSnapshot(
         id: 'total_customers',
         label: 'Total Customers',
         metricSpecId: 'total_customers',
+        valueDisplay: null,
+        numericValue: null,
+        status: 'unavailable',
+        unavailableReason: API_CONFIG.endpoints.customers.documentedStatus,
+        freshness: 'Not connected',
+        drilldownPath: '/customers',
+      },
+      {
+        id: 'active_customers',
+        label: 'Active Customers',
+        metricSpecId: 'active_customers',
         valueDisplay: null,
         numericValue: null,
         status: 'unavailable',
@@ -688,10 +714,19 @@ export async function fetchDashboardSnapshot(
   const derivedSeries =
     (finData?.series?.length ?? 0) > 0
       ? (finData?.series ?? [])
-      : verifiedTxns.length > 0
-        ? bucketFinancialSeries(verifiedTxns, 'daily', (t) => t.timestamp, (t) => t.amount, (t) => t.collectionModel, (t) => t.currency, filters.currency)
-        : paidBookings.length > 0
-          ? bucketFinancialSeries(paidBookings, 'daily', (b) => b.timestamp, (b) => b.bookingValue, (b) => b.collectionModel, (b) => b.currency, filters.currency)
+      : paidBookings.length > 0 && verifiedTxns.length === 0
+        ? bucketFinancialSeries(
+            paidBookings,
+            'daily',
+            (b) => b.timestamp,
+            (b) => b.bookingValue,
+            (b) => b.collectionModel,
+            (b) => b.currency,
+            filters.currency,
+            (b) => b.ticketQty
+          )
+        : verifiedTxns.length > 0
+          ? bucketFinancialSeries(verifiedTxns, 'daily', (t) => t.timestamp, (t) => t.amount, (t) => t.collectionModel, (t) => t.currency, filters.currency)
           : [];
 
   const derivedTotalBookings =
@@ -720,6 +755,13 @@ export async function fetchDashboardSnapshot(
       ? orgData.totalOrganizations
       : organizations.state === 'ok'
         ? orgRows.length
+        : null;
+
+  const derivedActiveOrgs =
+    orgData?.activeOrganizations !== undefined && orgData?.activeOrganizations !== null
+      ? orgData.activeOrganizations
+      : organizations.state === 'ok'
+        ? orgRows.filter((o) => o.eventsCount > 0).length
         : null;
 
   const derivedCapacity = invData?.totalCapacity ?? eventRows.reduce((s, e) => s + e.capacity, 0);
@@ -789,9 +831,11 @@ export async function fetchDashboardSnapshot(
       makeNumericKpi('platform_revenue', 'Platform Revenue', 'platform_revenue', '/finance', financials, finData?.recognizedPlatformRevenue, finData?.previousPlatformRevenue, filters, { currency: true, masked: !canSeeMoney, pendingRules: !rulesConfirmed }),
       makeNumericKpi('total_bookings', 'Total Bookings', 'total_bookings', '/orders', orders, derivedTotalBookings, ordData?.previousBookings, filters, { unverifiedReason: eps.orders.documentedStatus }),
       makeNumericKpi('tickets_sold', 'Tickets Sold', 'tickets_sold', '/tickets', inventory, derivedTicketsSold, invData?.previousTicketsSold, filters, { unverifiedReason: eps.inventory.documentedStatus }),
-      makeNumericKpi('total_organizations', 'Total Organizations', 'total_organizations', '/organizations', organizations, derivedTotalOrgs, orgData?.previousOrganizations, filters, { unverifiedReason: eps.organizations.documentedStatus }),
+      makeNumericKpi('total_organizations', 'Total Organizers', 'total_organizations', '/organizations', organizations, derivedTotalOrgs, orgData?.previousOrganizations, filters, { unverifiedReason: eps.organizations.documentedStatus }),
+      makeNumericKpi('active_organizations', 'Active Organizers', 'active_organizations', '/organizations', organizations, derivedActiveOrgs, orgData?.previousActiveOrganizations, filters, { unverifiedReason: eps.organizations.documentedStatus }),
       makeNumericKpi('active_events', 'Active Events', 'active_events', '/events', inventory, derivedActiveEvents, invData?.previousActiveEventsCount, filters, { unverifiedReason: eps.inventory.documentedStatus }),
       makeNumericKpi('total_customers', 'Total Customers', 'total_customers', '/customers', customers, custData?.totalCustomers, custData?.previousCustomers, filters, { unverifiedReason: eps.customers.documentedStatus }),
+      makeNumericKpi('active_customers', 'Active Customers', 'active_customers', '/customers', customers, custData?.activeCustomers, custData?.previousActiveCustomers, filters, { unverifiedReason: eps.customers.documentedStatus }),
       makeNumericKpi('todays_checkins', "Today's Check-ins", 'todays_checkins', '/gates', gates, gateData?.todayCheckIns, gateData?.previousTodayCheckIns, filters, { unverifiedReason: eps.gates.documentedStatus }),
     ],
     financialSeriesState:

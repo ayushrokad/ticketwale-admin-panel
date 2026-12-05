@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Eye, QrCode } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
+import { RankedComparisonBars } from '../charts/RankedComparisonBars';
 import { Button } from '../components/ui/Button';
+import { ChartCard } from '../components/ui/ChartCard';
 import { DataTable, type TableColumn } from '../components/ui/DataTable';
 import { DetailDrawer } from '../components/ui/DetailDrawer';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SubNavTabs, type SubNavTabItem } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
@@ -32,7 +35,19 @@ interface TicketsInventoryResponse {
     complimentary?: number | null;
     cancelled?: number | null;
     refunded?: number | null;
+    utilizationPct?: number | null;
+    sellThroughPct?: number | null;
+    soldOutEventsCount?: number | null;
+    lowInventoryEventsCount?: number | null;
   };
+  eventSummaries?: Array<{
+    eventRef: string;
+    eventTitle: string;
+    capacity: number;
+    sold: number;
+    available: number;
+    free: number;
+  }>;
   inventoryRows: Array<{
     id: string;
     eventTitle: string;
@@ -233,30 +248,166 @@ export function TicketsInventoryPage() {
       <SubNavTabs tabs={tabs} activeTab={tab} onChange={setTab} ariaLabel="Ticket & inventory views" />
 
       {tab === 'inventory' && (
-        <section className="tw-card">
-          <DataTable
-            columns={inventoryColumns}
-            rows={res.data?.inventoryRows ?? []}
-            rowKey={(r) => r.id}
-            status={res.status}
+        <div className="tab-content-stack">
+          <ChartCard
+            title="Ticket & Inventory Utilization"
+            summary={
+              res.status === 'ready' && res.data?.summary?.utilizationPct !== undefined && res.data?.summary?.utilizationPct !== null
+                ? `${formatNumber(res.data.summary.sold ?? 0)} sold · ${formatNumber(res.data.summary.available ?? 0)} available · ${res.data.summary.utilizationPct}% utilized.`
+                : 'Sold versus available tickets, holds, complimentary allocations, and zone utilization.'
+            }
+            badge={
+              (res.data?.inventoryRows ?? []).filter((r) => r.available < 0).length > 0 ? (
+                <StatusBadge
+                  tone="danger"
+                  label={`${(res.data?.inventoryRows ?? []).filter((r) => r.available < 0).length} Negative Inventory Anomaly`}
+                />
+              ) : undefined
+            }
+            status={
+              res.status === 'error'
+                ? 'error'
+                : res.status === 'unavailable'
+                  ? 'unavailable'
+                  : (res.data?.eventSummaries?.length ?? res.data?.inventoryRows?.length ?? 0) > 0
+                    ? 'ready'
+                    : 'empty'
+            }
             unavailableReason={res.unavailableReason}
+            emptyReason="No event or zone inventory records available for this period."
             errorMessage={res.errorMessage}
             onRetry={() => void res.reload()}
-            emptyTitle="No inventory records found"
-            emptyDescription="Event zone and ticket category capacity rows appear here."
-            searchQuery={search}
-            onSearchChange={setSearch}
-            searchPlaceholder="Search event, zone, or category..."
-            enableColumnChooser
-            enablePagination
-            onRowClick={(r) => setSelectedInventory(r)}
+            chartView={
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+                <RankedComparisonBars
+                  items={(
+                    res.data?.eventSummaries ??
+                    (res.data?.inventoryRows ?? []).slice(0, 6).map((r) => ({
+                      eventRef: r.id,
+                      eventTitle: `${r.eventTitle} (${r.zoneName})`,
+                      capacity: r.capacity,
+                      sold: r.sold,
+                      available: r.available,
+                      free: r.free,
+                    }))
+                  ).map((e) => ({
+                    label: e.eventTitle,
+                    secondaryLabel: `Cap ${formatNumber(e.capacity)} · Free ${formatNumber(e.free)}`,
+                    value: e.available < 0 ? e.available : e.sold,
+                    max: e.capacity,
+                    displayValue:
+                      e.available < 0
+                        ? `${formatNumber(e.sold)} sold (${e.available} avail)`
+                        : `${formatNumber(e.sold)} sold · ${formatNumber(e.available)} avail`,
+                    alert: e.available < 0,
+                  }))}
+                />
+                {res.data?.summary && (
+                  <div className="tw-separator-top metric-strip-grid">
+                    <div className="mini-stat">
+                      <span className="type-footnote">Sell-Through</span>
+                      <strong className="tabular">{res.data.summary.sellThroughPct !== null && res.data.summary.sellThroughPct !== undefined ? `${res.data.summary.sellThroughPct}%` : '—'}</strong>
+                    </div>
+                    <div className="mini-stat">
+                      <span className="type-footnote">Utilization</span>
+                      <strong className="tabular">{res.data.summary.utilizationPct !== null && res.data.summary.utilizationPct !== undefined ? `${res.data.summary.utilizationPct}%` : '—'}</strong>
+                    </div>
+                    <div className="mini-stat">
+                      <span className="type-footnote">Sold-out / Low Inv</span>
+                      <strong className="tabular">
+                        {res.data.summary.soldOutEventsCount ?? 0} / {res.data.summary.lowInventoryEventsCount ?? 0}
+                      </strong>
+                    </div>
+                  </div>
+                )}
+              </div>
+            }
+            tableView={
+              <table className="tw-table">
+                <thead>
+                  <tr>
+                    <th>Event / Zone</th>
+                    <th className="num">Capacity</th>
+                    <th className="num">Sold</th>
+                    <th className="num">Available</th>
+                    <th className="num">Free</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(res.data?.eventSummaries ??
+                    (res.data?.inventoryRows ?? []).map((r) => ({
+                      eventRef: r.id,
+                      eventTitle: `${r.eventTitle} (${r.zoneName})`,
+                      capacity: r.capacity,
+                      sold: r.sold,
+                      available: r.available,
+                      free: r.free,
+                    }))
+                  ).map((e) => (
+                    <tr key={e.eventRef}>
+                      <td>{e.eventTitle}</td>
+                      <td className="num">{formatNumber(e.capacity)}</td>
+                      <td className="num">{formatNumber(e.sold)}</td>
+                      <td className="num">{formatNumber(e.available)}</td>
+                      <td className="num">{formatNumber(e.free)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            }
           />
-        </section>
+
+          <section className="tw-card">
+            <DataTable
+              viewId="tickets.inventory"
+              cardColumns={2}
+              columns={inventoryColumns}
+              rows={res.data?.inventoryRows ?? []}
+              rowKey={(r) => r.id}
+              status={res.status}
+              unavailableReason={res.unavailableReason}
+              errorMessage={res.errorMessage}
+              onRetry={() => void res.reload()}
+              emptyTitle="No inventory records found"
+              emptyDescription="Event zone and ticket category capacity rows appear here."
+              searchQuery={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search event, zone, or category..."
+              enableColumnChooser
+              enablePagination
+              onRowClick={(r) => setSelectedInventory(r)}
+              renderCard={(r) => (
+                <RecordCard
+                  title={`${r.zoneName} · ${r.categoryName}`}
+                  subtitle={`${r.eventTitle} · ${r.organizerName}`}
+                  badges={<StatusBadge tone={resolveStatusTone(r.available < 0 ? 'Anomaly' : r.status, 'ticket')} label={r.status} />}
+                  fields={[
+                    { label: 'Capacity', value: formatNumber(r.capacity), tabular: true },
+                    { label: 'Sold', value: formatNumber(r.sold), tabular: true },
+                    { label: 'Reserved', value: formatNumber(r.reserved), tabular: true },
+                    { label: 'Available', value: r.available < 0 ? <StatusBadge tone="danger" label={`${r.available} Anomaly`} /> : formatNumber(r.available), tabular: true },
+                    { label: 'Complimentary', value: formatNumber(r.free), tabular: true },
+                    { label: 'Sell-Through', value: r.sellThroughPct !== null ? `${r.sellThroughPct}%` : '—', tabular: true },
+                  ]}
+                  onClick={() => setSelectedInventory(r)}
+                  actions={
+                    <Button size="sm" variant="tertiary" onClick={() => setSelectedInventory(r)}>
+                      <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                      <span>Inspect</span>
+                    </Button>
+                  }
+                />
+              )}
+            />
+          </section>
+        </div>
       )}
 
       {tab === 'tickets' && (
         <section className="tw-card">
           <DataTable
+            viewId="tickets.issued"
+            cardColumns={2}
             columns={ticketColumns}
             rows={res.data?.tickets ?? []}
             rowKey={(r) => r.ticketRef}
@@ -272,6 +423,31 @@ export function TicketsInventoryPage() {
             enableColumnChooser
             enablePagination
             onRowClick={setSelectedTicket}
+            renderCard={(r) => (
+              <RecordCard
+                title={r.ticketRef}
+                subtitle={`${r.eventTitle} · ${r.zoneName} (${r.ticketCategory})`}
+                badges={
+                  <>
+                    <StatusBadge tone={resolveStatusTone(r.ticketStatus)} label={r.ticketStatus} />
+                    <StatusBadge tone={resolveStatusTone(r.checkInStatus)} label={r.checkInStatus} />
+                  </>
+                }
+                fields={[
+                  { label: 'Booking Ref', value: r.bookingRef, mono: true },
+                  { label: 'Customer', value: r.customerMasked },
+                  { label: 'Price', value: formatCurrency(r.price, r.currency), tabular: true },
+                  { label: 'Issued Date', value: r.issuedDate.slice(0, 10), tabular: true },
+                ]}
+                onClick={() => setSelectedTicket(r)}
+                actions={
+                  <Button size="sm" variant="tertiary" onClick={() => setSelectedTicket(r)}>
+                    <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <span>Inspect</span>
+                  </Button>
+                }
+              />
+            )}
           />
         </section>
       )}
@@ -282,6 +458,8 @@ export function TicketsInventoryPage() {
             Note: Organizer complimentary allocations stored locally on scanner/admin devices are tagged separately until centrally synced.
           </p>
           <DataTable
+            viewId="tickets.complimentary"
+            cardColumns={2}
             columns={compColumns}
             rows={res.data?.complimentaryAllocations ?? []}
             rowKey={(r) => r.allocationRef}
@@ -293,6 +471,23 @@ export function TicketsInventoryPage() {
             onSearchChange={setSearch}
             searchPlaceholder="Search allocation ref, recipient, or event..."
             enablePagination
+            renderCard={(r) => (
+              <RecordCard
+                title={r.recipient}
+                subtitle={`${r.allocationRef} · ${r.eventTitle} · ${r.zoneName}`}
+                badges={
+                  <>
+                    <StatusBadge tone={r.syncScope === 'Server Synced' ? 'success' : 'warning'} label={r.syncScope} />
+                    <StatusBadge tone={resolveStatusTone(r.status, 'ticket')} label={r.status} />
+                  </>
+                }
+                fields={[
+                  { label: 'Assigned By', value: r.assignedBy },
+                  { label: 'Assigned / Returned / Rem', value: `${r.assignedQty} / ${r.returnedQty} / ${r.remainingBalance}`, tabular: true },
+                  { label: 'Allocation Date', value: r.allocationDate.slice(0, 10), tabular: true },
+                ]}
+              />
+            )}
           />
         </section>
       )}

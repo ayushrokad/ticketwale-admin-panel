@@ -18,35 +18,67 @@ import type {
 } from '../types/entities';
 import { aggregateSingleCurrencyAmounts, isValidIsoLikeDate } from './dataQualityAudit';
 
-function daysAgoIso(days: number): number {
-  return Date.now() - days * 86_400_000;
+export const APP_TIMEZONE = 'Asia/Kolkata';
+
+function toCalendarDayMs(dateInput: Date | string, timeZone = APP_TIMEZONE): number | null {
+  const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(d);
+  const year = Number(parts.find((p) => p.type === 'year')?.value);
+  const month = Number(parts.find((p) => p.type === 'month')?.value);
+  const day = Number(parts.find((p) => p.type === 'day')?.value);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+  return Date.UTC(year, month - 1, day);
+}
+
+export function isWithinLastCalendarDays(
+  isoDate: string,
+  days: number,
+  timeZone = APP_TIMEZONE,
+  referenceDate: Date = new Date()
+): boolean {
+  if (!isValidIsoLikeDate(isoDate)) return false;
+  const targetMs = toCalendarDayMs(isoDate, timeZone);
+  const todayMs = toCalendarDayMs(referenceDate, timeZone);
+  if (targetMs === null || todayMs === null) return false;
+  const diffDays = Math.round((todayMs - targetMs) / 86_400_000);
+  return diffDays >= 0 && diffDays < days;
 }
 
 export function deriveOrganizationSummary(items: OrganizationRecord[]) {
-  const cutoff30d = daysAgoIso(30);
+  const seen = new Set<string>();
+  const uniqueOrgs: OrganizationRecord[] = [];
+  for (const org of items) {
+    if (seen.has(org.orgRef)) continue;
+    seen.add(org.orgRef);
+    uniqueOrgs.push(org);
+  }
+
   let active = 0;
   let suspended = 0;
-  let withActiveEvents = 0;
   let withoutEvents = 0;
-  let newlyRegistered = 0;
 
-  for (const org of items) {
-    if (org.accountStatus === 'Active') active += 1;
-    if (org.accountStatus === 'Suspended') suspended += 1;
-    if (org.activeEvents > 0) withActiveEvents += 1;
-    if (org.totalEvents === 0) withoutEvents += 1;
-    if (isValidIsoLikeDate(org.registrationDate) && Date.parse(org.registrationDate) >= cutoff30d) {
-      newlyRegistered += 1;
+  for (const org of uniqueOrgs) {
+    // Mutually exclusive partitioning so organizers are never double-counted across categories
+    if (org.accountStatus === 'Suspended') {
+      suspended += 1;
+    } else if (org.totalEvents <= 0) {
+      withoutEvents += 1;
+    } else if (org.accountStatus === 'Active') {
+      active += 1;
     }
   }
 
   return {
-    total: items.length,
+    total: uniqueOrgs.length,
     active,
     suspended,
-    withActiveEvents,
     withoutEvents,
-    newlyRegistered,
   };
 }
 
@@ -78,32 +110,49 @@ export function deriveEventSummary(items: EventRecord[]) {
   };
 }
 
-export function deriveCustomerSummary(items: CustomerRecord[]) {
-  const cutoff30d = daysAgoIso(30);
-  let newCustomers = 0;
-  let activeCustomers = 0;
-  let firstTimeBuyers = 0;
-  let returningBuyers = 0;
-
+export function deriveCustomerSummary(
+  items: CustomerRecord[],
+  referenceDate: Date = new Date()
+) {
+  const seen = new Set<string>();
+  const uniqueCustomers: CustomerRecord[] = [];
   for (const cust of items) {
+    if (seen.has(cust.customerRef)) continue;
+    seen.add(cust.customerRef);
+    uniqueCustomers.push(cust);
+  }
+
+  let newCustomersLast7d = 0;
+  let activeCustomers = 0;
+  let oneTimeBuyers = 0;
+  let repeatBuyers = 0;
+
+  for (const cust of uniqueCustomers) {
     if (cust.accountStatus === 'Active') activeCustomers += 1;
-    if (cust.buyerSegment === 'First-Time' || cust.totalBookings === 1) firstTimeBuyers += 1;
-    if (cust.buyerSegment === 'Returning' || cust.totalBookings > 1) returningBuyers += 1;
-    if (isValidIsoLikeDate(cust.registrationDate) && Date.parse(cust.registrationDate) >= cutoff30d) {
-      newCustomers += 1;
+    if (isWithinLastCalendarDays(cust.registrationDate, 7, APP_TIMEZONE, referenceDate)) {
+      newCustomersLast7d += 1;
+    }
+    // Mutually exclusive booking count classification (cannot count a customer in both buckets)
+    if (cust.totalBookings > 1) {
+      repeatBuyers += 1;
+    } else if (cust.totalBookings === 1) {
+      oneTimeBuyers += 1;
     }
   }
 
-  const buyersTotal = firstTimeBuyers + returningBuyers;
+  const buyersWithQualifyingBookings = oneTimeBuyers + repeatBuyers;
   const repeatRatePct =
-    buyersTotal > 0 ? Number(((returningBuyers / buyersTotal) * 100).toFixed(1)) : items.length > 0 ? 0 : null;
+    buyersWithQualifyingBookings > 0
+      ? Number(((repeatBuyers / buyersWithQualifyingBookings) * 100).toFixed(1))
+      : null;
 
   return {
-    total: items.length,
-    newCustomers,
+    total: uniqueCustomers.length,
+    newCustomersLast7d,
     activeCustomers,
-    firstTimeBuyers,
-    returningBuyers,
+    oneTimeBuyers,
+    repeatBuyers,
+    buyersWithQualifyingBookings,
     repeatRatePct,
   };
 }
@@ -314,7 +363,8 @@ export function bucketFinancialSeries<T>(
   getAmount: (row: T) => number | null | undefined,
   getModel: (row: T) => 'platform' | 'organizer',
   getCurrency: (row: T) => CurrencyCode,
-  targetCurrency?: CurrencyCode
+  targetCurrency?: CurrencyCode,
+  getTickets?: (row: T) => number | null | undefined
 ): FinancialSeriesPoint[] {
   const grouped = new Map<string, FinancialSeriesPoint>();
 
@@ -326,14 +376,21 @@ export function bucketFinancialSeries<T>(
       continue;
     }
     const label = toBucketKey(rawDate, granularity);
+    const tix = getTickets ? getTickets(row) : undefined;
     const entry = grouped.get(label) ?? {
       label,
       gmv: 0,
       platformCollectedCash: 0,
       organizerCollectedValue: 0,
       platformRevenue: null,
+      bookings: 0,
+      ticketsSold: getTickets ? 0 : undefined,
     };
     entry.gmv = Number((entry.gmv + amt).toFixed(2));
+    entry.bookings = (entry.bookings ?? 0) + 1;
+    if (getTickets && tix !== null && tix !== undefined && Number.isFinite(tix)) {
+      entry.ticketsSold = (entry.ticketsSold ?? 0) + tix;
+    }
     if (getModel(row) === 'platform') {
       entry.platformCollectedCash = Number((entry.platformCollectedCash + amt).toFixed(2));
     } else {
