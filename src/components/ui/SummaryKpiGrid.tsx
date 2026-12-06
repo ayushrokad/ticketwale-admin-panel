@@ -1,10 +1,13 @@
+import { HelpCircle } from 'lucide-react';
 import { StatusBadge } from './StatusBadge';
+import { Tooltip } from './Tooltip';
 
 export interface SimpleKpiMetric {
   id: string;
   label: string;
   value: string | null;
   sublabel?: string;
+  tooltip?: string;
   status: 'ready' | 'unavailable' | 'restricted' | 'error';
 }
 
@@ -14,7 +17,22 @@ export function SummaryKpiGrid({ metrics }: { metrics: SimpleKpiMetric[] }) {
       {metrics.map((m) => (
         <article key={m.id} className="tw-card">
           <div className="kpi-card-top">
-            <span className="type-callout" style={{ fontWeight: 500 }}>{m.label}</span>
+            {m.tooltip ? (
+              <Tooltip content={m.tooltip}>
+                <button
+                  type="button"
+                  className="kpi-label-btn"
+                  aria-label={`Metric definition for ${m.label}`}
+                >
+                  <span>{m.label}</span>
+                  <HelpCircle size={13} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </Tooltip>
+            ) : (
+              <span className="type-callout" style={{ fontWeight: 500 }}>
+                {m.label}
+              </span>
+            )}
             {m.status === 'unavailable' && <StatusBadge tone="neutral" label="Unavailable" />}
             {m.status === 'restricted' && <StatusBadge tone="neutral" label="Restricted" />}
             {m.status === 'error' && <StatusBadge tone="danger" label="Error" />}

@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Send } from 'lucide-react';
+import { MessageSquare, Send } from 'lucide-react';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { DataTable, type TableColumn } from '../components/ui/DataTable';
 import { FormField } from '../components/ui/FormField';
-import { SearchField, Switch, TextArea } from '../components/ui/controls';
+import { Switch, TextArea } from '../components/ui/controls';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
-import { EmptyState, ErrorState, UnavailableState } from '../components/ui/StateViews';
+import { RecordCard } from '../components/ui/RecordCard';
+import { EmptyState } from '../components/ui/StateViews';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
 import { useToast } from '../components/ui/Toast';
@@ -80,8 +82,11 @@ export function SupportChatsPage() {
       if (filterVals.status && c.status !== filterVals.status) return false;
       if (filterVals.priority && c.priority !== filterVals.priority) return false;
       if (filterVals.userType && c.userType !== filterVals.userType) return false;
+      if (filterVals.agent && !(c.assignedAgent ?? 'Unassigned').toLowerCase().includes(filterVals.agent.trim().toLowerCase())) {
+        return false;
+      }
       if (q) {
-        const hay = `${c.conversationRef} ${c.userName} ${c.subject} ${c.contactMasked}`.toLowerCase();
+        const hay = `${c.conversationRef} ${c.userName} ${c.subject} ${c.contactMasked} ${c.linkedBookingRef ?? ''} ${c.linkedEventTitle ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -92,6 +97,82 @@ export function SupportChatsPage() {
     () => filtered.find((c) => c.conversationRef === selectedId) ?? filtered[0] ?? null,
     [filtered, selectedId]
   );
+
+  const columns: TableColumn<SupportConversationRecord>[] = [
+    {
+      key: 'subject',
+      header: 'Conversation',
+      sortValue: (c) => c.subject,
+      render: (c) => (
+        <div>
+          <strong>{c.subject}</strong>
+          <div className="type-footnote mono">
+            {c.conversationRef} · {c.category}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'requester',
+      header: 'Requester',
+      sortValue: (c) => c.userName,
+      render: (c) => (
+        <div>
+          <strong>{c.userName}</strong>
+          <div className="type-footnote">
+            {c.userType} · {c.contactMasked}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'priority',
+      header: 'Priority',
+      render: (c) => <StatusBadge tone={resolveStatusTone(c.priority, 'support')} label={c.priority} />,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (c) => <StatusBadge tone={resolveStatusTone(c.status, 'support')} label={c.status} />,
+    },
+    {
+      key: 'agent',
+      header: 'Assigned Agent',
+      render: (c) => c.assignedAgent ?? 'Unassigned',
+    },
+    {
+      key: 'booking',
+      header: 'Linked Booking',
+      defaultHidden: true,
+      render: (c) => <span className="mono">{c.linkedBookingRef ?? '—'}</span>,
+    },
+    {
+      key: 'updated',
+      header: 'Last Updated',
+      sortValue: (c) => c.lastUpdated,
+      render: (c) => c.lastUpdated,
+    },
+    {
+      key: 'actions',
+      header: 'Thread',
+      render: (c) => {
+        const isActive = activeConversation?.conversationRef === c.conversationRef;
+        return (
+          <Button
+            size="sm"
+            variant={isActive ? 'secondary' : 'tertiary'}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedId(c.conversationRef);
+            }}
+          >
+            <MessageSquare size={14} strokeWidth={1.5} aria-hidden="true" />
+            <span>{isActive ? 'Selected' : 'Open Thread'}</span>
+          </Button>
+        );
+      },
+    },
+  ];
 
   const kpis: SimpleKpiMetric[] = useMemo(() => {
     const s = res.data?.summary;
@@ -157,55 +238,64 @@ export function SupportChatsPage() {
         onReset={() => setFilterVals({})}
       />
 
-      <div className="split-inbox-layout">
-        {/* Left Panel: Conversation List */}
-        <section className="tw-card" aria-label="Conversation inbox list">
-          <FormField id="sup-search" label="Search inbox">
-            <SearchField id="sup-search" value={search} onChange={setSearch} placeholder="Search ref, user, subject..." />
-          </FormField>
-
-          {res.status === 'error' ? (
-            <ErrorState message={res.errorMessage ?? 'Unable to load support conversations.'} onRetry={() => void res.reload()} />
-          ) : res.status === 'unavailable' ? (
-            <UnavailableState title="Inbox unavailable" reason={res.unavailableReason ?? 'Support inbox source not connected.'} />
-          ) : filtered.length === 0 ? (
-            <EmptyState title="No conversations found" description="No support tickets match the active filters." />
-          ) : (
-            <div className="feed-list">
-              {filtered.map((c) => {
-                const active = activeConversation?.conversationRef === c.conversationRef;
-                return (
-                  <button
-                    key={c.conversationRef}
-                    type="button"
+      <section className="tw-card" aria-label="Conversation inbox directory">
+        <DataTable
+          viewId="support.conversations"
+          cardColumns={2}
+          columns={columns}
+          rows={filtered}
+          rowKey={(c) => c.conversationRef}
+          status={res.status}
+          unavailableReason={res.unavailableReason}
+          errorMessage={res.errorMessage}
+          onRetry={() => void res.reload()}
+          emptyTitle="No conversations found"
+          emptyDescription="No support tickets match the active filters."
+          searchQuery={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Search ref, requester, subject, or booking ref..."
+          enableColumnChooser
+          enablePagination
+          onRowClick={(c) => setSelectedId(c.conversationRef)}
+          renderCard={(c) => {
+            const isActive = activeConversation?.conversationRef === c.conversationRef;
+            return (
+              <RecordCard
+                title={c.subject}
+                subtitle={`${c.conversationRef} · ${c.category}`}
+                badges={
+                  <>
+                    <StatusBadge tone={resolveStatusTone(c.priority, 'support')} label={c.priority} />
+                    <StatusBadge tone={resolveStatusTone(c.status, 'support')} label={c.status} />
+                  </>
+                }
+                fields={[
+                  { label: 'Requester', value: `${c.userName} (${c.userType})` },
+                  { label: 'Contact', value: c.contactMasked, tabular: true },
+                  { label: 'Assigned Agent', value: c.assignedAgent ?? 'Unassigned' },
+                  { label: 'Linked Booking', value: c.linkedBookingRef ?? '—', mono: true },
+                  { label: 'Linked Event', value: c.linkedEventTitle ?? '—', fullWidth: true },
+                  { label: 'Last Message', value: c.lastMessage, fullWidth: true },
+                ]}
+                footerMeta={`Updated ${c.lastUpdated}`}
+                actions={
+                  <Button
+                    size="sm"
+                    variant={isActive ? 'secondary' : 'tertiary'}
                     onClick={() => setSelectedId(c.conversationRef)}
-                    className="feed-item"
-                    style={{
-                      textAlign: 'left',
-                      background: active ? 'var(--bg-surface-recessed)' : 'transparent',
-                      border: 'none',
-                      borderBottom: '1px solid var(--separator)',
-                      cursor: 'pointer',
-                      fontFamily: 'inherit',
-                      padding: 'var(--space-3)',
-                      borderRadius: 'var(--radius-sm)',
-                    }}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-                        <strong className="type-callout" style={{ color: 'var(--text-primary)' }}>{c.subject}</strong>
-                        <StatusBadge tone={resolveStatusTone(c.priority, 'support')} label={c.priority} />
-                      </div>
-                      <div className="type-footnote">{c.userName} ({c.userType}) · {c.lastUpdated}</div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                    <MessageSquare size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <span>{isActive ? 'Selected' : 'Open Thread'}</span>
+                  </Button>
+                }
+              />
+            );
+          }}
+        />
+      </section>
 
-        {/* Middle Panel: Thread & Composer */}
+      <div className="grid-split-8-4">
+        {/* Thread & Composer */}
         <section className="tw-card" aria-label="Conversation message thread">
           <h2 className="type-headline">{activeConversation ? activeConversation.subject : 'Conversation Thread'}</h2>
           {!activeConversation ? (
@@ -259,7 +349,7 @@ export function SupportChatsPage() {
           )}
         </section>
 
-        {/* Right Panel: User & Linked Context */}
+        {/* User & Linked Context */}
         <section className="tw-card" aria-label="Linked customer and booking details">
           <h2 className="type-headline">Context &amp; Controls</h2>
           {!activeConversation ? (

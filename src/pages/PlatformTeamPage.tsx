@@ -10,6 +10,7 @@ import { FormField } from '../components/ui/FormField';
 import { SelectField, TextField } from '../components/ui/controls';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SubNavTabs, type SubNavTabItem } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
@@ -343,6 +344,7 @@ export function PlatformTeamPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="platform-team.list"
           columns={columns}
           rows={filteredItems}
           rowKey={(r) => r.teamRef}
@@ -356,6 +358,34 @@ export function PlatformTeamPage() {
           searchPlaceholder="Search name, email, or team reference..."
           enableColumnChooser
           enablePagination
+          renderCard={(r) => (
+            <RecordCard
+              leading={
+                <div className="tw-avatar" aria-hidden="true">
+                  {r.fullName.slice(0, 2).toUpperCase()}
+                </div>
+              }
+              title={r.fullName}
+              subtitle={`${r.teamRef} · ${r.email}`}
+              badges={
+                <>
+                  <StatusBadge tone="info" label={r.roleLabel} />
+                  <StatusBadge tone={resolveStatusTone(r.accountStatus)} label={r.accountStatus} />
+                </>
+              }
+              fields={[
+                { label: 'Last Login', value: r.lastLogin ?? 'Never' },
+                { label: 'Created Date', value: r.createdDate },
+                { label: 'Permission Summary', value: r.permissionSummary, fullWidth: true },
+              ]}
+              actions={
+                <Button size="sm" variant="tertiary" onClick={() => navigate(`/platform-team/${r.teamRef}`)}>
+                  <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Manage</span>
+                </Button>
+              }
+            />
+          )}
           onRowClick={(r) => navigate(`/platform-team/${r.teamRef}`)}
         />
       </section>

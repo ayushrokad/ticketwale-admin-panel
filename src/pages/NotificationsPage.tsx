@@ -9,6 +9,7 @@ import { FormField } from '../components/ui/FormField';
 import { SelectField, TextArea, TextField } from '../components/ui/controls';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
 import { useToast } from '../components/ui/Toast';
@@ -205,6 +206,7 @@ export function NotificationsPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="notifications.list"
           columns={columns}
           rows={filtered}
           rowKey={(r) => r.notificationRef}
@@ -218,6 +220,24 @@ export function NotificationsPage() {
           searchPlaceholder="Search notification ref, recipient, subject, or booking/event ref..."
           enableColumnChooser
           enablePagination
+          renderCard={(r) => (
+            <RecordCard
+              title={r.subject}
+              subtitle={`${r.recipientName} (${r.recipientType}) · ${r.recipientContactMasked}`}
+              badges={<StatusBadge tone={resolveStatusTone(r.deliveryStatus)} label={r.deliveryStatus} />}
+              fields={[
+                { label: 'Notification Ref', value: r.notificationRef, mono: true },
+                { label: 'Category / Channel', value: `${r.category} · ${r.channel}` },
+                { label: 'Created / Sent', value: `${r.createdDate} → ${r.sentDate ?? '—'}`, fullWidth: true },
+              ]}
+              actions={
+                <Button size="sm" variant="tertiary" onClick={() => setSelectedItem(r)}>
+                  <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Inspect</span>
+                </Button>
+              }
+            />
+          )}
           onRowClick={setSelectedItem}
         />
       </section>

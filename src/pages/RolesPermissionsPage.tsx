@@ -12,6 +12,7 @@ import { TextField } from '../components/ui/controls';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PermissionMatrix } from '../components/ui/PermissionMatrix';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SubNavTabs, type SubNavTabItem } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
@@ -334,6 +335,7 @@ export function RolesPermissionsPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="roles.list"
           columns={columns}
           rows={filtered}
           rowKey={(r) => r.roleId}
@@ -343,6 +345,29 @@ export function RolesPermissionsPage() {
           onSearchChange={setSearch}
           searchPlaceholder="Search role name, reference, or description..."
           enablePagination
+          renderCard={(r) => (
+            <RecordCard
+              title={r.roleName}
+              subtitle={r.roleId}
+              badges={
+                <>
+                  <StatusBadge tone={resolveStatusTone(r.roleType)} label={r.roleType} />
+                  <StatusBadge tone={resolveStatusTone(r.status)} label={r.status} />
+                </>
+              }
+              fields={[
+                { label: 'Description', value: r.description, fullWidth: true },
+                { label: 'Permissions', value: formatNumber(countPerms(r.permissions)), tabular: true },
+                { label: 'Last Updated', value: `${r.lastUpdated} · ${r.updatedBy}` },
+              ]}
+              actions={
+                <Button size="sm" variant="tertiary" onClick={() => navigate(`/roles-permissions/${r.roleId}`)}>
+                  <KeyRound size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Matrix</span>
+                </Button>
+              }
+            />
+          )}
           onRowClick={(r) => navigate(`/roles-permissions/${r.roleId}`)}
         />
       </section>

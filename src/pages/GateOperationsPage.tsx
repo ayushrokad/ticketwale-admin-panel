@@ -7,6 +7,7 @@ import { DataTable, type TableColumn } from '../components/ui/DataTable';
 import { DetailDrawer } from '../components/ui/DetailDrawer';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SubNavTabs, type SubNavTabItem } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
@@ -31,6 +32,13 @@ interface GateOpsResponse {
     activeGateStaff?: number | null;
   };
   eventCheckIns: Array<{ eventTitle: string; checkedIn: number; eligible: number }>;
+  scanOutcomes?: {
+    valid: number;
+    usedDuplicate: number;
+    invalid: number;
+    wrongEvent: number;
+    expired: number;
+  };
   scans: GateScanRecord[];
   staff: GateStaffRecord[];
 }
@@ -184,39 +192,56 @@ export function GateOperationsPage() {
       <SubNavTabs tabs={tabs} activeTab={tab} onChange={setTab} ariaLabel="Gate operations views" />
 
       {tab === 'overview' && (
-        <ChartCard
-          title="Check-ins by Event & Validation Integrity"
-          summary="Only backend-confirmed validations increment check-ins; local scanner attempts without server validation are excluded."
-          status={res.status === 'error' ? 'error' : (res.data?.eventCheckIns?.length ?? 0) > 0 ? 'ready' : 'empty'}
-          emptyReason="No validated check-in records exist for the current selection."
-          errorMessage={res.errorMessage}
-          onRetry={() => void res.reload()}
-          chartView={
-            <RankedComparisonBars
-              items={(res.data?.eventCheckIns ?? []).map((e) => ({
-                label: e.eventTitle,
-                value: e.checkedIn,
-                max: Math.max(1, e.eligible),
-                displayValue: `${formatNumber(e.checkedIn)} / ${formatNumber(e.eligible)}`,
-              }))}
-            />
-          }
-          tableView={
-            <table className="tw-table">
-              <thead><tr><th>Event</th><th className="num">Checked In</th><th className="num">Eligible</th></tr></thead>
-              <tbody>
-                {(res.data?.eventCheckIns ?? []).map((e) => (
-                  <tr key={e.eventTitle}><td>{e.eventTitle}</td><td className="num">{formatNumber(e.checkedIn)}</td><td className="num">{formatNumber(e.eligible)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          }
-        />
+        <div className="tab-content-stack">
+          <ChartCard
+            title="Check-ins by Event & Validation Integrity"
+            summary="Only backend-confirmed validations increment check-ins; local scanner attempts without server validation are excluded."
+            status={res.status === 'error' ? 'error' : (res.data?.eventCheckIns?.length ?? 0) > 0 ? 'ready' : 'empty'}
+            emptyReason="No validated check-in records exist for the current selection."
+            errorMessage={res.errorMessage}
+            onRetry={() => void res.reload()}
+            chartView={
+              <RankedComparisonBars
+                items={(res.data?.eventCheckIns ?? []).map((e) => ({
+                  label: e.eventTitle,
+                  value: e.checkedIn,
+                  max: Math.max(1, e.eligible),
+                  displayValue: `${formatNumber(e.checkedIn)} / ${formatNumber(e.eligible)}`,
+                }))}
+              />
+            }
+            tableView={
+              <table className="tw-table">
+                <thead><tr><th>Event</th><th className="num">Checked In</th><th className="num">Eligible</th></tr></thead>
+                <tbody>
+                  {(res.data?.eventCheckIns ?? []).map((e) => (
+                    <tr key={e.eventTitle}><td>{e.eventTitle}</td><td className="num">{formatNumber(e.checkedIn)}</td><td className="num">{formatNumber(e.eligible)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            }
+          />
+
+          <section className="tw-card" aria-label="Scan Outcomes Breakdown">
+            <div className="kpi-card-top">
+              <h2 className="type-headline">Scan Outcomes Breakdown</h2>
+              <span className="type-footnote">Authoritative validation results</span>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+              <StatusBadge tone="success" label={`Valid: ${formatNumber(res.data?.scanOutcomes?.valid ?? (res.data?.scans ?? []).filter((s) => s.result === 'valid').length)}`} />
+              <StatusBadge tone="warning" label={`Duplicate (Used): ${formatNumber(res.data?.scanOutcomes?.usedDuplicate ?? (res.data?.scans ?? []).filter((s) => s.result === 'used').length)}`} />
+              <StatusBadge tone="danger" label={`Invalid: ${formatNumber(res.data?.scanOutcomes?.invalid ?? (res.data?.scans ?? []).filter((s) => s.result === 'invalid').length)}`} />
+              <StatusBadge tone="danger" label={`Wrong Event: ${formatNumber(res.data?.scanOutcomes?.wrongEvent ?? (res.data?.scans ?? []).filter((s) => s.result === 'wrong-event').length)}`} />
+              <StatusBadge tone="neutral" label={`Expired: ${formatNumber(res.data?.scanOutcomes?.expired ?? (res.data?.scans ?? []).filter((s) => s.result === 'expired').length)}`} />
+            </div>
+          </section>
+        </div>
       )}
 
       {tab === 'scans' && (
         <section className="tw-card">
           <DataTable
+            viewId="gates.scans"
             columns={scanColumns}
             rows={res.data?.scans ?? []}
             rowKey={(r) => r.scanRef}
@@ -229,6 +254,20 @@ export function GateOperationsPage() {
             enableColumnChooser
             enablePagination
             density="compact"
+            renderCard={(r) => (
+              <RecordCard
+                title={`${r.eventTitle} · ${r.zoneName}`}
+                subtitle={`${r.scanRef} · ${r.gateName}`}
+                badges={<StatusBadge tone={resolveStatusTone(r.result, 'gate')} label={r.result} />}
+                fields={[
+                  { label: 'Scan Ref', value: r.scanRef, mono: true },
+                  { label: 'Ticket Ref', value: r.ticketRefMasked, mono: true },
+                  { label: 'Booking Ref', value: r.bookingRef, mono: true },
+                  { label: 'Gate / Operator', value: `${r.gateName} · ${r.operatorName}` },
+                  { label: 'Timestamp', value: r.scanTimestamp, fullWidth: true },
+                ]}
+              />
+            )}
           />
         </section>
       )}
@@ -236,6 +275,7 @@ export function GateOperationsPage() {
       {tab === 'staff' && (
         <section className="tw-card">
           <DataTable
+            viewId="gates.staff"
             columns={staffColumns}
             rows={res.data?.staff ?? []}
             rowKey={(r) => r.staffRef}
@@ -246,6 +286,25 @@ export function GateOperationsPage() {
             onSearchChange={setSearch}
             searchPlaceholder="Search gate staff name, email, event, or gate..."
             enablePagination
+            renderCard={(r) => (
+              <RecordCard
+                title={r.name}
+                subtitle={`${r.email} · ${r.phoneMasked}`}
+                badges={<StatusBadge tone={resolveStatusTone(r.assignmentStatus)} label={r.assignmentStatus} />}
+                fields={[
+                  { label: 'Assigned Event', value: r.assignedEvent },
+                  { label: 'Gate', value: r.assignedGate },
+                  { label: 'Check-ins', value: formatNumber(r.checkInCount), tabular: true },
+                  { label: 'Last Activity', value: r.lastActivity ?? '—' },
+                ]}
+                actions={
+                  <Button size="sm" variant="tertiary" onClick={() => setSelectedStaff(r)}>
+                    <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <span>Profile</span>
+                  </Button>
+                }
+              />
+            )}
           />
         </section>
       )}

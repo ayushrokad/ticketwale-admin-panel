@@ -9,6 +9,7 @@ import { FormField } from '../components/ui/FormField';
 import { Checkbox, SegmentedControl, SelectField } from '../components/ui/controls';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useToast } from '../components/ui/Toast';
 import { useAsyncResource } from '../hooks/useAsyncResource';
@@ -191,6 +192,7 @@ export function ReportsExportsPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="reports.list"
           columns={columns}
           rows={filtered}
           rowKey={(r) => r.reportRef}
@@ -204,6 +206,63 @@ export function ReportsExportsPage() {
           searchPlaceholder="Search report name, reference, or requester..."
           enableColumnChooser
           enablePagination
+          renderCard={(r) => (
+            <RecordCard
+              title={r.reportName}
+              subtitle={`${r.reportRef} · ${r.category}`}
+              badges={
+                <>
+                  <StatusBadge tone={resolveStatusTone(r.status, 'report')} label={r.status} />
+                  <span className="mono">{r.format}</span>
+                </>
+              }
+              fields={[
+                { label: 'Report Ref', value: r.reportRef, mono: true },
+                { label: 'Requested By', value: r.requestedBy },
+                { label: 'Format', value: r.format, mono: true },
+                { label: 'Expires', value: r.expiration ?? '—' },
+                { label: 'Filters Applied', value: r.appliedFiltersSummary, fullWidth: true },
+                { label: 'Requested / Completed', value: `${r.requestedTime} → ${r.completedTime ?? '—'}`, fullWidth: true },
+              ]}
+              actions={
+                <div style={{ display: 'inline-flex', gap: 'var(--space-1)' }}>
+                  <Button
+                    iconOnly
+                    variant="tertiary"
+                    aria-label="Download report"
+                    tooltip="Download"
+                    disabled={!r.downloadUrl}
+                    onClick={() => pushToast({ tone: 'info', title: 'Download triggered', description: r.reportName })}
+                  >
+                    <Download size={14} strokeWidth={1.5} aria-hidden="true" />
+                  </Button>
+                  <Button
+                    iconOnly
+                    variant="tertiary"
+                    aria-label="Re-run report"
+                    tooltip="Re-run"
+                    onClick={async () => {
+                      await mutateApiResource(`/api/super-admin/reports/${r.reportRef}/rerun`, 'POST', {});
+                      pushToast({ tone: 'info', title: 'Report re-run requested', description: r.reportRef });
+                    }}
+                  >
+                    <RotateCw size={14} strokeWidth={1.5} aria-hidden="true" />
+                  </Button>
+                  {canManage && (
+                    <Button
+                      iconOnly
+                      variant="tertiary"
+                      aria-label="Delete report"
+                      tooltip="Delete"
+                      onClick={() => setConfirmDeleteRef(r.reportRef)}
+                    >
+                      <Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />
+                    </Button>
+                  )}
+                </div>
+              }
+            />
+          )}
         />
       </section>
 
