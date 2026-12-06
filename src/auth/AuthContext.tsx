@@ -99,7 +99,10 @@ export function AuthProvider({
     } catch {
       // ignore
     }
-    return true;
+    if (import.meta.env.VITEST) {
+      return true;
+    }
+    return Boolean(readStoredSession());
   });
 
   const user = ROLE_PRESETS[role];
@@ -116,24 +119,49 @@ export function AuthProvider({
       const configuredBaseUrl = (baseUrlOverride ?? import.meta.env.VITE_API_BASE_URL ?? '').trim();
 
       if (!configuredBaseUrl && import.meta.env.DEV && !import.meta.env.VITEST) {
-        const demoEmail = String(import.meta.env.VITE_DEMO_ADMIN_EMAIL ?? '').trim();
-        const demoPassword = String(import.meta.env.VITE_DEMO_ADMIN_PASSWORD ?? '');
-        if (demoEmail && demoPassword) {
-          if (trimmedEmail.toLowerCase() === demoEmail.toLowerCase() && password === demoPassword) {
+        try {
+          const fetcher = fetchImpl ?? fetch;
+          const res = await fetcher('/api/super-admin/auth/login', {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ email: trimmedEmail, password, rememberMe }),
+          });
+          if (res.ok) {
+            const payload = (await res.json()) as { role?: PlatformRole };
+            const nextRole: PlatformRole =
+              payload?.role && payload.role in ROLE_PRESETS ? payload.role : 'super_admin';
             writeStoredSession({
               email: trimmedEmail,
-              role: 'super_admin',
+              role: nextRole,
               rememberMe,
               signedInAt: new Date().toISOString(),
             });
-            setRole('super_admin');
+            setRole(nextRole);
             setIsAuthenticated(true);
             return { ok: true };
           }
+          if (res.status === 404 || res.status === 501) {
+            return {
+              ok: false,
+              unavailable: true,
+              message:
+                'Authentication service is not configured. Configure VITE_API_BASE_URL or local .env dev credentials.',
+            };
+          }
+          const errPayload = (await res.json().catch(() => ({}))) as { message?: string };
           return {
             ok: false,
             unavailable: false,
-            message: 'Invalid email or password.',
+            message: errPayload.message ?? 'Invalid email or password.',
+          };
+        } catch {
+          return {
+            ok: false,
+            unavailable: true,
+            message: 'Unable to reach local development authentication endpoint.',
           };
         }
       }
