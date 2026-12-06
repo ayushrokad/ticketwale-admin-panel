@@ -27,7 +27,6 @@ import { MASTER_NAVIGATION } from '../../auth/permissions';
 import { useAuth } from '../../auth/AuthContext';
 import type { NavCategory } from '../../types/navigation';
 import { Button } from '../ui/Button';
-import { Tooltip } from '../ui/Tooltip';
 import { SidebarNavItem } from './SidebarNavItem';
 
 const CATEGORIES: NavCategory[] = ['Overview', 'Business', 'Finance', 'Operations', 'Insights', 'Administration'];
@@ -64,7 +63,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile }: SidebarProps) {
-  const { user, can } = useAuth();
+  const { can } = useAuth();
   const location = useLocation();
   const fullLogoSrc = '/assets/brand/ticketwale-logo-light.png';
   const isCollapsed = collapsed && !mobileOpen;
@@ -100,13 +99,6 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile
       return next;
     });
   }
-
-  const initials = user.displayName
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0] ?? '')
-    .join('')
-    .toUpperCase() || 'SA';
 
   return (
     <>
@@ -198,28 +190,6 @@ export function Sidebar({ collapsed, mobileOpen, onToggleCollapse, onCloseMobile
             );
           })}
         </nav>
-
-        <div className="sidebar-footer" aria-label="Signed-in workspace account">
-          {isCollapsed ? (
-            <Tooltip content={`${user.displayName} (${user.roleLabel})`} side="right" delay={150}>
-              <div className="sidebar-profile-card" tabIndex={0}>
-                <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
-              </div>
-            </Tooltip>
-          ) : (
-            <div className="sidebar-profile-card">
-              <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
-              <div className="sidebar-footer-meta">
-                <span className="type-callout sidebar-profile-name">
-                  {user.displayName}
-                </span>
-                <span className="type-footnote sidebar-profile-role">
-                  {user.roleLabel}
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
       </aside>
     </>
   );

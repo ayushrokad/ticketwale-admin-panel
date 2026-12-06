@@ -118,7 +118,7 @@ describe('Interaction Affordance, Global Row Hover & Adaptive Workspace Sidebar'
 
     const collapseBtn = screen.getByRole('button', { name: 'Collapse sidebar' });
     expect(collapseBtn).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByLabelText('Signed-in workspace account')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Signed-in workspace account')).not.toBeInTheDocument();
 
     // Toggle Overview navigation group collapsed & expanded
     const businessToggle = screen.getByRole('button', { name: 'Business' });

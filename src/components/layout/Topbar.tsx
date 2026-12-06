@@ -13,7 +13,7 @@ interface TopbarProps {
 }
 
 export function Topbar({ onOpenMobileNav, onOpenSearch }: TopbarProps) {
-  const { user, can } = useAuth();
+  const { user, can, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -116,6 +116,16 @@ export function Topbar({ onOpenMobileNav, onOpenSearch }: TopbarProps) {
                       Manage Roles &amp; Permissions
                     </Button>
                   )}
+                  <Button
+                    variant="tertiary"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      logout();
+                      navigate('/login', { replace: true });
+                    }}
+                  >
+                    Sign out
+                  </Button>
                 </div>
               </div>
             )}
