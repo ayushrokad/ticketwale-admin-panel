@@ -1,5 +1,6 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog';
 import { AlertTriangle, X } from 'lucide-react';
+import { MotionModalContent } from '../motion';
 import { Button } from './Button';
 
 interface ConfirmDialogProps {
@@ -45,6 +46,7 @@ export function ConfirmDialog({
             width: 'min(460px, calc(100vw - 32px))',
           }}
         >
+          <MotionModalContent style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
               {destructive && (
@@ -73,6 +75,7 @@ export function ConfirmDialog({
               {confirmLabel}
             </Button>
           </div>
+          </MotionModalContent>
         </AlertDialog.Popup>
       </AlertDialog.Portal>
     </AlertDialog.Root>

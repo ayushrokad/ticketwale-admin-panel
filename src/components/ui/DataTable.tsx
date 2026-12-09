@@ -1,11 +1,14 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ArrowDownUp, Columns3, Download, RefreshCw } from 'lucide-react';
+import { type CollectionViewMode, useViewMode } from '../../hooks/useViewMode';
 import { Button } from './Button';
 import { Pagination } from './Pagination';
 import { SmartPopover } from './SmartPopover';
-import { ErrorState } from './StateViews';
+import { EmptyState, ErrorState, UnavailableState } from './StateViews';
+import { ViewModeToggle } from './ViewModeToggle';
 import { Checkbox } from './controls/Checkbox';
 import { SearchField } from './controls/SearchField';
+import { SelectField } from './controls/SelectField';
 
 export type TableDensity = 'standard' | 'compact' | 'comfortable';
 
@@ -45,6 +48,18 @@ interface DataTableProps<T> {
   onExport?: () => void;
   toolbarExtra?: React.ReactNode;
   density?: TableDensity;
+  /** Unique scoped identifier for independent per-tab Table / Card view persistence */
+  viewId?: string;
+  defaultViewMode?: CollectionViewMode;
+  cardColumns?: 2 | 3;
+  renderCard?: (
+    row: T,
+    helpers: {
+      selected: boolean;
+      selectable: boolean;
+      onToggleSelect: () => void;
+    }
+  ) => React.ReactNode;
 }
 
 /**
@@ -78,10 +93,17 @@ export function DataTable<T>({
   onExport,
   toolbarExtra,
   density: initialDensity = 'standard',
+  viewId,
+  defaultViewMode = 'table',
+  cardColumns = 3,
+  renderCard,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [density, setDensity] = useState<TableDensity>(initialDensity);
+  const [viewMode, setViewMode] = useViewMode(viewId ?? '__default__', defaultViewMode);
+  const hasCardView = Boolean(renderCard);
+  const effectiveViewMode: CollectionViewMode = hasCardView ? viewMode : 'table';
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(
     () => new Set(columns.filter((c) => c.defaultHidden).map((c) => c.key))
   );
@@ -160,8 +182,19 @@ export function DataTable<T>({
     }
   }
 
+  const sortableColumns = useMemo(
+    () => columns.filter((c) => Boolean(c.sortValue)),
+    [columns]
+  );
+
   const showToolbar = Boolean(
-    onSearchChange || enableColumnChooser || onExport || onRefresh || toolbarExtra || (selectable && selectedKeys.length > 0)
+    hasCardView ||
+      onSearchChange ||
+      enableColumnChooser ||
+      onExport ||
+      onRefresh ||
+      toolbarExtra ||
+      (selectable && selectedKeys.length > 0)
   );
 
   return (
@@ -201,7 +234,31 @@ export function DataTable<T>({
                 <span>Refresh</span>
               </Button>
             )}
-            {enableColumnChooser && (
+            {effectiveViewMode === 'card' && sortableColumns.length > 0 && (
+              <div style={{ minWidth: 168 }}>
+                <SelectField
+                  compact
+                  searchable={false}
+                  ariaLabel="Sort records"
+                  value={sortKey ?? '__none__'}
+                  onChange={(next) => {
+                    if (next === '__none__') {
+                      setSortKey(null);
+                    } else {
+                      handleSort(next);
+                    }
+                  }}
+                  options={[
+                    { value: '__none__', label: 'Default order' },
+                    ...sortableColumns.map((c) => ({
+                      value: c.key,
+                      label: `Sort: ${c.header}${sortKey === c.key ? (sortDir === 'asc' ? ' (Asc)' : ' (Desc)') : ''}`,
+                    })),
+                  ]}
+                />
+              </div>
+            )}
+            {effectiveViewMode === 'table' && enableColumnChooser && (
               <div style={{ position: 'relative' }}>
                 <Button
                   variant="tertiary"
@@ -214,7 +271,7 @@ export function DataTable<T>({
               </div>
             )}
 
-            {enableColumnChooser && (
+            {effectiveViewMode === 'table' && enableColumnChooser && (
               <div ref={columnsAnchorRef} style={{ position: 'relative' }}>
                 <Button
                   size="sm"
@@ -250,6 +307,13 @@ export function DataTable<T>({
                 </SmartPopover>
               </div>
             )}
+            {hasCardView && (
+              <ViewModeToggle
+                value={effectiveViewMode}
+                onChange={setViewMode}
+                ariaLabel={viewId ? `View mode for ${viewId}` : 'Record view mode'}
+              />
+            )}
             {onExport && (
               <Button size="sm" variant="secondary" onClick={onExport}>
                 <Download size={14} strokeWidth={1.5} aria-hidden="true" />
@@ -260,113 +324,136 @@ export function DataTable<T>({
         </div>
       )}
 
-      <div className="tw-table-wrap">
-        <table className={`tw-table tw-table-sticky tw-density-${density}`}>
-          <thead>
-            <tr>
-              {selectable && (
-                <th style={{ width: 42 }}>
-                  <Checkbox
-                    checked={allSelectedOnPage}
-                    indeterminate={someSelectedOnPage}
-                    onChange={toggleAllOnPage}
-                    ariaLabel="Select all visible rows"
-                  />
-                </th>
-              )}
-              {visibleColumns.map((col) => (
-                <th
-                  key={col.key}
-                  className={col.align === 'right' ? 'num' : undefined}
-                  style={col.minWidth ? { minWidth: col.minWidth } : undefined}
-                >
-                  {col.sortValue ? (
-                    <button
-                      type="button"
-                      className="tw-sort-btn"
-                      onClick={() => handleSort(col.key)}
-                    >
-                      <span>{col.header}</span>
-                      <ArrowDownUp size={12} strokeWidth={1.5} aria-hidden="true" />
-                    </button>
-                  ) : (
-                    col.header
-                  )}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {status === 'unavailable' ? (
-              <tr className="tw-row-placeholder">
-                <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} style={{ padding: 'var(--space-5) var(--space-3)' }}>
-                  <div className="table-empty-inline">
-                    <div className="type-callout" style={{ color: 'var(--text-primary)' }}>No records available</div>
-                    <div className="type-footnote" style={{ marginTop: 'var(--space-1)' }}>{unavailableReason}</div>
-                  </div>
-                </td>
-              </tr>
-            ) : pagedRows.length === 0 ? (
-              <tr className="tw-row-placeholder">
-                <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} style={{ padding: 'var(--space-5) var(--space-3)' }}>
-                  <div className="table-empty-inline">
-                    <div className="type-callout" style={{ color: 'var(--text-primary)' }}>{emptyTitle}</div>
-                    <div className="type-footnote" style={{ marginTop: 'var(--space-1)' }}>{emptyDescription}</div>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              pagedRows.map((row) => {
-                const key = rowKey(row);
-                const isClickable = Boolean(onRowClick);
-                const isSelected = selectable && selectedKeys.includes(key);
-                const rowClasses = [
-                  isClickable ? 'tw-row-clickable' : '',
-                  isSelected ? 'tw-row-selected' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
-                return (
-                  <tr
-                    key={key}
-                    className={rowClasses || undefined}
-                    tabIndex={isClickable ? 0 : undefined}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    onKeyDown={
-                      onRowClick
-                        ? (e) => {
-                            if (
-                              (e.key === 'Enter' || e.key === ' ') &&
-                              !(e.target as HTMLElement).closest('button, a, input, [role="checkbox"]')
-                            ) {
-                              e.preventDefault();
-                              onRowClick(row);
-                            }
-                          }
-                        : undefined
-                    }
+      {effectiveViewMode === 'card' && renderCard ? (
+        status === 'unavailable' ? (
+          <UnavailableState title="No records available" reason={unavailableReason} />
+        ) : pagedRows.length === 0 ? (
+          <EmptyState title={emptyTitle} description={emptyDescription} />
+        ) : (
+          <div className="tw-record-card-grid" data-cols={cardColumns}>
+            {pagedRows.map((row) => {
+              const key = rowKey(row);
+              return (
+                <React.Fragment key={key}>
+                  {renderCard(row, {
+                    selected: selectable && selectedKeys.includes(key),
+                    selectable,
+                    onToggleSelect: () => toggleRow(key),
+                  })}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )
+      ) : (
+        <div className="tw-table-wrap">
+          <table className={`tw-table tw-table-sticky tw-density-${density}`}>
+            <thead>
+              <tr>
+                {selectable && (
+                  <th style={{ width: 42 }}>
+                    <Checkbox
+                      checked={allSelectedOnPage}
+                      indeterminate={someSelectedOnPage}
+                      onChange={toggleAllOnPage}
+                      ariaLabel="Select all visible rows"
+                    />
+                  </th>
+                )}
+                {visibleColumns.map((col) => (
+                  <th
+                    key={col.key}
+                    className={col.align === 'right' ? 'num' : undefined}
+                    style={col.minWidth ? { minWidth: col.minWidth } : undefined}
                   >
-                    {selectable && (
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={selectedKeys.includes(key)}
-                          onChange={() => toggleRow(key)}
-                          ariaLabel={`Select row ${key}`}
-                        />
-                      </td>
+                    {col.sortValue ? (
+                      <button
+                        type="button"
+                        className="tw-sort-btn"
+                        onClick={() => handleSort(col.key)}
+                      >
+                        <span>{col.header}</span>
+                        <ArrowDownUp size={12} strokeWidth={1.5} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      col.header
                     )}
-                    {visibleColumns.map((col) => (
-                      <td key={col.key} className={col.align === 'right' ? 'num' : undefined}>
-                        {col.render(row)}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {status === 'unavailable' ? (
+                <tr className="tw-row-placeholder">
+                  <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} style={{ padding: 'var(--space-5) var(--space-3)' }}>
+                    <div className="table-empty-inline">
+                      <div className="type-callout" style={{ color: 'var(--text-primary)' }}>No records available</div>
+                      <div className="type-footnote" style={{ marginTop: 'var(--space-1)' }}>{unavailableReason}</div>
+                    </div>
+                  </td>
+                </tr>
+              ) : pagedRows.length === 0 ? (
+                <tr className="tw-row-placeholder">
+                  <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} style={{ padding: 'var(--space-5) var(--space-3)' }}>
+                    <div className="table-empty-inline">
+                      <div className="type-callout" style={{ color: 'var(--text-primary)' }}>{emptyTitle}</div>
+                      <div className="type-footnote" style={{ marginTop: 'var(--space-1)' }}>{emptyDescription}</div>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                pagedRows.map((row) => {
+                  const key = rowKey(row);
+                  const isClickable = Boolean(onRowClick);
+                  const isSelected = selectable && selectedKeys.includes(key);
+                  const rowClasses = [
+                    isClickable ? 'tw-row-clickable' : '',
+                    isSelected ? 'tw-row-selected' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+                  return (
+                    <tr
+                      key={key}
+                      className={rowClasses || undefined}
+                      tabIndex={isClickable ? 0 : undefined}
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                      onKeyDown={
+                        onRowClick
+                          ? (e) => {
+                              if (
+                                (e.key === 'Enter' || e.key === ' ') &&
+                                !(e.target as HTMLElement).closest('button, a, input, [role="checkbox"]')
+                              ) {
+                                e.preventDefault();
+                                onRowClick(row);
+                              }
+                            }
+                          : undefined
+                      }
+                    >
+                      {selectable && (
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={selectedKeys.includes(key)}
+                            onChange={() => toggleRow(key)}
+                            ariaLabel={`Select row ${key}`}
+                          />
+                        </td>
+                      )}
+                      {visibleColumns.map((col) => (
+                        <td key={col.key} className={col.align === 'right' ? 'num' : undefined}>
+                          {col.render(row)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {enablePagination && (
         <Pagination

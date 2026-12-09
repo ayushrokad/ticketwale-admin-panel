@@ -237,7 +237,7 @@ describe('Compact Filter UX, Right FilterDrawer & Custom Controls', () => {
     rerender(<div />);
   });
 
-  it('renders uploaded Ticketwale PNG logos properly on light sidebar, collapsed icon, guide drawer, and excludes dark/contrast toggles', () => {
+  it('renders uploaded Ticketwale PNG logos properly on dark charcoal sidebar, collapsed icon, guide drawer, and excludes dark/contrast toggles', () => {
     const { rerender } = render(
       <MemoryRouter>
         <AuthProvider>
@@ -255,8 +255,8 @@ describe('Compact Filter UX, Right FilterDrawer & Custom Controls', () => {
       </MemoryRouter>,
     );
 
-    const lightImg = screen.getByAltText('Ticketwale') as HTMLImageElement;
-    expect(lightImg.getAttribute('src')).toBe('/assets/brand/ticketwale-logo-dark.png');
+    const sidebarLogo = screen.getByAltText('Ticketwale') as HTMLImageElement;
+    expect(sidebarLogo.getAttribute('src')).toBe('/assets/brand/ticketwale-logo-light.png');
 
     expect(screen.queryByRole('button', { name: /dark mode/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /contrast/i })).not.toBeInTheDocument();

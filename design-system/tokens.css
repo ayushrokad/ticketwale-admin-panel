@@ -78,6 +78,14 @@
   --primitive-red-900: #7F1D1D;
   --primitive-red-dark-bg: #331816;
 
+  --primitive-teal-100: #E0F5F2;
+  --primitive-teal-700: #0F766E;
+  --primitive-teal-800: #115E59;
+
+  --primitive-orange-100: #FFEDD5;
+  --primitive-orange-700: #C2410C;
+  --primitive-orange-800: #9A3412;
+
   /* Typography Primitives (Google Sans Flex primary override + JetBrains Mono IDs) */
   --primitive-font-sans: 'Google Sans Flex Variable', 'Google Sans Flex', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --primitive-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -155,6 +163,7 @@
   --destructive-on-fill: var(--primitive-neutral-0);
   --destructive-text: var(--primitive-red-700);
   --destructive-tint: var(--primitive-red-100);
+  --destructive-border: rgba(180, 35, 24, 0.35);
 
   /* Focus Ring */
   --focus-ring: var(--primitive-blue-700);
@@ -166,6 +175,10 @@
   --status-success-text: var(--primitive-green-700);
   --status-success-dot: var(--primitive-green-700);
 
+  --status-teal-bg: var(--primitive-teal-100);
+  --status-teal-text: var(--primitive-teal-800);
+  --status-teal-dot: var(--primitive-teal-700);
+
   --status-info-bg: var(--primitive-blue-100);
   --status-info-text: var(--primitive-blue-700);
   --status-info-dot: var(--primitive-blue-700);
@@ -173,6 +186,10 @@
   --status-warning-bg: var(--primitive-amber-100);
   --status-warning-text: var(--primitive-amber-800);
   --status-warning-dot: var(--primitive-amber-800);
+
+  --status-orange-bg: var(--primitive-orange-100);
+  --status-orange-text: var(--primitive-orange-800);
+  --status-orange-dot: var(--primitive-orange-700);
 
   --status-danger-bg: var(--primitive-red-100);
   --status-danger-text: var(--primitive-red-700);
@@ -290,6 +307,22 @@
   --btn-destructive-bg-hover: var(--destructive-fill-hover);
   --btn-destructive-bg-active: var(--destructive-fill-pressed);
   --btn-destructive-fg: var(--destructive-on-fill);
+
+  /* Navigation Sidebar (Dark Charcoal Shell + Light Ticket-Stub Active Item) */
+  --sidebar-bg: #141715;
+  --sidebar-surface-elevated: #1C201D;
+  --sidebar-border: #272D29;
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.07);
+  --sidebar-fg-muted: #A7B0AA;
+  --sidebar-fg-group: #8E9992;
+  --sidebar-fg-strong: #F4F5F3;
+  --sidebar-ticket-bg: #F4F5F3;
+  --sidebar-ticket-bg-hover: #EAECE9;
+  --sidebar-ticket-fg: #141715;
+  --sidebar-ticket-icon-accent: var(--primitive-olive-200);
+  --sidebar-ticket-icon-border: var(--primitive-olive-500);
+  --sidebar-ticket-perforation: rgba(20, 23, 21, 0.24);
+  --sidebar-focus-ring: var(--primitive-olive-400);
 
   --input-bg: var(--bg-surface);
   --input-fg: var(--text-primary);

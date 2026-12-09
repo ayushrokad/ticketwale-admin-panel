@@ -11,10 +11,12 @@ import { SegmentedControl } from '../components/ui/controls/SegmentedControl';
 import { SubNavTabs, type SubNavTabItem } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
 import { useToast } from '../components/ui/Toast';
+import { BookingStatusBarChart } from '../charts/BookingStatusBarChart';
 import { MultiLineFinancialChart } from '../charts/MultiLineFinancialChart';
+import { PlatformTrendChart } from '../charts/PlatformTrendChart';
 import { RankedComparisonBars } from '../charts/RankedComparisonBars';
 import { useAsyncResource } from '../hooks/useAsyncResource';
-import type { CurrencyCode, FinancialSeriesPoint } from '../types/dashboard';
+import type { BookingStatusSlice, CurrencyCode, FinancialSeriesPoint } from '../types/dashboard';
 import { exportRowsToCsv } from '../utils/exportCsv';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 
@@ -31,6 +33,16 @@ interface AnalyticsApiResponse {
   metrics?: Record<string, number | string | null>;
   financialSeries?: FinancialSeriesPoint[];
   rankedSeries?: Array<{ label: string; value: number; max: number; displayValue: string }>;
+  bookingStats?: {
+    attempts: number;
+    confirmed: number;
+    partialRefunds: number;
+    conversionRate: string | null;
+    abandonmentRate: string | null;
+    ticketsPerBooking: string | null;
+    distribution: BookingStatusSlice[];
+  };
+  topCities?: Array<{ city: string; bookings: number; gmv: number }>;
 }
 
 const VALID_SECTIONS: AnalyticsSection[] = [
@@ -181,6 +193,8 @@ export function PlatformAnalyticsPage() {
 
   const seriesPoints = res.data?.financialSeries ?? [];
   const rankedPoints = res.data?.rankedSeries ?? [];
+  const bookingStats = res.data?.bookingStats;
+  const topCities = res.data?.topCities ?? [];
 
   function handleExport() {
     if (!canExport) return;
@@ -234,39 +248,159 @@ export function PlatformAnalyticsPage() {
       <SummaryKpiGrid metrics={kpis} />
 
       <div className="grid-split-2">
-        <ChartCard
-          title={`${tabs.find((t) => t.id === activeTab)?.label ?? 'Analytics'} Trend`}
-          summary={`Time-series trend at ${granularity} granularity using actual verified records only.`}
-          status={!canSeeMoney && (activeTab === 'financial' || activeTab === 'business') ? 'unavailable' : res.status === 'error' ? 'error' : seriesPoints.length > 0 ? 'ready' : 'empty'}
-          emptyReason={`No ${activeTab} trend records exist for the selected range.`}
-          errorMessage={res.errorMessage}
-          onRetry={() => void res.reload()}
-          chartView={<MultiLineFinancialChart points={seriesPoints} currency={currency} />}
-          tableView={
-            <table className="tw-table">
-              <thead><tr><th>Period</th><th className="num">GMV</th><th className="num">Platform Cash</th><th className="num">Organizer Value</th></tr></thead>
-              <tbody>
-                {seriesPoints.map((pt) => (
-                  <tr key={pt.label}><td>{pt.label}</td><td className="num">{formatCurrency(pt.gmv, currency)}</td><td className="num">{formatCurrency(pt.platformCollectedCash, currency)}</td><td className="num">{formatCurrency(pt.organizerCollectedValue, currency)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          }
-        />
+        {activeTab === 'bookings' ? (
+          <ChartCard
+            title="Booking Performance & Status Distribution"
+            summary={
+              bookingStats
+                ? `${formatNumber(bookingStats.confirmed)} confirmed of ${formatNumber(bookingStats.attempts)} attempts${bookingStats.ticketsPerBooking ? ` · Avg ${bookingStats.ticketsPerBooking} tickets/booking.` : '.'}`
+                : 'Confirmed, pending, failed, cancelled, and refunded booking breakdown.'
+            }
+            status={res.status === 'error' ? 'error' : res.status === 'unavailable' ? 'unavailable' : (bookingStats?.distribution?.length ?? 0) > 0 ? 'ready' : 'empty'}
+            unavailableReason={res.unavailableReason}
+            emptyReason="No booking status breakdown records exist for the selected range."
+            errorMessage={res.errorMessage}
+            onRetry={() => void res.reload()}
+            chartView={
+              bookingStats ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+                  <BookingStatusBarChart slices={bookingStats.distribution} currency={currency} canSeeMoney={canSeeMoney} />
+                  <div className="tw-separator-top metric-strip-grid">
+                    <div className="mini-stat"><span className="type-footnote">Partial Refunds</span><strong className="tabular">{formatNumber(bookingStats.partialRefunds)}</strong></div>
+                    <div className="mini-stat"><span className="type-footnote">Conversion Rate</span><strong>{bookingStats.conversionRate ?? '—'}</strong></div>
+                    <div className="mini-stat"><span className="type-footnote">Abandonment Rate</span><strong>{bookingStats.abandonmentRate ?? '—'}</strong></div>
+                  </div>
+                </div>
+              ) : null
+            }
+            tableView={
+              <table className="tw-table">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th className="num">Bookings</th>
+                    <th className="num">Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(bookingStats?.distribution ?? []).map((s) => (
+                    <tr key={s.status}>
+                      <td>{s.status}</td>
+                      <td className="num">{formatNumber(s.count)}</td>
+                      <td className="num">{canSeeMoney ? formatCurrency(s.value, currency) : '••••'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            }
+          />
+        ) : activeTab === 'business' || activeTab === 'financial' ? (
+          <ChartCard
+            title={`${tabs.find((t) => t.id === activeTab)?.label ?? 'Analytics'} Trend`}
+            summary={`Time-series trend at ${granularity} granularity using actual verified records only.`}
+            status={!canSeeMoney ? 'unavailable' : res.status === 'error' ? 'error' : seriesPoints.length > 0 ? 'ready' : 'empty'}
+            unavailableReason={!canSeeMoney ? 'Financial charts are restricted to Executive and Finance roles.' : res.unavailableReason}
+            emptyReason={`No ${activeTab} trend records exist for the selected range.`}
+            errorMessage={res.errorMessage}
+            onRetry={() => void res.reload()}
+            chartView={<MultiLineFinancialChart points={seriesPoints} currency={currency} />}
+            tableView={
+              <table className="tw-table">
+                <thead><tr><th>Period</th><th className="num">GMV</th><th className="num">Platform Cash</th><th className="num">Organizer Value</th></tr></thead>
+                <tbody>
+                  {seriesPoints.map((pt) => (
+                    <tr key={pt.label}><td>{pt.label}</td><td className="num">{formatCurrency(pt.gmv, currency)}</td><td className="num">{formatCurrency(pt.platformCollectedCash, currency)}</td><td className="num">{formatCurrency(pt.organizerCollectedValue, currency)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            }
+          />
+        ) : (
+          <ChartCard
+            title={`${tabs.find((t) => t.id === activeTab)?.label ?? 'Analytics'} Volume Trend`}
+            summary={`Time-series volume at ${granularity} granularity using verified order counts.`}
+            status={res.status === 'error' ? 'error' : seriesPoints.some((p) => p.bookings !== null && p.bookings !== undefined) ? 'ready' : 'empty'}
+            unavailableReason={res.unavailableReason}
+            emptyReason={`No ${activeTab} trend records exist for the selected range.`}
+            errorMessage={res.errorMessage}
+            onRetry={() => void res.reload()}
+            chartView={
+              <PlatformTrendChart
+                points={seriesPoints}
+                metric={activeTab === 'events' ? 'ticketsSold' : 'bookings'}
+                currency={currency}
+              />
+            }
+            tableView={
+              <table className="tw-table">
+                <thead>
+                  <tr>
+                    <th>Period</th>
+                    <th className="num">{activeTab === 'events' ? 'Tickets Sold' : 'Bookings'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {seriesPoints.map((pt) => (
+                    <tr key={pt.label}>
+                      <td>{pt.label}</td>
+                      <td className="num">
+                        {formatNumber(
+                          activeTab === 'events' ? (pt.ticketsSold ?? 0) : (pt.bookings ?? 0)
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            }
+          />
+        )}
 
         <ChartCard
-          title={`${tabs.find((t) => t.id === activeTab)?.label ?? 'Analytics'} Breakdown`}
-          summary="Category, organization, geography, or gate distribution for the active selection."
-          status={res.status === 'error' ? 'error' : rankedPoints.length > 0 ? 'ready' : 'empty'}
+          title={
+            activeTab === 'customers'
+              ? 'Customer Geographic Breakdown'
+              : `${tabs.find((t) => t.id === activeTab)?.label ?? 'Analytics'} Breakdown`
+          }
+          summary={
+            activeTab === 'customers'
+              ? 'Top cities ranked by verified booking volume.'
+              : 'Category, organization, geography, or gate distribution for the active selection.'
+          }
+          status={
+            res.status === 'error'
+              ? 'error'
+              : activeTab === 'customers' && topCities.length > 0
+                ? 'ready'
+                : rankedPoints.length > 0
+                  ? 'ready'
+                  : 'empty'
+          }
           emptyReason={`No distribution breakdown records exist for ${activeTab}.`}
           errorMessage={res.errorMessage}
           onRetry={() => void res.reload()}
-          chartView={<RankedComparisonBars items={rankedPoints} />}
+          chartView={
+            <RankedComparisonBars
+              items={
+                activeTab === 'customers' && topCities.length > 0
+                  ? topCities.map((c) => ({
+                      label: c.city,
+                      value: c.bookings,
+                      max: Math.max(...topCities.map((x) => x.bookings), 1),
+                      displayValue: `${formatNumber(c.bookings)} bookings`,
+                    }))
+                  : rankedPoints
+              }
+            />
+          }
           tableView={
             <table className="tw-table">
-              <thead><tr><th>Segment</th><th className="num">Value</th></tr></thead>
+              <thead><tr><th>{activeTab === 'customers' ? 'City' : 'Segment'}</th><th className="num">Value</th></tr></thead>
               <tbody>
-                {rankedPoints.map((rp) => (
+                {(activeTab === 'customers' && topCities.length > 0
+                  ? topCities.map((c) => ({ label: c.city, displayValue: `${formatNumber(c.bookings)} bookings` }))
+                  : rankedPoints
+                ).map((rp) => (
                   <tr key={rp.label}><td>{rp.label}</td><td className="num">{rp.displayValue}</td></tr>
                 ))}
               </tbody>

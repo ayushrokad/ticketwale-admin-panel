@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button';
 import { DataTable, type TableColumn } from '../components/ui/DataTable';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SubNavTabs, type SubNavTabItem } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
@@ -23,10 +24,8 @@ import { resolveStatusTone } from '../utils/statusTone';
 interface CustomersApiResponse {
   summary?: {
     total?: number | null;
-    newCustomers?: number | null;
+    newCustomersLast7d?: number | null;
     activeCustomers?: number | null;
-    firstTimeBuyers?: number | null;
-    returningBuyers?: number | null;
     repeatRatePct?: number | null;
   };
   items: CustomerRecord[];
@@ -104,11 +103,13 @@ export function CustomersPage() {
     [items, selectedRef]
   );
 
+  const hasActiveFilter = Boolean(search.trim() || Object.values(filterVals).some(Boolean));
+
   const kpis: SimpleKpiMetric[] = useMemo(() => {
-    const s = res.data?.summary;
+    const s = hasActiveFilter ? undefined : res.data?.summary;
     const isErr = res.status === 'error';
     const isOk = res.status === 'ready';
-    const d = isOk ? deriveCustomerSummary(items) : null;
+    const d = isOk ? deriveCustomerSummary(hasActiveFilter ? filteredItems : items) : null;
     const pick = (explicit: number | null | undefined, derived: number | null | undefined) =>
       explicit !== undefined && explicit !== null ? explicit : derived;
     const st = (v: number | null | undefined): SimpleKpiMetric['status'] =>
@@ -116,21 +117,48 @@ export function CustomersPage() {
     const fmt = (v: number | null | undefined) => (v !== undefined && v !== null ? formatNumber(v) : null);
 
     const total = pick(s?.total, d?.total);
-    const news = pick(s?.newCustomers, d?.newCustomers);
+    const new7d = pick(s?.newCustomersLast7d, d?.newCustomersLast7d);
     const active = pick(s?.activeCustomers, d?.activeCustomers);
-    const first = pick(s?.firstTimeBuyers, d?.firstTimeBuyers);
-    const returning = pick(s?.returningBuyers, d?.returningBuyers);
     const repeatPct = pick(s?.repeatRatePct, d?.repeatRatePct);
 
     return [
-      { id: 'total', label: 'Total Customers', value: fmt(total), status: st(total) },
-      { id: 'new', label: 'New Customers', value: fmt(news), status: st(news) },
-      { id: 'active', label: 'Active Customers', value: fmt(active), status: st(active) },
-      { id: 'first', label: 'First-Time Buyers', value: fmt(first), status: st(first) },
-      { id: 'returning', label: 'Returning Buyers', value: fmt(returning), status: st(returning) },
-      { id: 'repeat', label: 'Repeat Customer Rate', value: repeatPct !== undefined && repeatPct !== null ? `${repeatPct}%` : null, status: st(repeatPct) },
+      {
+        id: 'total',
+        label: 'Total Customers',
+        value: fmt(total),
+        sublabel: 'Distinct registered accounts',
+        tooltip: 'Distinct registered customer records in the current dataset.',
+        status: st(total),
+      },
+      {
+        id: 'new_7d',
+        label: 'New Customers — Last 7 Days',
+        value: fmt(new7d),
+        sublabel: 'Preceding 7 calendar days (IST)',
+        tooltip: 'Distinct customers registered during the preceding 7 calendar days in Asia/Kolkata (IST) timezone.',
+        status: st(new7d),
+      },
+      {
+        id: 'active',
+        label: 'Active Customers',
+        value: fmt(active),
+        sublabel: 'Active account status',
+        tooltip: 'Distinct customer accounts meeting the documented Active account status definition.',
+        status: st(active),
+      },
+      {
+        id: 'repeat',
+        label: 'Repeat Customer Rate',
+        value: repeatPct !== undefined && repeatPct !== null ? `${repeatPct}%` : null,
+        sublabel:
+          d && d.buyersWithQualifyingBookings > 0
+            ? `${formatNumber(d.repeatBuyers)} of ${formatNumber(d.buyersWithQualifyingBookings)} buyers`
+            : 'Share of buyers with >1 booking',
+        tooltip: 'Customers with more than one qualifying booking divided by all customers with at least one qualifying booking (excludes zero-booking accounts and avoids double-counting).',
+        status: repeatPct !== undefined && repeatPct !== null ? st(repeatPct) : isErr ? 'error' : 'unavailable',
+      },
     ];
-  }, [items, res.data, res.status]);
+  }, [filteredItems, hasActiveFilter, items, res.data, res.status]);
 
   const maskEmail = (email: string) => {
     if (canSeeSensitivePii) return email;
@@ -268,6 +296,8 @@ export function CustomersPage() {
             {detailTab === 'bookings' && (
               <section className="tw-card">
                 <DataTable
+                  viewId="customers.detail.bookings"
+                  cardColumns={2}
                   columns={[
                     { key: 'ref', header: 'Booking Ref', render: (r: { id: string }) => r.id },
                     { key: 'ev', header: 'Event', render: () => '—' },
@@ -279,6 +309,9 @@ export function CustomersPage() {
                   rowKey={(r: { id: string }) => r.id}
                   emptyTitle="No bookings found"
                   emptyDescription="No bookings found for this customer account."
+                  renderCard={(r: { id: string }) => (
+                    <RecordCard title={r.id} fields={[{ label: 'Status', value: '—' }]} />
+                  )}
                 />
               </section>
             )}
@@ -286,6 +319,8 @@ export function CustomersPage() {
             {detailTab === 'tickets' && (
               <section className="tw-card">
                 <DataTable
+                  viewId="customers.detail.tickets"
+                  cardColumns={2}
                   columns={[
                     { key: 'tref', header: 'Ticket Ref', render: (r: { id: string }) => r.id },
                     { key: 'ev', header: 'Event', render: () => '—' },
@@ -297,6 +332,9 @@ export function CustomersPage() {
                   rowKey={(r: { id: string }) => r.id}
                   emptyTitle="No tickets issued"
                   emptyDescription="No issued tickets associated with this customer."
+                  renderCard={(r: { id: string }) => (
+                    <RecordCard title={r.id} fields={[{ label: 'Status', value: '—' }]} />
+                  )}
                 />
               </section>
             )}
@@ -353,6 +391,8 @@ export function CustomersPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="customers.list"
+          cardColumns={2}
           columns={columns}
           rows={filteredItems}
           rowKey={(r) => r.customerRef}
@@ -371,6 +411,43 @@ export function CustomersPage() {
           enablePagination
           onExport={canExport ? handleExport : undefined}
           onRowClick={(r) => navigate(`/customers/${r.customerRef}`)}
+          renderCard={(r) => (
+            <RecordCard
+              title={canSeeSensitivePii ? r.name : `${r.name.slice(0, 1)}***`}
+              subtitle={`${r.customerRef} · ${r.city}, ${r.country}`}
+              badges={
+                <>
+                  <StatusBadge tone={r.buyerSegment === 'Returning' ? 'info' : 'neutral'} label={r.buyerSegment} />
+                  <StatusBadge tone={resolveStatusTone(r.accountStatus)} label={r.accountStatus} />
+                </>
+              }
+              fields={[
+                { label: 'Email', value: maskEmail(r.email) },
+                { label: 'Phone', value: r.phoneMasked, tabular: true },
+                { label: 'Bookings', value: formatNumber(r.totalBookings), tabular: true },
+                { label: 'Tickets Purchased', value: formatNumber(r.ticketsPurchased), tabular: true },
+                {
+                  label: 'Qualifying Spend',
+                  value: !canSeeMoney ? '••••' : r.qualifyingSpend !== null ? formatCurrency(r.qualifyingSpend, r.currency) : '—',
+                  tabular: true,
+                },
+                {
+                  label: 'Refund Total',
+                  value: !canSeeMoney ? '••••' : r.refundTotal !== null ? formatCurrency(r.refundTotal, r.currency) : '—',
+                  tabular: true,
+                },
+                { label: 'Last Booking', value: r.lastBookingDate ? r.lastBookingDate.slice(0, 10) : '—', tabular: true },
+                { label: 'Registered', value: r.registrationDate.slice(0, 10), tabular: true },
+              ]}
+              onClick={() => navigate(`/customers/${r.customerRef}`)}
+              actions={
+                <Button size="sm" variant="tertiary" onClick={() => navigate(`/customers/${r.customerRef}`)}>
+                  <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Profile</span>
+                </Button>
+              }
+            />
+          )}
         />
       </section>
     </div>

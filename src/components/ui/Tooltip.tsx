@@ -1,5 +1,6 @@
 import React from 'react';
 import { Tooltip as BaseTooltip } from '@base-ui/react/tooltip';
+import { MotionTooltipContent } from '../motion';
 
 export interface TooltipProps {
   content: React.ReactNode;
@@ -26,7 +27,7 @@ export function Tooltip({ content, children, side = 'top', delay = 250 }: Toolti
                 pointerEvents: 'none',
               }}
             >
-              {content}
+              <MotionTooltipContent>{content}</MotionTooltipContent>
             </BaseTooltip.Popup>
           </BaseTooltip.Positioner>
         </BaseTooltip.Portal>
