@@ -224,10 +224,17 @@ export function handleDevOrganizerRequest(
   if (cleanPath === '/event/getAll' && method === 'GET') {
     const search = (qs.get('search') ?? '').toLowerCase();
     const list = devEvents
-      .map((ev) => ({
-        ...ev,
-        zoneCount: devZones.filter((z) => z.eventId === ev.id).length,
-      }))
+      .map((ev) => {
+        const zList = devZones.filter((z) => z.eventId === ev.id);
+        const cap = zList.reduce((acc, z) => acc + z.totalCapacity, 0);
+        const sold = zList.reduce((acc, z) => acc + z.ticketsSold, 0);
+        return {
+          ...ev,
+          zoneCount: zList.length,
+          totalCapacity: zList.length > 0 ? cap : (ev.totalCapacity ?? 0),
+          ticketsSold: zList.length > 0 ? sold : (ev.ticketsSold ?? 0),
+        };
+      })
       .filter((ev) => !search || ev.name.toLowerCase().includes(search) || ev.venueName.toLowerCase().includes(search));
     return { ok: true, data: { events: list, total: list.length } };
   }

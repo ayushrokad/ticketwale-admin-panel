@@ -22,9 +22,11 @@ import { OrganizerStatusAlert } from '../components/OrganizerSessionAlert';
 export function StaffAssignmentPage({
   baseUrlOverride,
   fetchImpl,
+  embedded = false,
 }: {
   baseUrlOverride?: string;
   fetchImpl?: typeof fetch;
+  embedded?: boolean;
 }) {
   const { token } = useOrganizerAuth();
   const navigate = useNavigate();
@@ -180,22 +182,36 @@ export function StaffAssignmentPage({
 
   return (
     <div className="tab-content-stack">
-      <PageHeader
-        breadcrumbs={[{ label: 'Team & Setup', to: '/organizer/assignments' }, { label: 'Event Staff Roster' }]}
-        title="Staff Assignments"
-        subtitle="Manage event gate assignments for verified Gate Staff accounts."
-        lastUpdated={lastUpdated}
-        onRefresh={() => void loadData()}
-        refreshing={status === 'loading'}
-        primaryAction={
+      {!embedded ? (
+        <PageHeader
+          breadcrumbs={[{ label: 'Ticketwale Operations', to: '/organizer/staff/workspace' }, { label: 'Staff Assignments' }]}
+          title="Staff Assignments"
+          subtitle="Manage event gate assignments for verified Gate Staff accounts."
+          lastUpdated={lastUpdated}
+          onRefresh={() => void loadData()}
+          refreshing={status === 'loading'}
+          primaryAction={
+            <Link to={createHref} style={{ textDecoration: 'none' }}>
+              <Button variant="primary">
+                <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
+                <span>Assign Gate Staff</span>
+              </Button>
+            </Link>
+          }
+        />
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+          <div className="type-callout" style={{ color: 'var(--text-secondary)' }}>
+            Assign verified Gate Staff members to specific event gates.
+          </div>
           <Link to={createHref} style={{ textDecoration: 'none' }}>
             <Button variant="primary">
               <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
               <span>Assign Gate Staff</span>
             </Button>
           </Link>
-        }
-      />
+        </div>
+      )}
 
       <ModuleFilterBar
         fields={filterFields}

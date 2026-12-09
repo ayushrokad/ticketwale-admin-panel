@@ -21,7 +21,6 @@ export function MotionPage({ routeKey, children, className = '' }: MotionPagePro
       variants={prefersReduced ? pageReducedVariants : pageEntranceVariants}
       initial="initial"
       animate="animate"
-      style={{ display: 'flex', flexDirection: 'column', gap: 'inherit' }}
     >
       {children}
     </motion.div>

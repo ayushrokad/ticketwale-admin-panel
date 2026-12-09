@@ -200,6 +200,14 @@ export function OrganizerRoutes({
                   }
                 />
                 <Route
+                  path="free-tickets"
+                  element={
+                    <ProtectedOrganizerRoute resource="free_tickets">
+                      <OrganizerTicketsPage {...sharedProps} forcedTab="complimentary" />
+                    </ProtectedOrganizerRoute>
+                  }
+                />
+                <Route
                   path="tickets/allocations/create"
                   element={
                     <ProtectedOrganizerRoute resource="free_tickets">

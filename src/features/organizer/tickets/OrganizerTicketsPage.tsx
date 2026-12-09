@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye, Plus, RotateCcw } from 'lucide-react';
+import { Eye, Plus, QrCode, RotateCcw } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button';
 import { DataTable, type TableColumn } from '../../../components/ui/DataTable';
@@ -26,8 +26,9 @@ import { formatCurrency, formatNumber } from '../../../utils/formatters';
 import { useOrganizerAuth } from '../auth/OrganizerAuthContext';
 import { ORGANIZER_ROLE_LABELS } from '../auth/organizerPermissions';
 import { OrganizerStatusAlert } from '../components/OrganizerSessionAlert';
+import { OrganizerOrdersPage } from '../orders/OrganizerOrdersPage';
 
-type OrganizerTicketsTab = 'inventory' | 'zones' | 'complimentary';
+type OrganizerTicketsTab = 'inventory' | 'zones' | 'orders' | 'complimentary';
 type LoadState = 'loading' | 'ready' | 'unavailable' | 'error';
 
 interface ZoneAvailabilityRow extends EventZoneRecord {
@@ -107,38 +108,48 @@ function computeZoneAvailabilityStatus(zone: EventZoneRecord): string {
 export function OrganizerTicketsPage({
   baseUrlOverride,
   fetchImpl,
+  forcedTab,
 }: {
   baseUrlOverride?: string;
   fetchImpl?: typeof fetch;
+  forcedTab?: 'complimentary';
 }) {
   const { user, token, can } = useOrganizerAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const role = user?.role ?? 'sub_admin';
-  const canViewTickets = can('tickets');
+  const canViewTickets = !forcedTab && can('tickets');
+  const canViewOrders = !forcedTab && can('orders');
   const canViewComplimentary = can('free_tickets');
   const canAllocate = role === 'organizer' || role === 'admin';
 
   const availableTabs = useMemo(() => {
+    if (forcedTab === 'complimentary') {
+      return [{ id: 'complimentary' as const, label: 'Free Tickets' }];
+    }
     const list: Array<{ id: OrganizerTicketsTab; label: string }> = [];
     if (canViewTickets) {
       list.push({ id: 'inventory', label: 'Ticket Inventory' });
       list.push({ id: 'zones', label: 'Zone Availability' });
     }
+    if (canViewOrders) {
+      list.push({ id: 'orders', label: 'Orders' });
+    }
     if (canViewComplimentary) {
       list.push({ id: 'complimentary', label: 'Complimentary Allocations' });
     }
     return list;
-  }, [canViewTickets, canViewComplimentary]);
+  }, [forcedTab, canViewTickets, canViewOrders, canViewComplimentary]);
 
   const requestedTab = searchParams.get('tab') as OrganizerTicketsTab | null;
   const activeTab: OrganizerTicketsTab = useMemo(() => {
+    if (forcedTab) return forcedTab;
     if (requestedTab && availableTabs.some((t) => t.id === requestedTab)) {
       return requestedTab;
     }
     return availableTabs[0]?.id ?? 'inventory';
-  }, [requestedTab, availableTabs]);
+  }, [forcedTab, requestedTab, availableTabs]);
 
   function handleTabChange(nextTab: OrganizerTicketsTab) {
     setSearchParams((prev) => {
@@ -578,21 +589,39 @@ export function OrganizerTicketsPage({
     },
   ];
 
-  const pageTitle = role === 'sub_admin' ? 'Complimentary Allocations' : 'Tickets & Inventory';
+  const pageTitle =
+    forcedTab === 'complimentary'
+      ? 'Free Tickets'
+      : role === 'sub_admin'
+        ? 'Complimentary Allocations'
+        : 'Tickets';
   const pageSubtitle =
-    role === 'sub_admin'
-      ? 'Server-synchronized complimentary passes assigned to your account and remaining balance tracking.'
-      : 'Issued tickets, real-time zone capacity availability, and server-tracked complimentary pass allocations.';
+    forcedTab === 'complimentary' || role === 'sub_admin'
+      ? 'Server-synchronized complimentary pass allocations, remaining balances, and return tracking.'
+      : 'Issued tickets, real-time zone availability, orders, and complimentary pass allocations.';
 
   return (
     <div className="tab-content-stack">
       <PageHeader
-        breadcrumbs={[{ label: 'Event Operations', to: '/organizer/tickets' }, { label: pageTitle }]}
+        breadcrumbs={[
+          { label: 'Ticketwale Operations', to: '/organizer/dashboard' },
+          { label: pageTitle },
+        ]}
         title={pageTitle}
         subtitle={pageSubtitle}
         lastUpdated={lastUpdated}
-        onRefresh={handleRefreshActive}
+        onRefresh={activeTab !== 'orders' ? handleRefreshActive : undefined}
         refreshing={activeRefreshing}
+        secondaryActions={
+          can('scanner') && !forcedTab ? (
+            <Link to="/organizer/scanner" style={{ textDecoration: 'none' }}>
+              <Button variant="secondary">
+                <QrCode size={15} strokeWidth={1.5} aria-hidden="true" />
+                <span>Open Gate Scanner</span>
+              </Button>
+            </Link>
+          ) : undefined
+        }
         primaryAction={
           activeTab === 'complimentary' && canAllocate && compStatus !== 'unavailable' ? (
             <Link to="/organizer/tickets/allocations/create" style={{ textDecoration: 'none' }}>
@@ -789,6 +818,8 @@ export function OrganizerTicketsPage({
           )}
         </>
       )}
+
+      {activeTab === 'orders' && <OrganizerOrdersPage embedded />}
 
       {activeTab === 'complimentary' && (
         <>

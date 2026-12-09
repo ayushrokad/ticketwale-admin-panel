@@ -18,16 +18,18 @@ const ORDER_FILTER_FIELDS: ModuleFilterField[] = [
   },
 ];
 
-export function OrganizerOrdersPage() {
+export function OrganizerOrdersPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [filterVals, setFilterVals] = useState<Record<string, string>>({});
 
   return (
     <div className="tab-content-stack">
-      <PageHeader
-        breadcrumbs={[{ label: 'Event Operations', to: '/organizer/orders' }, { label: 'Orders' }]}
-        title="Orders"
-        subtitle="Track customer bookings, payment statuses, and refund settlement across organization events."
-      />
+      {!embedded && (
+        <PageHeader
+          breadcrumbs={[{ label: 'Ticketwale Operations', to: '/organizer/tickets' }, { label: 'Orders' }]}
+          title="Orders"
+          subtitle="Track customer bookings, payment statuses, and refund settlement across organization events."
+        />
+      )}
 
       <ModuleFilterBar
         fields={ORDER_FILTER_FIELDS}

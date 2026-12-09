@@ -1,19 +1,48 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, ArrowRight, Building2, LogOut, Plus, QrCode, Ticket, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  BarChart3,
+  Calendar,
+  ExternalLink,
+  IndianRupee,
+  LogOut,
+  MapPin,
+  Plus,
+  QrCode,
+  Ticket,
+  Users,
+} from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { MotionCard } from '../../../components/motion';
 import { Button } from '../../../components/ui/Button';
+import { DataTable, type TableColumn } from '../../../components/ui/DataTable';
 import { PageHeader } from '../../../components/ui/PageHeader';
-import { EmptyState, ErrorState, LoadingSkeleton, UnavailableState } from '../../../components/ui/StateViews';
+import { ErrorState, LoadingSkeleton, UnavailableState } from '../../../components/ui/StateViews';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
-import { SummaryKpiGrid, type SimpleKpiMetric } from '../../../components/ui/SummaryKpiGrid';
+import { SearchField, SegmentedControl } from '../../../components/ui/controls';
 import { resolveModuleStatus } from '../../../config/statusRegistry';
 import { getOrganizerEvents } from '../../../services/organizer/eventApi';
 import { getOrganizerOrganization } from '../../../services/organizer/organizationApi';
 import { organizerRequest } from '../../../services/organizer/organizerApiClient';
-import type { OrganizationProfile, OrganizerDashboardMetrics, OrganizerEventRecord } from '../../../types/organizer';
-import { formatNumber } from '../../../utils/formatters';
+import type {
+  OrganizationProfile,
+  OrganizerDashboardMetrics,
+  OrganizerEventRecord,
+} from '../../../types/organizer';
+import { formatCurrency, formatDateShort, formatNumber } from '../../../utils/formatters';
 import { useOrganizerAuth } from '../auth/OrganizerAuthContext';
 import { ORGANIZER_ROLE_LABELS } from '../auth/organizerPermissions';
+
+type DashEventFilter = 'all' | 'published' | 'draft';
+
+function formatEventDates(startDate?: string, endDate?: string): string {
+  const s = formatDateShort(startDate);
+  const e = formatDateShort(endDate);
+  if (!startDate) return '—';
+  if (!endDate || s === e) return s;
+  return `${s} – ${e}`;
+}
 
 export function OrganizerDashboardPage({
   baseUrlOverride,
@@ -30,8 +59,13 @@ export function OrganizerDashboardPage({
   const [errorMessage, setErrorMessage] = useState('');
   const [lastUpdated, setLastUpdated] = useState('—');
   const [metrics, setMetrics] = useState<OrganizerDashboardMetrics | null>(null);
-  const [recentEvents, setRecentEvents] = useState<OrganizerEventRecord[]>([]);
+  const [events, setEvents] = useState<OrganizerEventRecord[]>([]);
   const [orgNeedsSetup, setOrgNeedsSetup] = useState(false);
+
+  const [eventSearch, setEventSearch] = useState('');
+  const [eventFilter, setEventFilter] = useState<DashEventFilter>('all');
+
+  const isDemoMode = Boolean(token?.startsWith('dev-local-'));
 
   const loadDashboard = useCallback(async () => {
     setStatus('loading');
@@ -45,7 +79,7 @@ export function OrganizerDashboardPage({
         { token, baseUrlOverride, fetchImpl }
       ),
       can('events')
-        ? getOrganizerEvents({ limit: 5 }, { token, baseUrlOverride, fetchImpl })
+        ? getOrganizerEvents({ limit: 50 }, { token, baseUrlOverride, fetchImpl })
         : Promise.resolve(null),
       can('organization_setup')
         ? getOrganizerOrganization({ token, baseUrlOverride, fetchImpl })
@@ -82,9 +116,9 @@ export function OrganizerDashboardPage({
 
     if (eventsRes && eventsRes.ok) {
       const evList = eventsRes.data?.data ?? eventsRes.data?.events ?? [];
-      setRecentEvents(Array.isArray(evList) ? evList.slice(0, 5) : []);
+      setEvents(Array.isArray(evList) ? evList : []);
     } else {
-      setRecentEvents([]);
+      setEvents([]);
     }
 
     if (orgRes && orgRes.ok) {
@@ -102,74 +136,162 @@ export function OrganizerDashboardPage({
   }, [loadDashboard]);
 
   const roleLabel = user ? ORGANIZER_ROLE_LABELS[user.role] : 'Organizer';
-  const kpiStatus = status === 'ready' ? 'ready' : status === 'error' ? 'error' : 'unavailable';
 
-  const roleSubtitle =
-    user?.role === 'admin'
-      ? 'Delegated event management, staff scheduling, and ticket inventory.'
-      : user?.role === 'sub_admin'
-        ? 'Gate readiness, scanner operations, staff supervision, and complimentary stock.'
-        : 'Organization performance, event operations, and gate check-ins.';
-
-  const summaryKpis: SimpleKpiMetric[] = useMemo(
+  const kpiCards = useMemo(
     () => [
       {
         id: 'org-kpi-revenue',
-        label: 'Revenue',
-        value: metrics ? `₹${metrics.revenue.toLocaleString('en-IN')}` : null,
-        status: kpiStatus,
-        sublabel: 'Total event sales',
-        tooltip: 'Gross ticket revenue credited to your organization across active events.',
+        label: 'REVENUE',
+        value: metrics ? `₹${metrics.revenue.toLocaleString('en-IN')}` : '—',
+        icon: <IndianRupee size={15} strokeWidth={1.75} aria-hidden="true" />,
       },
       {
         id: 'org-kpi-sold',
-        label: 'Tickets Sold',
-        value: metrics ? formatNumber(metrics.ticketsSold) : null,
-        status: kpiStatus,
-        sublabel: 'Issued tickets',
-        tooltip: 'Total confirmed paid and issued tickets across your events.',
+        label: 'TICKETS SOLD',
+        value: metrics ? formatNumber(metrics.ticketsSold) : '—',
+        icon: <Ticket size={15} strokeWidth={1.75} aria-hidden="true" />,
       },
       {
         id: 'org-kpi-active',
-        label: 'Active Events',
-        value: metrics ? formatNumber(metrics.activeEvents) : null,
-        status: kpiStatus,
-        sublabel: 'Published & live',
-        tooltip: 'Published events currently open for ticket bookings or ongoing.',
+        label: 'ACTIVE EVENTS',
+        value: metrics ? formatNumber(metrics.activeEvents) : '—',
+        icon: <Calendar size={15} strokeWidth={1.75} aria-hidden="true" />,
       },
       {
         id: 'org-kpi-checkins',
-        label: "Today's Check-ins",
-        value: metrics ? formatNumber(metrics.todaysCheckIns) : null,
-        status: kpiStatus,
-        sublabel: 'Gate entries today',
-        tooltip: 'Verified gate entries scanned across venue gates today.',
+        label: "TODAY'S CHECK-INS",
+        value: metrics ? formatNumber(metrics.todaysCheckIns) : '—',
+        icon: <QrCode size={15} strokeWidth={1.75} aria-hidden="true" />,
       },
     ],
-    [metrics, kpiStatus]
+    [metrics]
   );
 
-  const attentionItems = useMemo(
-    () =>
-      recentEvents
-        .filter((ev) => ev.status === 'draft')
-        .map((ev) => ({
-          id: ev.id,
-          name: ev.name,
-          reason:
-            (ev.zoneCount ?? 0) === 0
-              ? 'Draft without zones — add at least 1 zone before publishing.'
-              : 'Draft configured with zones — ready for review & publishing.',
-        })),
-    [recentEvents]
-  );
+  const eventCounts = useMemo(() => {
+    const published = events.filter(
+      (ev) => ev.isPublic || ['published', 'ongoing', 'upcoming'].includes(ev.status.toLowerCase())
+    ).length;
+    const draft = events.filter((ev) => !ev.isPublic && ev.status.toLowerCase() === 'draft').length;
+    return { all: events.length, published, draft };
+  }, [events]);
+
+  const filteredEvents = useMemo(() => {
+    const q = eventSearch.trim().toLowerCase();
+    return events.filter((ev) => {
+      const isPub =
+        ev.isPublic || ['published', 'ongoing', 'upcoming'].includes(ev.status.toLowerCase());
+      const isDraft = !ev.isPublic && ev.status.toLowerCase() === 'draft';
+      if (eventFilter === 'published' && !isPub) return false;
+      if (eventFilter === 'draft' && !isDraft) return false;
+      if (q) {
+        const hay = `${ev.name} ${ev.category} ${ev.venueName} ${ev.city ?? ''} ${ev.state ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [events, eventFilter, eventSearch]);
+
+  const eventColumns: TableColumn<OrganizerEventRecord>[] = [
+    {
+      key: 'name',
+      header: 'Event name',
+      minWidth: 210,
+      sortValue: (ev) => ev.name,
+      render: (ev) => (
+        <div>
+          <div className="tw-cell-primary">{ev.name}</div>
+          <div className="tw-cell-meta">{ev.venueName}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'category',
+      header: 'CATEGORY',
+      minWidth: 110,
+      sortValue: (ev) => ev.category,
+      render: (ev) => <span className="tw-event-cat-pill">{ev.category}</span>,
+    },
+    {
+      key: 'dates',
+      header: 'Event dates',
+      minWidth: 185,
+      sortValue: (ev) => ev.startDate,
+      render: (ev) => (
+        <span className="tabular tw-cell-nowrap" style={{ color: 'var(--text-secondary)' }}>
+          {formatEventDates(ev.startDate, ev.endDate)}
+        </span>
+      ),
+    },
+    {
+      key: 'location',
+      header: 'LOCATION',
+      minWidth: 175,
+      sortValue: (ev) => ev.city ?? ev.venueName,
+      render: (ev) => (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--text-secondary)' }}>
+          <MapPin size={13} strokeWidth={1.6} aria-hidden="true" />
+          <span>{[ev.city, ev.state].filter(Boolean).join(', ') || ev.venueName}</span>
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'STATUS',
+      sortValue: (ev) => ev.status,
+      render: (ev) => <StatusBadge {...resolveModuleStatus('event', ev.status)} />,
+    },
+    {
+      key: 'zones',
+      header: 'Zones',
+      align: 'right',
+      sortValue: (ev) => ev.zoneCount ?? 0,
+      render: (ev) => <span className="tabular">{formatNumber(ev.zoneCount ?? 0)}</span>,
+    },
+    {
+      key: 'sales',
+      header: 'Sales summary',
+      align: 'right',
+      sortValue: (ev) => ev.ticketsSold ?? 0,
+      render: (ev) => (
+        <div>
+          <div className="tabular" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+            {formatCurrency(ev.revenue ?? 0, 'INR', true)}
+          </div>
+          <div className="tw-cell-meta" style={{ justifyContent: 'flex-end' }}>
+            {formatNumber(ev.ticketsSold ?? 0)} tickets
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'ACTIONS',
+      align: 'right',
+      render: (ev) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/organizer/events/${ev.id}`);
+          }}
+        >
+          <span>View event</span>
+          <ExternalLink size={12} strokeWidth={1.6} aria-hidden="true" />
+        </Button>
+      ),
+    },
+  ];
 
   return (
     <div className="tab-content-stack">
       <PageHeader
-        breadcrumbs={[{ label: 'Overview', to: '/organizer/dashboard' }, { label: 'Organizer Dashboard' }]}
-        title="Organizer Dashboard"
-        subtitle={roleSubtitle}
+        breadcrumbs={[
+          { label: 'Ticketwale Operations', to: '/organizer/dashboard' },
+          { label: 'Dashboard' },
+        ]}
+        title="Dashboard"
+        subtitle="Manage your organization, events and ticket operations."
         lastUpdated={lastUpdated}
         onRefresh={() => void loadDashboard()}
         refreshing={status === 'loading'}
@@ -177,8 +299,8 @@ export function OrganizerDashboardPage({
           can('create_event') ? (
             <Link to="/organizer/events/create" style={{ textDecoration: 'none' }}>
               <Button variant="primary">
-                <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
-                <span>Create Event</span>
+                <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
+                <span>Create New Event</span>
               </Button>
             </Link>
           ) : undefined
@@ -186,14 +308,28 @@ export function OrganizerDashboardPage({
       />
 
       {status === 'ready' && orgNeedsSetup && (
-        <div role="status" className="tw-card" style={{ borderColor: 'var(--status-warning-border)', background: 'var(--status-warning-bg)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-3)' }}>
+        <div
+          role="status"
+          className="tw-card"
+          style={{
+            borderColor: 'var(--status-warning-border)',
+            background: 'var(--status-warning-bg)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 'var(--space-3)',
+          }}
+        >
           <div>
-            <div className="type-headline" style={{ color: 'var(--status-warning-text)' }}>Complete Organization Onboarding</div>
+            <div className="type-headline" style={{ color: 'var(--status-warning-text)' }}>
+              Complete Organization Onboarding
+            </div>
             <div className="type-footnote" style={{ color: 'var(--text-primary)', marginTop: 2 }}>
-              Your organization profile has not been submitted yet. Configure organization details before publishing events.
+              Configure your organization profile in Settings before publishing events.
             </div>
           </div>
-          <Link to="/organizer/organizations/create" style={{ textDecoration: 'none' }}>
+          <Link to="/organizer/profile?tab=organization" style={{ textDecoration: 'none' }}>
             <Button variant="secondary">Complete Organization Setup</Button>
           </Link>
         </div>
@@ -202,13 +338,30 @@ export function OrganizerDashboardPage({
       {status === 'loading' ? (
         <div className="kpi-grid-4">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="tw-card">
-              <LoadingSkeleton lines={3} />
+            <div key={i} className="tw-card tw-dash-kpi-card">
+              <LoadingSkeleton lines={2} />
             </div>
           ))}
         </div>
       ) : (
-        <SummaryKpiGrid metrics={summaryKpis} />
+        <div className="kpi-grid-4" aria-label="Organization metrics">
+          {kpiCards.map((kpi) => (
+            <MotionCard key={kpi.id} className="tw-dash-kpi-card">
+              <div className="tw-dash-kpi-header">
+                <span className="tw-dash-kpi-label">{kpi.label}</span>
+                <span className="tw-dash-kpi-icon">{kpi.icon}</span>
+              </div>
+              <div className="tw-dash-kpi-bottom">
+                <span className="tw-dash-kpi-value tabular">
+                  {status === 'ready' ? kpi.value : '—'}
+                </span>
+                {status === 'ready' && isDemoMode && (
+                  <span className="tw-dash-kpi-source">Demo data</span>
+                )}
+              </div>
+            </MotionCard>
+          ))}
+        </div>
       )}
 
       {status === 'unavailable' && (
@@ -244,183 +397,205 @@ export function OrganizerDashboardPage({
         </div>
       )}
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-          gap: 'var(--space-4)',
-          alignItems: 'start',
-        }}
-      >
-        {can('events') ? (
-          <section className="tw-card" aria-label="Your Events">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
-              <div>
-                <h2 className="type-headline">Your Events</h2>
-                <p className="type-caption" style={{ color: 'var(--text-tertiary)' }}>
-                  Recent and active events under your organization
-                </p>
-              </div>
-              <Link to="/organizer/events" className="tw-link type-footnote" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}>
-                <span>View Events</span>
-                <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
-              </Link>
-            </div>
+      <section className="tw-quick-actions-bar" aria-label="Quick actions">
+        <span className="type-callout" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+          Quick actions
+        </span>
 
-            {recentEvents.length === 0 ? (
-              <EmptyState
-                title="No recent events"
-                description={
-                  can('create_event')
-                    ? 'Create an event and configure zones to begin ticket sales.'
-                    : 'Events visible to your role will appear here.'
-                }
-              />
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                {recentEvents.map((ev) => (
-                  <Link
-                    key={ev.id}
-                    to={`/organizer/events/${ev.id}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 'var(--space-3)',
-                      padding: 'var(--space-2) var(--space-3)',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--separator)',
-                      textDecoration: 'none',
-                      color: 'inherit',
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div className="type-callout" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                        {ev.name}
-                      </div>
-                      <div className="type-caption" style={{ color: 'var(--text-tertiary)' }}>
-                        {ev.startDate} · Zones: {ev.zoneCount ?? 0} · Sold: {formatNumber(ev.ticketsSold ?? 0)}
-                      </div>
-                    </div>
-                    <StatusBadge {...resolveModuleStatus('event', ev.status)} />
-                  </Link>
-                ))}
-              </div>
-            )}
-          </section>
-        ) : (
-          <section className="tw-card" aria-label="Operational Shortcuts">
-            <h2 className="type-headline">Gate &amp; Allocation Operations</h2>
-            <p className="type-caption" style={{ color: 'var(--text-tertiary)', marginBottom: 'var(--space-3)' }}>
-              Direct access to workflows authorized for your {roleLabel} role.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-              {can('scanner') && (
-                <Link to="/organizer/scanner" style={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-2) var(--space-3)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--separator)' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', fontWeight: 600 }} className="type-callout">
-                    <QrCode size={15} strokeWidth={1.5} aria-hidden="true" /> Gate Scanner &amp; Verification
-                  </span>
-                  <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
-              )}
-              {can('free_tickets') && (
-                <Link to="/organizer/tickets?tab=complimentary" style={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-2) var(--space-3)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--separator)' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', fontWeight: 600 }} className="type-callout">
-                    <Ticket size={15} strokeWidth={1.5} aria-hidden="true" /> Assigned Complimentary Passes
-                  </span>
-                  <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
-              )}
-              {can('assignments') && (
-                <Link to="/organizer/assignments" style={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'var(--space-2) var(--space-3)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--separator)' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', fontWeight: 600 }} className="type-callout">
-                    <Users size={15} strokeWidth={1.5} aria-hidden="true" /> Event Staff Assignments
-                  </span>
-                  <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
-              )}
-            </div>
-          </section>
-        )}
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-          <section className="tw-card tw-card-compact" aria-label="Organization overview">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)' }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                <Building2 size={15} strokeWidth={1.5} style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
-                <span className="type-caption" style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
-                  Organization Overview
-                </span>
-              </div>
-              <StatusBadge tone="success" label={`${roleLabel} Workspace`} />
-            </div>
-
-            <div className="type-headline" style={{ marginTop: 'var(--space-2)' }}>
-              {metrics?.organizationName ?? user?.organizationName ?? 'Ticketwale Organization'}
-            </div>
-            <div className="type-footnote" style={{ color: 'var(--text-secondary)', marginTop: 2 }}>
-              Welcome, {user?.name ?? user?.email ?? 'Ticketwale Member'}
-            </div>
-
-            {can('organization_setup') && (
-              <div style={{ marginTop: 'var(--space-3)' }}>
-                <Link to="/organizer/organizations/create" className="tw-link type-footnote" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}>
-                  <span>Organization Profile</span>
-                  <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
-              </div>
-            )}
-          </section>
-
-          {can('events') && (
-            <section className="tw-card tw-card-compact" aria-label="Needs Attention">
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-2)' }}>
-                <AlertCircle size={15} strokeWidth={1.5} style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
-                <h2 className="type-headline">Needs Attention</h2>
-              </div>
-
-              {attentionItems.length === 0 ? (
-                <p className="type-footnote" style={{ color: 'var(--text-secondary)', margin: 0 }}>
-                  No pending draft configuration items found.
-                </p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-                  {attentionItems.map((item) => (
-                    <Link
-                      key={item.id}
-                      to={`/organizer/events/${item.id}`}
-                      style={{ textDecoration: 'none', color: 'inherit', display: 'block', paddingTop: 'var(--space-1)', borderTop: '1px solid var(--separator)' }}
-                    >
-                      <div className="type-footnote" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{item.name}</div>
-                      <div className="type-caption" style={{ color: 'var(--text-secondary)' }}>{item.reason}</div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
+        <div className="tw-quick-actions-list">
+          {can('create_event') && (
+            <Link to="/organizer/events/create" style={{ textDecoration: 'none' }}>
+              <Button size="sm" variant="primary">
+                <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>Create Event</span>
+              </Button>
+            </Link>
           )}
-
           {can('team') && (
-            <section className="tw-card tw-card-compact" aria-label="Team and Staff">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)' }}>
-                <div>
-                  <div className="type-headline" style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                    <Users size={15} strokeWidth={1.5} aria-hidden="true" />
-                    <span>Team Directory</span>
-                  </div>
-                  <div className="type-footnote" style={{ color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Subordinate accounts &amp; credentials
-                  </div>
-                </div>
-                <Link to="/organizer/staff/workspace" className="tw-link type-footnote" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', whiteSpace: 'nowrap' }}>
-                  <span>Open Directory</span>
-                  <ArrowRight size={13} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
-              </div>
-            </section>
+            <Link to="/organizer/staff/workspace" style={{ textDecoration: 'none' }}>
+              <Button size="sm" variant="secondary">
+                <Users size={14} strokeWidth={1.5} aria-hidden="true" />
+                <span>Manage Team</span>
+              </Button>
+            </Link>
+          )}
+          {can('analytics') && (
+            <Link to="/organizer/analytics" style={{ textDecoration: 'none' }}>
+              <Button size="sm" variant="secondary">
+                <BarChart3 size={14} strokeWidth={1.5} aria-hidden="true" />
+                <span>View Analytics</span>
+              </Button>
+            </Link>
+          )}
+          {can('tickets') && (
+            <Link to="/organizer/tickets" style={{ textDecoration: 'none' }}>
+              <Button size="sm" variant="secondary">
+                <Ticket size={14} strokeWidth={1.5} aria-hidden="true" />
+                <span>Manage Tickets</span>
+              </Button>
+            </Link>
+          )}
+          {!can('tickets') && can('free_tickets') && (
+            <Link to="/organizer/free-tickets" style={{ textDecoration: 'none' }}>
+              <Button size="sm" variant="secondary">
+                <Ticket size={14} strokeWidth={1.5} aria-hidden="true" />
+                <span>Free Tickets</span>
+              </Button>
+            </Link>
+          )}
+          {can('scanner') && (
+            <Link to="/organizer/scanner" style={{ textDecoration: 'none' }}>
+              <Button size="sm" variant="secondary">
+                <QrCode size={14} strokeWidth={1.5} aria-hidden="true" />
+                <span>Gate Scanner</span>
+              </Button>
+            </Link>
           )}
         </div>
-      </div>
+      </section>
+
+      {can('events') ? (
+        <section className="tw-card" aria-label="Events overview">
+          <div className="tw-events-section-header">
+            <div className="tw-events-section-title-group">
+              <div>
+                <h2 className="type-headline">Events</h2>
+                <p className="type-caption" style={{ color: 'var(--text-tertiary)', margin: 0 }}>
+                  Click any event row to view details, zones, and capacity.
+                </p>
+              </div>
+
+              <div className="tw-events-count-strip" aria-label="Event summary counts">
+                <span>
+                  All events <strong className="tabular">{eventCounts.all}</strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Published <strong className="tabular" style={{ color: 'var(--status-success-text)' }}>{eventCounts.published}</strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Drafts <strong className="tabular" style={{ color: 'var(--status-orange-text)' }}>{eventCounts.draft}</strong>
+                </span>
+              </div>
+            </div>
+
+            <div className="tw-events-section-controls">
+              <div style={{ width: 220 }}>
+                <SearchField
+                  compact
+                  value={eventSearch}
+                  onChange={setEventSearch}
+                  placeholder="Search events..."
+                  ariaLabel="Search dashboard events"
+                />
+              </div>
+              <SegmentedControl<DashEventFilter>
+                ariaLabel="Filter events by status"
+                value={eventFilter}
+                onChange={setEventFilter}
+                options={[
+                  { value: 'all', label: 'All' },
+                  { value: 'published', label: 'Published' },
+                  { value: 'draft', label: 'Draft' },
+                ]}
+              />
+            </div>
+          </div>
+
+          <DataTable
+            viewId="organizer.dashboard.events"
+            density="standard"
+            columns={eventColumns}
+            rows={filteredEvents}
+            rowKey={(ev) => ev.id}
+            status={filteredEvents.length === 0 ? 'empty' : 'ready'}
+            enablePagination
+            initialPageSize={5}
+            emptyTitle="No matching events"
+            emptyDescription={
+              can('create_event')
+                ? 'Create an event and configure zones to begin selling tickets.'
+                : 'No events matched your search or status filter.'
+            }
+            onRowClick={(ev) => navigate(`/organizer/events/${ev.id}`)}
+          />
+        </section>
+      ) : (
+        <section className="tw-card" aria-label="Gate & Allocation Operations">
+          <h2 className="type-headline">Gate &amp; Allocation Operations</h2>
+          <p className="type-caption" style={{ color: 'var(--text-tertiary)', marginBottom: 'var(--space-3)' }}>
+            Direct access to workflows authorized for your {roleLabel} role.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+            {can('scanner') && (
+              <Link
+                to="/organizer/scanner"
+                style={{
+                  textDecoration: 'none',
+                  color: 'inherit',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: 'var(--space-2) var(--space-3)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--separator)',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', fontWeight: 600 }} className="type-callout">
+                  <QrCode size={15} strokeWidth={1.5} aria-hidden="true" /> Gate Scanner &amp; Verification
+                </span>
+                <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+              </Link>
+            )}
+            {can('free_tickets') && (
+              <Link
+                to="/organizer/free-tickets"
+                style={{
+                  textDecoration: 'none',
+                  color: 'inherit',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: 'var(--space-2) var(--space-3)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--separator)',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', fontWeight: 600 }} className="type-callout">
+                  <Ticket size={15} strokeWidth={1.5} aria-hidden="true" /> Assigned Complimentary Passes
+                </span>
+                <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+              </Link>
+            )}
+            {can('assignments') && (
+              <Link
+                to="/organizer/staff/workspace?tab=assignments"
+                style={{
+                  textDecoration: 'none',
+                  color: 'inherit',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: 'var(--space-2) var(--space-3)',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--separator)',
+                }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)', fontWeight: 600 }} className="type-callout">
+                  <Users size={15} strokeWidth={1.5} aria-hidden="true" /> Event Staff Assignments
+                </span>
+                <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+          {events.some((e) => e.status === 'draft') && (
+            <div style={{ marginTop: 'var(--space-3)', display: 'inline-flex', alignItems: 'center', gap: 6 }} className="type-caption">
+              <AlertCircle size={13} strokeWidth={1.5} aria-hidden="true" /> Draft items require zone setup.
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

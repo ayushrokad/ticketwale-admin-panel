@@ -1,14 +1,16 @@
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { UnavailableState } from '../../../components/ui/StateViews';
 
-export function OrganizerNotificationsPage() {
+export function OrganizerNotificationsPage({ embedded = false }: { embedded?: boolean } = {}) {
   return (
     <div className="tab-content-stack">
-      <PageHeader
-        breadcrumbs={[{ label: 'Overview', to: '/organizer/dashboard' }, { label: 'Notifications' }]}
-        title="Notifications"
-        subtitle="Operational updates, gate alerts, and organization notifications."
-      />
+      {!embedded && (
+        <PageHeader
+          breadcrumbs={[{ label: 'Ticketwale Operations', to: '/organizer/profile' }, { label: 'Notifications' }]}
+          title="Notifications"
+          subtitle="Operational updates, gate alerts, and organization notifications."
+        />
+      )}
 
       <UnavailableState
         title="Notifications Feed Pending Backend Endpoint"

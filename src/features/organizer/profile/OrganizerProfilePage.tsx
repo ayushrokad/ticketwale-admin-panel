@@ -1,15 +1,18 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Info, KeyRound, LogOut } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button';
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog';
 import { FormField } from '../../../components/ui/FormField';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { SubNavTabs } from '../../../components/ui/SubNavTabs';
 import { TextField } from '../../../components/ui/controls';
 import { organizerRequest } from '../../../services/organizer/organizerApiClient';
 import { useOrganizerAuth } from '../auth/OrganizerAuthContext';
 import { ORGANIZER_ROLE_LABELS } from '../auth/organizerPermissions';
+import { OrganizerNotificationsPage } from '../notifications/OrganizerNotificationsPage';
+import { OrganizationSetupPage } from '../organization/OrganizationSetupPage';
 
 export function OrganizerProfilePage({
   baseUrlOverride,
@@ -18,8 +21,26 @@ export function OrganizerProfilePage({
   baseUrlOverride?: string;
   fetchImpl?: typeof fetch;
 }) {
-  const { user, token, logout } = useOrganizerAuth();
+  const { user, token, can, logout } = useOrganizerAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const availableTabs = useMemo(() => {
+    const list: Array<{ id: 'account' | 'organization' | 'notifications'; label: string }> = [
+      { id: 'account', label: 'Account & Security' },
+    ];
+    if (can('organization_setup')) {
+      list.push({ id: 'organization', label: 'Organization Profile' });
+    }
+    if (can('notifications')) {
+      list.push({ id: 'notifications', label: 'Notifications' });
+    }
+    return list;
+  }, [can]);
+
+  const requestedTab = searchParams.get('tab') as 'account' | 'organization' | 'notifications' | null;
+  const activeTab =
+    requestedTab && availableTabs.some((t) => t.id === requestedTab) ? requestedTab : 'account';
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -72,12 +93,26 @@ export function OrganizerProfilePage({
   return (
     <div className="tab-content-stack">
       <PageHeader
-        breadcrumbs={[{ label: 'Account', to: '/organizer/profile' }, { label: 'Profile & Settings' }]}
-        title="Profile & Settings"
-        subtitle="Inspect authenticated workspace identity, security policies, and sign-out controls."
+        breadcrumbs={[{ label: 'Ticketwale Operations', to: '/organizer/dashboard' }, { label: 'Settings' }]}
+        title="Settings"
+        subtitle="Manage account security, organization profile, and workspace notifications."
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', maxWidth: 680 }}>
+      {availableTabs.length > 1 && (
+        <SubNavTabs
+          tabs={availableTabs}
+          activeTab={activeTab}
+          onChange={(tab) => setSearchParams({ tab }, { replace: true })}
+          ariaLabel="Settings sections"
+        />
+      )}
+
+      {activeTab === 'organization' ? (
+        <OrganizationSetupPage embedded baseUrlOverride={baseUrlOverride} fetchImpl={fetchImpl} />
+      ) : activeTab === 'notifications' ? (
+        <OrganizerNotificationsPage embedded />
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', maxWidth: 680 }}>
         <section className="tw-card" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)' }}>
             <div>
@@ -147,7 +182,8 @@ export function OrganizerProfilePage({
             <span>Sign Out</span>
           </Button>
         </div>
-      </div>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmLogoutOpen}

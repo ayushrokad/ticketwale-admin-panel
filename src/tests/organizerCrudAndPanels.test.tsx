@@ -49,9 +49,9 @@ describe('Ticketwale Cross-Panel Security, Dedicated CRUD Pages & Data Consisten
       />
     );
 
-    fireEvent.change(screen.getByLabelText(/Work email/i), { target: { value: 'someone@ticketwale.com' } });
+    fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: 'someone@ticketwale.com' } });
     fireEvent.change(screen.getByPlaceholderText('Enter your password'), { target: { value: 'Abcd@123' } });
-    fireEvent.click(screen.getByRole('button', { name: /Log in/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sign in$/i }));
 
     expect(await screen.findByText(/unrecognized account role/i)).toBeInTheDocument();
   });

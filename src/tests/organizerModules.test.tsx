@@ -298,4 +298,165 @@ describe('Ticketwale Organizer Complete Modules (Phases 3-9)', () => {
     expect(screen.queryByRole('button', { name: /Assign Free Tickets/i })).not.toBeInTheDocument();
     window.sessionStorage.removeItem('tw_organizer_session_v1');
   });
+
+  it('renders 2-column Event cards with search, status count tabs, publish/draft controls, lock notices, and consolidated Team/Settings/Free Tickets routes', async () => {
+    setOrganizerSession('organizer');
+    const publishedPayloads: Array<Record<string, unknown>> = [];
+
+    const eventsFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/event/getAll')) {
+        return new Response(
+          JSON.stringify({
+            events: [
+              {
+                id: 'ev-pub',
+                name: 'The Music Carnival',
+                description: 'Live multi-stage showcase.',
+                category: 'Music',
+                status: 'published',
+                isPublic: true,
+                startDate: '2026-12-12',
+                endDate: '2026-12-16',
+                bookingStartDate: '2020-01-01',
+                venueName: 'MMRDA Festival Grounds',
+                city: 'Mumbai',
+                state: 'Maharashtra',
+                zoneCount: 2,
+                ticketsSold: 708,
+                totalCapacity: 1200,
+                revenue: 500000,
+              },
+              {
+                id: 'ev-draft-ready',
+                name: 'Gujarat Tech & Founders Summit',
+                description: 'Product and leadership forum.',
+                category: 'Conference',
+                status: 'draft',
+                isPublic: false,
+                startDate: '2027-02-22',
+                endDate: '2027-02-25',
+                venueName: 'Mahatma Mandir',
+                city: 'Gandhinagar',
+                state: 'Gujarat',
+                zoneCount: 1,
+                ticketsSold: 0,
+                totalCapacity: 500,
+                revenue: 0,
+              },
+              {
+                id: 'ev-draft-nozone',
+                name: 'Vadodara Craft Expo',
+                description: 'Weekend market showcase.',
+                category: 'Festival',
+                status: 'draft',
+                isPublic: false,
+                startDate: '2027-02-05',
+                endDate: '2027-02-09',
+                venueName: 'Navlakhi Ground',
+                city: 'Vadodara',
+                state: 'Gujarat',
+                zoneCount: 0,
+                ticketsSold: 0,
+                totalCapacity: 0,
+                revenue: 0,
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/event/update/')) {
+        publishedPayloads.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      if (url.includes('/auth/getAllSub')) {
+        return new Response(JSON.stringify({ users: [] }), { status: 200 });
+      }
+      if (url.includes('/event/getAssign')) {
+        return new Response(JSON.stringify({ assignments: [] }), { status: 200 });
+      }
+      if (url.includes('/organizer/complimentary')) {
+        return new Response(JSON.stringify({ allocations: [] }), { status: 200 });
+      }
+      if (url.includes('/organizer/getOne')) {
+        return new Response(JSON.stringify({ organization: { name: 'Spacebound Live', contactPerson: 'Arjun', phone: '9876543210' } }), { status: 200 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    const { unmount: unmountEv } = render(
+      <MemoryRouter initialEntries={['/organizer/events']}>
+        <Routes>
+          <Route
+            path="/organizer/*"
+            element={
+              <OrganizerRoutes
+                baseUrlOverride="https://ticketwale.live/api"
+                fetchImpl={eventsFetch as unknown as typeof fetch}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('The Music Carnival')).toBeInTheDocument();
+    expect(screen.getByText('Gujarat Tech & Founders Summit')).toBeInTheDocument();
+    expect(screen.getByText('Vadodara Craft Expo')).toBeInTheDocument();
+
+    expect(screen.getByRole('tab', { name: 'All (3)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Published (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Draft (2)' })).toBeInTheDocument();
+
+    // Booking locked + missing zone notices explained inline
+    expect(screen.getByText('Editing locked (booking started)')).toBeInTheDocument();
+    expect(screen.getByText('Needs ≥ 1 zone to publish')).toBeInTheDocument();
+
+    // Draft tab filtering & search by city
+    fireEvent.click(screen.getByRole('tab', { name: 'Draft (2)' }));
+    expect(screen.queryByText('The Music Carnival')).not.toBeInTheDocument();
+    expect(screen.getByText('Vadodara Craft Expo')).toBeInTheDocument();
+
+    const searchInput = screen.getByLabelText('Search events, venue, or city');
+    fireEvent.change(searchInput, { target: { value: 'Gandhinagar' } });
+    expect(screen.getByText('Gujarat Tech & Founders Summit')).toBeInTheDocument();
+    expect(screen.queryByText('Vadodara Craft Expo')).not.toBeInTheDocument();
+
+    // Publishing 1-zone draft dispatches real API update
+    const publishButtons = screen.getAllByRole('button', { name: /^Publish$/i });
+    fireEvent.click(publishButtons[0]);
+    await waitFor(() => {
+      expect(publishedPayloads.some((p) => p.isPublic === true && p.status === 'published')).toBe(true);
+    });
+    unmountEv();
+
+    // Verify Team Staff Assignments tab & Settings Organization/Notifications tabs work cleanly
+    const { unmount: unmountTeam } = render(
+      <MemoryRouter initialEntries={['/organizer/staff/workspace?tab=assignments']}>
+        <Routes>
+          <Route
+            path="/organizer/*"
+            element={<OrganizerRoutes baseUrlOverride="https://ticketwale.live/api" fetchImpl={eventsFetch as unknown as typeof fetch} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('button', { name: /Assign Gate Staff/i })).toBeInTheDocument();
+    unmountTeam();
+
+    render(
+      <MemoryRouter initialEntries={['/organizer/profile?tab=notifications']}>
+        <Routes>
+          <Route
+            path="/organizer/*"
+            element={<OrganizerRoutes baseUrlOverride="https://ticketwale.live/api" fetchImpl={eventsFetch as unknown as typeof fetch} />}
+          />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByText('Notifications Feed Pending Backend Endpoint')).toBeInTheDocument();
+    window.sessionStorage.removeItem('tw_organizer_session_v1');
+  });
 });

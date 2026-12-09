@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, Plus } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button';
 import { DataTable, type TableColumn } from '../../../components/ui/DataTable';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { RecordCard } from '../../../components/ui/RecordCard';
 import { LoadingSkeleton } from '../../../components/ui/StateViews';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { SubNavTabs } from '../../../components/ui/SubNavTabs';
 import { SegmentedControl } from '../../../components/ui/controls';
 import { resolveModuleStatus } from '../../../config/statusRegistry';
 import { getSubordinateMembers } from '../../../services/organizer/memberApi';
@@ -14,6 +15,7 @@ import type { OrganizerTeamMember } from '../../../types/organizer';
 import { exportRowsToCsv } from '../../../utils/exportCsv';
 import { useOrganizerAuth } from '../auth/OrganizerAuthContext';
 import { ORGANIZER_ROLE_LABELS } from '../auth/organizerPermissions';
+import { StaffAssignmentPage } from '../assignments/StaffAssignmentPage';
 import { OrganizerStatusAlert } from '../components/OrganizerSessionAlert';
 
 export function TeamManagementPage({
@@ -23,9 +25,13 @@ export function TeamManagementPage({
   baseUrlOverride?: string;
   fetchImpl?: typeof fetch;
 }) {
-  const { user, token } = useOrganizerAuth();
+  const { user, token, can } = useOrganizerAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const role = user?.role ?? 'gate_staff';
+  const canAssignments = can('assignments');
+  const sectionTab =
+    canAssignments && searchParams.get('tab') === 'assignments' ? 'assignments' : 'directory';
 
   const tabs: Array<'all' | 'admin' | 'sub_admin' | 'gate_staff'> =
     role === 'organizer'
@@ -138,101 +144,121 @@ export function TeamManagementPage({
   return (
     <div className="tab-content-stack">
       <PageHeader
-        breadcrumbs={[{ label: 'Team & Setup', to: '/organizer/staff/workspace' }, { label: 'Team Directory' }]}
-        title="Team Directory"
-        subtitle="Create subordinate team accounts, reset credentials, and inspect hierarchical access."
-        lastUpdated={lastUpdated}
-        onRefresh={() => void loadMembers()}
-        refreshing={status === 'loading'}
+        breadcrumbs={[{ label: 'Ticketwale Operations', to: '/organizer/dashboard' }, { label: 'Team' }]}
+        title="Team"
+        subtitle="Create subordinate accounts, reset credentials, and manage event Gate Staff assignments."
+        lastUpdated={sectionTab === 'directory' ? lastUpdated : undefined}
+        onRefresh={sectionTab === 'directory' ? () => void loadMembers() : undefined}
+        refreshing={sectionTab === 'directory' && status === 'loading'}
         primaryAction={
-          <Link to="/organizer/staff/workspace/create" style={{ textDecoration: 'none' }}>
-            <Button variant="primary">
-              <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
-              <span>Add Member</span>
-            </Button>
-          </Link>
+          sectionTab === 'directory' ? (
+            <Link to="/organizer/staff/workspace/create" style={{ textDecoration: 'none' }}>
+              <Button variant="primary">
+                <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
+                <span>Add Member</span>
+              </Button>
+            </Link>
+          ) : undefined
         }
       />
 
-      {tabs.length > 1 && (
-        <SegmentedControl<'all' | 'admin' | 'sub_admin' | 'gate_staff'>
-          ariaLabel="Team roles"
-          value={activeTab}
-          onChange={setActiveTab}
-          options={tabs.map((tab) => ({
-            value: tab,
-            label: tab === 'all' ? 'All Roles' : ORGANIZER_ROLE_LABELS[tab],
-          }))}
+      {canAssignments && (
+        <SubNavTabs
+          tabs={[
+            { id: 'directory', label: 'Team Directory' },
+            { id: 'assignments', label: 'Staff Assignments' },
+          ]}
+          activeTab={sectionTab}
+          onChange={(tab) => setSearchParams({ tab }, { replace: true })}
+          ariaLabel="Team workspace tabs"
         />
       )}
 
-      {(status === 'error' || status === 'unavailable') && (
-        <OrganizerStatusAlert
-          status={status}
-          title="Unable to Load Team Directory"
-          message={listError}
-          isUnauthorized={isUnauthorized}
-          onRetry={() => void loadMembers()}
-        />
-      )}
-
-      {status !== 'error' && status !== 'unavailable' && (
-        <section className="tw-card">
-          {status === 'loading' ? (
-            <LoadingSkeleton lines={4} />
-          ) : (
-            <DataTable
-              viewId="organizer.team"
-              cardColumns={2}
-              columns={memberColumns}
-              rows={visibleMembers}
-              rowKey={(m) => m.id}
-              status={visibleMembers.length === 0 ? 'empty' : 'ready'}
-              onRetry={() => void loadMembers()}
-              onRefresh={() => void loadMembers()}
-              lastUpdated={lastUpdated}
-              enableColumnChooser
-              enablePagination
-              initialPageSize={10}
-              searchQuery={search}
-              onSearchChange={setSearch}
-              searchPlaceholder="Search member name, email, or phone..."
-              onExport={
-                visibleMembers.length > 0
-                  ? () =>
-                      exportRowsToCsv(
-                        'ticketwale-organizer-team.csv',
-                        ['Name', 'Email', 'Role', 'Phone', 'Status'],
-                        visibleMembers.map((m) => [m.name, m.email, m.role, m.phone, m.status])
-                      )
-                  : undefined
-              }
-              emptyTitle="No team members found"
-              emptyDescription="Create a subordinate member or change the role filter."
-              onRowClick={(m) => navigate(`/organizer/staff/workspace/${m.id}`)}
-              renderCard={(m) => {
-                const badge = resolveModuleStatus('team', m.status);
-                return (
-                  <RecordCard
-                    title={m.name}
-                    subtitle={m.email}
-                    badges={<StatusBadge tone={badge.tone} label={badge.label} />}
-                    fields={[
-                      { label: 'Role', value: ORGANIZER_ROLE_LABELS[m.role] ?? m.role },
-                      { label: 'Phone', value: m.phone || '—', mono: true },
-                    ]}
-                    onClick={() => navigate(`/organizer/staff/workspace/${m.id}`)}
-                    actions={
-                      <Button size="sm" variant="tertiary" onClick={() => navigate(`/organizer/staff/workspace/${m.id}`)}>
-                        <Eye size={14} strokeWidth={1.5} aria-hidden="true" /> Manage
-                      </Button>
-                    }
-                  />
-                );
-              }}
+      {sectionTab === 'assignments' ? (
+        <StaffAssignmentPage embedded baseUrlOverride={baseUrlOverride} fetchImpl={fetchImpl} />
+      ) : (
+        <>
+          {tabs.length > 1 && (
+            <SegmentedControl<'all' | 'admin' | 'sub_admin' | 'gate_staff'>
+              ariaLabel="Team roles"
+              value={activeTab}
+              onChange={setActiveTab}
+              options={tabs.map((tab) => ({
+                value: tab,
+                label: tab === 'all' ? 'All Roles' : ORGANIZER_ROLE_LABELS[tab],
+              }))}
             />
           )}
-        </section>
+
+          {(status === 'error' || status === 'unavailable') && (
+            <OrganizerStatusAlert
+              status={status}
+              title="Unable to Load Team Directory"
+              message={listError}
+              isUnauthorized={isUnauthorized}
+              onRetry={() => void loadMembers()}
+            />
+          )}
+
+          {status !== 'error' && status !== 'unavailable' && (
+            <section className="tw-card">
+              {status === 'loading' ? (
+                <LoadingSkeleton lines={4} />
+              ) : (
+                <DataTable
+                  viewId="organizer.team"
+                  cardColumns={2}
+                  columns={memberColumns}
+                  rows={visibleMembers}
+                  rowKey={(m) => m.id}
+                  status={visibleMembers.length === 0 ? 'empty' : 'ready'}
+                  onRetry={() => void loadMembers()}
+                  onRefresh={() => void loadMembers()}
+                  lastUpdated={lastUpdated}
+                  enableColumnChooser
+                  enablePagination
+                  initialPageSize={10}
+                  searchQuery={search}
+                  onSearchChange={setSearch}
+                  searchPlaceholder="Search member name, email, or phone..."
+                  onExport={
+                    visibleMembers.length > 0
+                      ? () =>
+                          exportRowsToCsv(
+                            'ticketwale-organizer-team.csv',
+                            ['Name', 'Email', 'Role', 'Phone', 'Status'],
+                            visibleMembers.map((m) => [m.name, m.email, m.role, m.phone, m.status])
+                          )
+                      : undefined
+                  }
+                  emptyTitle="No team members found"
+                  emptyDescription="Create a subordinate member or change the role filter."
+                  onRowClick={(m) => navigate(`/organizer/staff/workspace/${m.id}`)}
+                  renderCard={(m) => {
+                    const badge = resolveModuleStatus('team', m.status);
+                    return (
+                      <RecordCard
+                        title={m.name}
+                        subtitle={m.email}
+                        badges={<StatusBadge tone={badge.tone} label={badge.label} />}
+                        fields={[
+                          { label: 'Role', value: ORGANIZER_ROLE_LABELS[m.role] ?? m.role },
+                          { label: 'Phone', value: m.phone || '—', mono: true },
+                        ]}
+                        onClick={() => navigate(`/organizer/staff/workspace/${m.id}`)}
+                        actions={
+                          <Button size="sm" variant="tertiary" onClick={() => navigate(`/organizer/staff/workspace/${m.id}`)}>
+                            <Eye size={14} strokeWidth={1.5} aria-hidden="true" /> Manage
+                          </Button>
+                        }
+                      />
+                    );
+                  }}
+                />
+              )}
+            </section>
+          )}
+        </>
       )}
     </div>
   );

@@ -1,8 +1,7 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
 import type { AdminUser, PermissionAction, PermissionResource, PlatformRole } from '../types/auth';
-import { mutateApiResource } from '../services/apiClient';
+import { performLoginRequest } from './authHelpers';
 import { hasPermission, ROLE_PRESETS } from './permissions';
-import { resolveBackendRole } from './RoleResolver';
 
 const SESSION_STORAGE_KEY = 'tw_super_admin_session_v1';
 const LOGGED_OUT_KEY = 'tw_super_admin_logged_out';
@@ -153,129 +152,40 @@ function clearOrganizerSession() {
 
   const login = useCallback(
     async ({ email, password, rememberMe, baseUrlOverride, fetchImpl }: LoginParams): Promise<LoginResult> => {
-      const trimmedEmail = email.trim();
-      const configuredBaseUrl = (baseUrlOverride ?? import.meta.env.VITE_API_BASE_URL ?? '').trim();
+      const outcome = await performLoginRequest({
+        email,
+        password,
+        rememberMe,
+        baseUrlOverride,
+        fetchImpl,
+      });
 
-      if (!configuredBaseUrl && import.meta.env.DEV && !import.meta.env.VITEST) {
-        try {
-          const fetcher = fetchImpl ?? fetch;
-          const res = await fetcher('/api/super-admin/auth/login', {
-            method: 'POST',
-            headers: {
-              Accept: 'application/json',
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ email: trimmedEmail, password, rememberMe }),
-          });
-          if (res.ok) {
-            const payload = (await res.json()) as { role?: string; token?: string; jwt?: string; name?: string };
-            const resolved = resolveBackendRole(payload?.role);
-            if (resolved.ecosystem === 'unsupported') {
-              clearStoredSession();
-              clearOrganizerSession();
-              return {
-                ok: false,
-                unavailable: false,
-                message: `Access denied: unrecognized account role (${resolved.rawRole}).`,
-              };
-            }
-            if (resolved.ecosystem === 'organizer') {
-              const orgToken = String(payload.token ?? payload.jwt ?? '').trim();
-              if (!orgToken) {
-                clearStoredSession();
-                clearOrganizerSession();
-                return {
-                  ok: false,
-                  unavailable: false,
-                  message: 'Authentication token missing from server response.',
-                };
-              }
-              clearStoredSession();
-              writeOrganizerSession(trimmedEmail, resolved.role, rememberMe, orgToken, payload.name);
-              setIsAuthenticated(false);
-              return { ok: true, redirectTo: resolved.destination };
-            }
-            clearOrganizerSession();
-            writeStoredSession({
-              email: trimmedEmail,
-              role: resolved.role,
-              rememberMe,
-              signedInAt: new Date().toISOString(),
-            });
-            setRole(resolved.role);
-            setIsAuthenticated(true);
-            return { ok: true, redirectTo: resolved.destination };
-          }
-          if (res.status === 404 || res.status === 501) {
-            return {
-              ok: false,
-              unavailable: true,
-              message:
-                'Authentication service is not configured. Configure VITE_API_BASE_URL or local .env dev credentials.',
-            };
-          }
-          const errPayload = (await res.json().catch(() => ({}))) as { message?: string };
-          return {
-            ok: false,
-            unavailable: false,
-            message: errPayload.message ?? 'Invalid email or password.',
-          };
-        } catch {
-          return {
-            ok: false,
-            unavailable: true,
-            message: 'Unable to reach local development authentication endpoint.',
-          };
-        }
-      }
-
-      const outcome = await mutateApiResource<
-        { email: string; password: string; rememberMe: boolean },
-        { role?: string; token?: string; jwt?: string; name?: string }
-      >(
-        '/api/super-admin/auth/login',
-        'POST',
-        { email: trimmedEmail, password, rememberMe },
-        'Authentication service is not connected. Configure VITE_API_BASE_URL with POST /api/super-admin/auth/login.',
-        { baseUrl: baseUrlOverride, fetchImpl }
-      );
-
-      if (outcome.status === 'ready') {
-        const resolved = resolveBackendRole(outcome.data?.role);
-        if (resolved.ecosystem === 'unsupported') {
+      if (!outcome.ok || !outcome.resolved) {
+        if (!outcome.unavailable) {
           clearStoredSession();
           clearOrganizerSession();
-          return {
-            ok: false,
-            unavailable: false,
-            message: `Access denied: unrecognized account role (${resolved.rawRole}).`,
-          };
         }
-        if (resolved.ecosystem === 'organizer') {
-          const orgToken = String(outcome.data?.token ?? outcome.data?.jwt ?? '').trim();
-          if (!orgToken) {
-            clearStoredSession();
-            clearOrganizerSession();
-            return {
-              ok: false,
-              unavailable: false,
-              message: 'Authentication token missing from server response.',
-            };
-          }
-          clearStoredSession();
-          writeOrganizerSession(
-            trimmedEmail,
-            resolved.role,
-            rememberMe,
-            orgToken,
-            outcome.data?.name
-          );
-          setIsAuthenticated(false);
-          return { ok: true, redirectTo: resolved.destination };
-        }
+        return {
+          ok: false,
+          unavailable: outcome.unavailable,
+          message: outcome.message ?? 'Unable to sign in. Please verify your email and password.',
+        };
+      }
+
+      const trimmedEmail = email.trim();
+      const { resolved, token, name } = outcome;
+
+      if (resolved.ecosystem === 'organizer' && token) {
+        clearStoredSession();
+        writeOrganizerSession(trimmedEmail, resolved.role, rememberMe, token, name);
+        setIsAuthenticated(false);
+        return { ok: true, redirectTo: resolved.destination };
+      }
+
+      if (resolved.ecosystem === 'super_admin') {
         clearOrganizerSession();
         writeStoredSession({
-          email: email.trim(),
+          email: trimmedEmail,
           role: resolved.role,
           rememberMe,
           signedInAt: new Date().toISOString(),
@@ -285,13 +195,13 @@ function clearOrganizerSession() {
         return { ok: true, redirectTo: resolved.destination };
       }
 
-      if (outcome.status === 'unavailable') {
-        return { ok: false, unavailable: true, message: outcome.reason };
-      }
-
-      return { ok: false, unavailable: false, message: outcome.message };
+      return {
+        ok: false,
+        unavailable: false,
+        message: 'Access denied: unsupported portal role.',
+      };
     },
-    [initialRole]
+    []
   );
 
   const logout = useCallback(() => {

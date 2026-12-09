@@ -23,9 +23,11 @@ import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 export function OrganizationSetupPage({
   baseUrlOverride,
   fetchImpl,
+  embedded = false,
 }: {
   baseUrlOverride?: string;
   fetchImpl?: typeof fetch;
+  embedded?: boolean;
 }) {
   const { token, user } = useOrganizerAuth();
   const navigate = useNavigate();
@@ -130,27 +132,29 @@ export function OrganizationSetupPage({
 
   return (
     <div className="tab-content-stack">
-      <PageHeader
-        breadcrumbs={[{ label: 'Team & Setup', to: '/organizer/dashboard' }, { label: 'Organization Profile' }]}
-        title={existingOrg ? existingOrg.name : 'Create Organization'}
-        subtitle={
-          existingOrg
-            ? 'Verified organization profile and onboarding status.'
-            : 'Complete your organization profile before creating and publishing events.'
-        }
-        onRefresh={() => void loadOrg()}
-        refreshing={lookupStatus === 'loading'}
-        primaryAction={
-          existingOrg ? (
-            <Link to="/organizer/events/create" style={{ textDecoration: 'none' }}>
-              <Button variant="primary">
-                <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
-                <span>Create Event</span>
-              </Button>
-            </Link>
-          ) : undefined
-        }
-      />
+      {!embedded && (
+        <PageHeader
+          breadcrumbs={[{ label: 'Ticketwale Operations', to: '/organizer/profile' }, { label: 'Organization Profile' }]}
+          title={existingOrg ? existingOrg.name : 'Create Organization'}
+          subtitle={
+            existingOrg
+              ? 'Verified organization profile and onboarding status.'
+              : 'Complete your organization profile before creating and publishing events.'
+          }
+          onRefresh={() => void loadOrg()}
+          refreshing={lookupStatus === 'loading'}
+          primaryAction={
+            existingOrg ? (
+              <Link to="/organizer/events/create" style={{ textDecoration: 'none' }}>
+                <Button variant="primary">
+                  <Plus size={15} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Create Event</span>
+                </Button>
+              </Link>
+            ) : undefined
+          }
+        />
+      )}
 
       {lookupStatus === 'loading' && (
         <div className="tw-card"><LoadingSkeleton lines={4} /></div>

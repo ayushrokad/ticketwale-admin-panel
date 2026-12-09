@@ -64,6 +64,31 @@ describe('Ticketwale Organizer Panel — Foundation & Dashboard', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
+      if (url.includes('/event/getAll')) {
+        return new Response(
+          JSON.stringify({
+            events: [
+              {
+                id: 'evt-1',
+                name: 'Sunburn Arena: Martin Garrix',
+                category: 'Music',
+                status: 'published',
+                isPublic: true,
+                startDate: '2026-12-18',
+                endDate: '2026-12-18',
+                venueName: 'Mahalaxmi Racecourse',
+                city: 'Mumbai',
+                state: 'Maharashtra',
+                zoneCount: 2,
+                ticketsSold: 1240,
+                totalCapacity: 2000,
+                revenue: 425000,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
       return new Response('{}', { status: 404 });
     });
 
@@ -84,14 +109,32 @@ describe('Ticketwale Organizer Panel — Foundation & Dashboard', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Organizer Dashboard' })).toBeInTheDocument();
-      expect(screen.getByText('Welcome, Spacebound Live')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
       expect(screen.getByText('₹4,25,000')).toBeInTheDocument();
     });
 
     expect(screen.getByText('1,240')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByText('318')).toBeInTheDocument();
+
+    // Verify exact 7 sidebar navigation items in exact order
+    const navLinks = Array.from(
+      document.querySelectorAll('nav[aria-label="Organizer workspace modules"] a.nav-item')
+    ).map((el) => el.getAttribute('aria-label'));
+    expect(navLinks).toEqual([
+      'Dashboard',
+      'Events',
+      'Analytics',
+      'Tickets',
+      'Team',
+      'Free Tickets',
+      'Settings',
+    ]);
+
+    // Verify compact Quick Actions and Dashboard Events overview table
+    expect(screen.getByRole('region', { name: 'Quick actions' })).toBeInTheDocument();
+    expect(screen.getByText('Sunburn Arena: Martin Garrix')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View event/i })).toBeInTheDocument();
     window.sessionStorage.removeItem('tw_organizer_session_v1');
   });
 
