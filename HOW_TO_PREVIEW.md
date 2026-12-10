@@ -43,7 +43,7 @@ For a connected backend OR offline dev login, copy `.env.example` to `.env.local
 # Public client environment configuration (DO NOT put secrets or private keys here)
 VITE_APP_ENV=development
 VITE_API_BASE_URL=
-VITE_ORGANIZER_API_BASE_URL=https://ticketwale.live/api
+VITE_ORGANIZER_API_BASE_URL=
 VITE_DEFAULT_CURRENCY=INR
 VITE_ENABLE_DEV_AUTH=true
 
@@ -52,8 +52,8 @@ DEV_AUTH_SUPER_ADMIN_EMAIL=
 DEV_AUTH_SUPER_ADMIN_PASSWORD=
 ```
 
-- **Local Preview Without a Backend (`npm run dev`):** Leave `VITE_API_BASE_URL=` empty. Setting `VITE_ENABLE_DEV_AUTH=true` with at least one `DEV_AUTH_*_EMAIL` / `DEV_AUTH_*_PASSWORD` pair in `.env.local` allows signing in at `/login` to explore the built-in sample data from [src/data/localPreviewDataset.ts](src/data/localPreviewDataset.ts) and [src/features/organizer/data/organizerDevFixtures.ts](src/features/organizer/data/organizerDevFixtures.ts).
-- **Connecting a Live Backend API:** Set `VITE_API_BASE_URL=https://your-api-host.example` and keep `VITE_ENABLE_DEV_AUTH=false`. Synthetic sample fixtures are never used when `VITE_API_BASE_URL` is configured.
+- **Local Preview Without a Backend (`npm run dev` only):** Leave `VITE_API_BASE_URL=` empty. Setting `VITE_ENABLE_DEV_AUTH=true` with server-only `DEV_AUTH_*_EMAIL` / `DEV_AUTH_*_PASSWORD` pairs in `.env.local` allows signing in at `/login` to explore local fixtures ([src/data/localPreviewDataset.ts](src/data/localPreviewDataset.ts) and [src/features/organizer/data/organizerDevFixtures.ts](src/features/organizer/data/organizerDevFixtures.ts)). Dev auth only works in `npm run dev` and is disabled in production builds and `npm run preview`.
+- **Hosted / Production Deployment:** Configure `VITE_API_BASE_URL=https://your-api-host.example` in your hosting provider's **build environment** alongside a working backend (keep `VITE_ENABLE_DEV_AUTH=false`). Vite embeds `VITE_*` variables into static assets during `npm run build`.
 - **Security Note:** Never prefix passwords or secrets with `VITE_`; Vite only excludes non-`VITE_` server variables from browser bundles. See [docs/ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md) for details.
 
 ---

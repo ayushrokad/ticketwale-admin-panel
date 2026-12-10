@@ -20,7 +20,7 @@
    cp .env.example .env.local
    ```
 3. Configure your target mode in `.env.local`:
-   - **Connected Backend (Client / Staging / Production):** Set `VITE_API_BASE_URL=https://your-backend-host` (must implement `POST /api/super-admin/auth/login`) and keep `VITE_ENABLE_DEV_AUTH=false`.
+   - **Connected Backend / Hosted Deployment:** Set `VITE_API_BASE_URL=https://your-backend-host` in `.env.local` or your hosting provider's **build environment** (must implement `POST /api/super-admin/auth/login`) and keep `VITE_ENABLE_DEV_AUTH=false`. Dev auth is automatically disabled in production builds and `npm run preview`.
    - **Offline Local Preview (`npm run dev` only):** Leave `VITE_API_BASE_URL=` empty, set `VITE_ENABLE_DEV_AUTH=true`, and enter local test values in server-only `DEV_AUTH_SUPER_ADMIN_EMAIL` / `DEV_AUTH_SUPER_ADMIN_PASSWORD` (and any other role `DEV_AUTH_*` pairs needed).
 4. Start the local dev server:
    ```bash
@@ -36,7 +36,7 @@
 | `VITE_ORGANIZER_API_BASE_URL` | Optional | Yes | Overrides Organizer backend URL (defaults to `https://ticketwale.live/api`). |
 | `VITE_APP_ENV` | Optional | Yes | `development`, `staging`, or `production` (defaults to `development` in dev server, `production` in builds). |
 | `VITE_DEFAULT_CURRENCY` | Optional | Yes | `INR`, `USD`, or `AED` (defaults to `INR`). |
-| `VITE_ENABLE_DEV_AUTH` | Optional (dev only) | Yes | Set `true` in `.env.local` to enable Vite dev-server-only auth middleware. Ignored in production builds. |
+| `VITE_ENABLE_DEV_AUTH` | Optional (`npm run dev` only) | Yes | Set `true` in `.env.local` to enable Vite dev-server-only auth middleware. Always disabled in production builds and `npm run preview`. |
 | `DEV_AUTH_*_EMAIL` / `DEV_AUTH_*_PASSWORD` | Optional (dev only) | **No (Server-only)** | Credentials evaluated solely inside Vite's local dev server middleware; never bundled into client JavaScript. |
 
 Full setup instructions, backend requirements, and troubleshooting are documented in:

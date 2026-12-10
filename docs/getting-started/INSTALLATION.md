@@ -7,6 +7,6 @@
 ## Setup
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env.local
 ```
-Optionally set `VITE_API_BASE_URL` (for a live backend) or `ADMIN_DEMO_EMAIL` / `ADMIN_DEMO_PASSWORD` (for local dev preview sign-in). Never commit `.env`.
+For offline local preview (`npm run dev` only), set `VITE_ENABLE_DEV_AUTH=true`, leave `VITE_API_BASE_URL=` empty, and set `DEV_AUTH_SUPER_ADMIN_EMAIL` / `DEV_AUTH_SUPER_ADMIN_PASSWORD` in `.env.local`. For live or hosted deployments, configure `VITE_API_BASE_URL` in the hosting provider's build environment with a working backend; dev auth remains disabled in production and `npm run preview`. Never commit `.env.local`.
