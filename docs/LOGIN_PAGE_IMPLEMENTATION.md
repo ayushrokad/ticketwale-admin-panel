@@ -5,7 +5,7 @@
 The Ticketwale portal login page (`/login`) uses a minimal, vertically and horizontally centered light-theme layout built directly on the Ticketwale Design System (`Google Sans Flex`, soft neutral canvas `--bg-canvas`, crisp white form surface `--bg-surface`, subtle neutral border `--separator`, and restrained Ticketwale lime `--accent-fill`). All split-screen branding panels, skeleton illustrations, and operational preview elements were removed.
 
 ### Modular Component Architecture
-- [`src/auth/authHelpers.ts`](../src/auth/authHelpers.ts): Handles `performLoginRequest()` and safe HTTP/payload error mapping (`mapHttpAuthFailure`), keeping network & anti-enumeration logic separate from presentation.
+- [`src/auth/authHelpers.ts`](../src/auth/authHelpers.ts): Handles `performLoginRequest()`, `fetchDevAuthConfigStatus()`, and detailed failure mapping (`mapHttpAuthFailure`) distinguishing missing config, temporary backend outages (`502`/`503`/`504`), endpoint mismatch (`404`/`501`), and invalid credentials (`401`).
 - [`src/auth/AuthContext.tsx`](../src/auth/AuthContext.tsx): Delegates login execution to `performLoginRequest()`, writes scoped session storage (`localStorage` when `rememberMe` is checked, `sessionStorage` when unchecked — never storing plaintext passwords), clears cross-ecosystem state cleanly, and returns role-resolved destinations.
 - [`src/features/auth/components/LoginForm.tsx`](../src/features/auth/components/LoginForm.tsx): Single narrow `400px` column featuring the centered Ticketwale dark mark (`/assets/brand/ticketwale-logo-dark.png`), `"Welcome back"` heading, supporting text `"Sign in to continue to your Ticketwale workspace."`, white minimal form card (`<MotionCard>`) with `"Email address"` input (`type="email"` + `Mail` icon), `"Password"` input (`Lock` icon + `Show`/`Hide password` visibility toggle), left-aligned `"Remember me"` checkbox, lime-green full-width `"Sign in"` primary CTA, white bordered `"Request access"` secondary CTA, and `"Authorized Ticketwale organizers and staff"` footer caption.
 - [`src/features/auth/components/AuthenticationFeedback.tsx`](../src/features/auth/components/AuthenticationFeedback.tsx): Animated (`MotionFeedback`) alert surface handling invalid credentials, suspended/disabled accounts, service-unavailable/network failures, and expired sessions.
@@ -19,7 +19,7 @@ The Ticketwale portal login page (`/login`) uses a minimal, vertically and horiz
 
 ## 2. Authentication Flow & Role-Based Redirects
 
-All roles authenticate exclusively with **Email address + Password** (`POST /api/super-admin/auth/login` against `VITE_API_BASE_URL` or the Vite dev middleware in `vite.config.ts`). There is **no role selector** and **no role-switching UI**; roles are resolved solely from the trusted server payload via [`src/auth/RoleResolver.ts`](../src/auth/RoleResolver.ts):
+All roles authenticate exclusively with **Email address + Password** (`POST /api/super-admin/auth/login` against `VITE_API_BASE_URL` or Vite's dev-only middleware when `VITE_ENABLE_DEV_AUTH=true` with server-only `DEV_AUTH_*` credentials in `.env.local`; see [Environment Setup](ENVIRONMENT_SETUP.md) and [Authentication Configuration](AUTHENTICATION_CONFIGURATION.md)). There is **no role selector** and **no role-switching UI**; roles are resolved solely from the trusted server payload via [`src/auth/RoleResolver.ts`](../src/auth/RoleResolver.ts):
 
 | Trusted Backend Role | Normalized Ecosystem | Redirect Destination | Session Storage Key |
 | --- | --- | --- | --- |

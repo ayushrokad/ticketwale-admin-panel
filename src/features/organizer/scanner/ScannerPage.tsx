@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Camera, Flashlight, QrCode } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { FormField } from '../../../components/ui/FormField';
@@ -9,6 +9,7 @@ import { SelectField, TextField } from '../../../components/ui/controls';
 import { getStaffAssignments } from '../../../services/organizer/assignmentApi';
 import type { StaffAssignmentRecord } from '../../../types/organizer';
 import { useOrganizerAuth } from '../auth/OrganizerAuthContext';
+import { OrganizerStatusAlert } from '../components/OrganizerSessionAlert';
 
 export function ScannerPage({
   baseUrlOverride,
@@ -25,26 +26,36 @@ export function ScannerPage({
   const [manualResult, setManualResult] = useState<string | null>(null);
   const [assignments, setAssignments] = useState<StaffAssignmentRecord[]>([]);
   const [selectedEventId, setSelectedEventId] = useState('');
+  const [assignmentsStatus, setAssignmentsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [assignmentsError, setAssignmentsError] = useState('');
+  const [isUnauthorized, setIsUnauthorized] = useState(false);
+
+  const loadAssignments = useCallback(async () => {
+    setAssignmentsStatus('loading');
+    setAssignmentsError('');
+    setIsUnauthorized(false);
+    const res = await getStaffAssignments({ token, baseUrlOverride, fetchImpl });
+    if (!res.ok) {
+      setAssignmentsStatus('error');
+      setAssignmentsError(res.message);
+      setIsUnauthorized(Boolean(res.isUnauthorized));
+      return;
+    }
+    const list = res.data?.data ?? res.data?.assignments ?? [];
+    if (Array.isArray(list)) {
+      const scoped =
+        user?.role === 'gate_staff'
+          ? list.filter((a) => a.staffName === user.name || a.role === 'gate_staff')
+          : list;
+      setAssignments(scoped);
+      if (scoped.length > 0) setSelectedEventId(scoped[0].eventId);
+    }
+    setAssignmentsStatus('ready');
+  }, [token, baseUrlOverride, fetchImpl, user?.name, user?.role]);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const res = await getStaffAssignments({ token, baseUrlOverride, fetchImpl });
-      if (cancelled || !res.ok) return;
-      const list = res.data?.data ?? res.data?.assignments ?? [];
-      if (Array.isArray(list)) {
-        const scoped =
-          user?.role === 'gate_staff'
-            ? list.filter((a) => a.staffName === user.name || a.role === 'gate_staff')
-            : list;
-        setAssignments(scoped);
-        if (scoped.length > 0) setSelectedEventId(scoped[0].eventId);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [token, baseUrlOverride, fetchImpl, user?.name, user?.role]);
+    void loadAssignments();
+  }, [loadAssignments]);
 
   async function requestCamera() {
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -81,6 +92,16 @@ export function ScannerPage({
         title="Gate Scanner & Verification"
         subtitle="Scan attendee QR passes or validate manual references at assigned venue gates."
       />
+
+      {assignmentsStatus === 'error' && (
+        <OrganizerStatusAlert
+          status="error"
+          title="Unable to Load Assigned Gate Events"
+          message={assignmentsError}
+          isUnauthorized={isUnauthorized}
+          onRetry={() => void loadAssignments()}
+        />
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 'var(--space-4)', alignItems: 'start' }}>
         <section className="tw-card" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>

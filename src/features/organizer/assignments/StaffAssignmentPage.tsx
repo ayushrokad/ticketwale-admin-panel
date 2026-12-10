@@ -28,7 +28,8 @@ export function StaffAssignmentPage({
   fetchImpl?: typeof fetch;
   embedded?: boolean;
 }) {
-  const { token } = useOrganizerAuth();
+  const { token, can } = useOrganizerAuth();
+  const canReadEvents = can('events');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialEventId = searchParams.get('eventId') ?? '';
@@ -51,14 +52,16 @@ export function StaffAssignmentPage({
     setErrorMsg('');
     setIsUnauthorized(false);
     const [evRes, asgRes] = await Promise.all([
-      getOrganizerEvents({ limit: 100 }, { token, baseUrlOverride, fetchImpl }),
+      canReadEvents
+        ? getOrganizerEvents({ limit: 100 }, { token, baseUrlOverride, fetchImpl })
+        : Promise.resolve(null),
       getStaffAssignments({ token, baseUrlOverride, fetchImpl }),
     ]);
     setLastUpdated(
       new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
     );
 
-    const failed = [!evRes.ok ? evRes : null, !asgRes.ok ? asgRes : null].find(Boolean);
+    const failed = [evRes && !evRes.ok ? evRes : null, !asgRes.ok ? asgRes : null].find(Boolean);
     if (failed && !failed.ok) {
       setStatus('error');
       setErrorMsg(failed.message);
@@ -66,12 +69,12 @@ export function StaffAssignmentPage({
       return;
     }
 
-    const evList = evRes.ok ? evRes.data?.data ?? evRes.data?.events ?? [] : [];
+    const evList = evRes && evRes.ok ? evRes.data?.data ?? evRes.data?.events ?? [] : [];
     const asgList = asgRes.ok ? asgRes.data?.data ?? asgRes.data?.assignments ?? [] : [];
     setEvents(Array.isArray(evList) ? evList : []);
     setAssignments(Array.isArray(asgList) ? asgList : []);
     setStatus('ready');
-  }, [token, baseUrlOverride, fetchImpl]);
+  }, [token, canReadEvents, baseUrlOverride, fetchImpl]);
 
   useEffect(() => {
     void loadData();
@@ -84,11 +87,25 @@ export function StaffAssignmentPage({
     const res = await deleteStaffAssignment(targetId, { token, baseUrlOverride, fetchImpl });
     if (!res.ok) {
       setErrorMsg(res.message);
+      setIsUnauthorized(Boolean(res.isUnauthorized));
       setStatus('error');
       return;
     }
     await loadData();
   }
+
+  const eventOptions = useMemo(() => {
+    if (events.length > 0) {
+      return events.map((e) => ({ value: e.id, label: e.name }));
+    }
+    const derived = new Map<string, string>();
+    for (const a of assignments) {
+      if (a.eventId && !derived.has(a.eventId)) {
+        derived.set(a.eventId, a.eventName ?? a.eventId);
+      }
+    }
+    return Array.from(derived.entries()).map(([value, label]) => ({ value, label }));
+  }, [events, assignments]);
 
   const filterFields: ModuleFilterField[] = useMemo(
     () => [
@@ -96,10 +113,10 @@ export function StaffAssignmentPage({
         key: 'eventId',
         label: 'Event',
         type: 'select',
-        options: events.map((e) => ({ value: e.id, label: e.name })),
+        options: eventOptions,
       },
     ],
-    [events]
+    [eventOptions]
   );
 
   const filtered = useMemo(() => {

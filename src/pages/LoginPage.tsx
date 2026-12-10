@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
+import { fetchDevAuthConfigStatus } from '@/auth/authHelpers';
 import { MotionPage } from '@/components/motion';
+import { getAuthServiceDescriptor } from '@/config/envConfig';
 import { type AuthFeedbackState } from '@/features/auth/components/AuthenticationFeedback';
 import { LoginForm } from '@/features/auth/components/LoginForm';
 import { RequestAccessDialog } from '@/features/auth/components/RequestAccessDialog';
@@ -33,15 +35,47 @@ export function LoginPage({
   const [submitting, setSubmitting] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
+  const authDescriptor = getAuthServiceDescriptor(apiBaseUrlOverride);
   const [requestAccessOpen, setRequestAccessOpen] = useState(false);
-  const [feedback, setFeedback] = useState<AuthFeedbackState | null>(() =>
-    hasExpiredParam
-      ? {
-          kind: 'expired',
-          message: 'Your previous session expired. Sign in again to continue.',
-        }
-      : null
-  );
+  const [feedback, setFeedback] = useState<AuthFeedbackState | null>(() => {
+    if (hasExpiredParam) {
+      return {
+        kind: 'expired',
+        message: 'Your previous session expired. Sign in again to continue.',
+      };
+    }
+    if (!authDescriptor.isTestRuntime) {
+      if (authDescriptor.mode === 'misconfigured') {
+        return {
+          kind: 'unavailable',
+          title: 'Authentication configuration error',
+          message: authDescriptor.setupSummary,
+        };
+      }
+      if (authDescriptor.mode === 'not_configured') {
+        return {
+          kind: 'unavailable',
+          title: 'Authentication service unavailable',
+          message: authDescriptor.setupSummary,
+        };
+      }
+      if (authDescriptor.mode === 'dev_auth_enabled') {
+        return {
+          kind: 'info',
+          title: 'Development authentication mode',
+          message: 'Local development sign-in is enabled via .env.local.',
+        };
+      }
+      if (authDescriptor.mode === 'organizer_backend_configured') {
+        return {
+          kind: 'info',
+          title: 'Live Organizer API mode',
+          message: `Signing in authenticates against ${authDescriptor.organizerApiBaseUrl}.`,
+        };
+      }
+    }
+    return null;
+  });
 
   useEffect(() => {
     if (hasExpiredParam) {
@@ -49,8 +83,29 @@ export function LoginPage({
         kind: 'expired',
         message: 'Your previous session expired. Sign in again to continue.',
       });
+      return;
     }
-  }, [hasExpiredParam]);
+
+    if (authDescriptor.isTestRuntime || authDescriptor.mode !== 'dev_auth_enabled') {
+      return;
+    }
+
+    let cancelled = false;
+    fetchDevAuthConfigStatus(fetchImpl).then((status) => {
+      if (cancelled || !status) return;
+      if (status.configuredAccountCount === 0) {
+        setFeedback({
+          kind: 'unavailable',
+          title: 'Development credentials not set',
+          message:
+            'VITE_ENABLE_DEV_AUTH=true is enabled, but no DEV_AUTH_* accounts are configured in .env.local.',
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasExpiredParam, authDescriptor.isTestRuntime, authDescriptor.mode, fetchImpl]);
 
   const storedOrganizerRole = (() => {
     try {
@@ -117,6 +172,7 @@ export function LoginPage({
       } else {
         setFeedback({
           kind: result.unavailable ? 'unavailable' : 'error',
+          title: result.title,
           message: result.message ?? 'Invalid email or password.',
         });
       }

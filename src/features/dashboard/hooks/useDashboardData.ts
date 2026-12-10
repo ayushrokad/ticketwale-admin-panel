@@ -20,7 +20,7 @@ export function useDashboardData({
   apiBaseUrlOverride?: string;
   fetchImpl?: typeof fetch;
 }) {
-  const { user, can } = useAuth();
+  const { user, can, token } = useAuth();
   const [filters, setFilters] = useState<DashboardFilterState>(DEFAULT_FILTERS);
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(() =>
     buildUnconfiguredSnapshot(DEFAULT_FILTERS, user.role)
@@ -46,12 +46,13 @@ export function useDashboardData({
       const data = await fetchDashboardSnapshot(filters, user.role, {
         baseUrl: apiBaseUrlOverride,
         fetchImpl,
+        token,
       });
       setSnapshot(data);
     } finally {
       setLoading(false);
     }
-  }, [filters, user.role, apiBaseUrlOverride, fetchImpl]);
+  }, [filters, user.role, apiBaseUrlOverride, fetchImpl, token]);
 
   useEffect(() => {
     void load();

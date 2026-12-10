@@ -15,6 +15,7 @@ import { deleteEventZone, getEventZones } from '../../../services/organizer/zone
 import type { EventZoneRecord } from '../../../types/organizer';
 import { formatNumber } from '../../../utils/formatters';
 import { useOrganizerAuth } from '../auth/OrganizerAuthContext';
+import { OrganizerStatusAlert } from '../components/OrganizerSessionAlert';
 
 export function ZonesSection({
   eventId,
@@ -33,6 +34,7 @@ export function ZonesSection({
   const [zones, setZones] = useState<EventZoneRecord[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isUnauthorized, setIsUnauthorized] = useState(false);
   const [lastUpdated, setLastUpdated] = useState('—');
   const [search, setSearch] = useState('');
 
@@ -45,6 +47,7 @@ export function ZonesSection({
     if (!eventId) return;
     setStatus('loading');
     setErrorMsg('');
+    setIsUnauthorized(false);
     const res = await getEventZones(eventId, { token, baseUrlOverride, fetchImpl });
     setLastUpdated(
       new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -52,6 +55,7 @@ export function ZonesSection({
     if (!res.ok) {
       setStatus('error');
       setErrorMsg(res.message);
+      setIsUnauthorized(Boolean(res.isUnauthorized));
       return;
     }
     const list = res.data?.data ?? res.data?.zones ?? [];
@@ -194,6 +198,14 @@ export function ZonesSection({
 
       {status === 'loading' ? (
         <LoadingSkeleton lines={4} />
+      ) : status === 'error' ? (
+        <OrganizerStatusAlert
+          status="error"
+          title="Unable to Load Zones"
+          message={errorMsg}
+          isUnauthorized={isUnauthorized}
+          onRetry={() => void loadZones()}
+        />
       ) : (
         <DataTable
           viewId="organizer.eventZones"
@@ -201,7 +213,7 @@ export function ZonesSection({
           columns={columns}
           rows={filteredZones}
           rowKey={(z) => z.id}
-          status={status === 'ready' ? (filteredZones.length === 0 ? 'empty' : 'ready') : 'error'}
+          status={filteredZones.length === 0 ? 'empty' : 'ready'}
           errorMessage={errorMsg}
           onRetry={() => void loadZones()}
           onRefresh={() => void loadZones()}

@@ -1,4 +1,6 @@
-export const ORGANIZER_API_BASE_URL = 'https://ticketwale.live/api';
+import { DEFAULT_ORGANIZER_API_BASE_URL, ENV_CONFIG, type EnvironmentConfig } from '../../config/envConfig';
+
+export const ORGANIZER_API_BASE_URL = DEFAULT_ORGANIZER_API_BASE_URL;
 
 export interface OrganizerApiOptions {
   baseUrlOverride?: string;
@@ -6,6 +8,7 @@ export interface OrganizerApiOptions {
   token?: string | null;
   signal?: AbortSignal;
   timeoutMs?: number;
+  envConfigOverride?: EnvironmentConfig;
 }
 
 export type OrganizerApiResult<T> =
@@ -20,7 +23,7 @@ export type OrganizerApiResult<T> =
     };
 
 export function resolveOrganizerBaseUrl(override?: string): string {
-  const configured = override ?? import.meta.env.VITE_ORGANIZER_API_BASE_URL ?? ORGANIZER_API_BASE_URL;
+  const configured = override ?? ENV_CONFIG.organizerApiBaseUrl;
   return String(configured).trim().replace(/\/+$/, '');
 }
 
@@ -53,25 +56,34 @@ export async function organizerRequest<T>(
   init: RequestInit = {},
   options: OrganizerApiOptions = {}
 ): Promise<OrganizerApiResult<T>> {
-  if (
-    import.meta.env.DEV &&
-    !import.meta.env.VITEST &&
-    options.token?.startsWith('dev-local-') &&
-    !options.baseUrlOverride &&
-    !import.meta.env.VITE_ORGANIZER_API_BASE_URL
-  ) {
-    const { handleDevOrganizerRequest } = await import(
-      '../../features/organizer/data/organizerDevFixtures'
-    );
-    const devRes = handleDevOrganizerRequest(path, init);
-    if (devRes.ok) {
-      return { ok: true, data: devRes.data as T };
+  const effectiveConfig = options.envConfigOverride ?? ENV_CONFIG;
+  const isDevLocalToken = Boolean(options.token?.startsWith('dev-local-'));
+
+  // Strictly isolate local dev tokens (`dev-local-*`) so they are NEVER sent over
+  // the network to live Ticketwale servers, even when VITE_ORGANIZER_API_BASE_URL is set.
+  if (isDevLocalToken) {
+    if (import.meta.env.DEV && effectiveConfig.isDev && effectiveConfig.devAuthEnabled && !options.baseUrlOverride) {
+      const { handleDevOrganizerRequest } = await import(
+        '../../features/organizer/data/organizerDevFixtures'
+      );
+      const devRes = handleDevOrganizerRequest(path, init);
+      if (devRes.ok) {
+        return { ok: true, data: devRes.data as T };
+      }
+      return {
+        ok: false,
+        status: devRes.status,
+        isUnavailable: devRes.status === 501,
+        message: devRes.message,
+      };
     }
+
     return {
       ok: false,
-      status: devRes.status,
-      isUnavailable: devRes.status === 501,
-      message: devRes.message,
+      status: 401,
+      isUnauthorized: true,
+      message:
+        'Development session token cannot authorize against a live Organizer API. Sign in with your live account.',
     };
   }
 

@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
+import { ENV_CONFIG } from '../config/envConfig';
 import type { AdminUser, PermissionAction, PermissionResource, PlatformRole } from '../types/auth';
 import { performLoginRequest } from './authHelpers';
 import { hasPermission, ROLE_PRESETS } from './permissions';
@@ -17,6 +18,7 @@ export interface LoginParams {
 export interface LoginResult {
   ok: boolean;
   unavailable?: boolean;
+  title?: string;
   message?: string;
   redirectTo?: string;
 }
@@ -26,10 +28,12 @@ interface StoredSession {
   role: PlatformRole;
   rememberMe: boolean;
   signedInAt: string;
+  token?: string;
 }
 
 interface AuthContextValue {
   user: AdminUser;
+  token: string | null;
   isAuthenticated: boolean;
   can: (resource: PermissionResource, action?: PermissionAction) => boolean;
   login: (params: LoginParams) => Promise<LoginResult>;
@@ -51,12 +55,24 @@ function readStoredSession(): StoredSession | null {
         role: parsed.role,
         rememberMe: Boolean(parsed.rememberMe),
         signedInAt: parsed.signedInAt ?? new Date().toISOString(),
+        token: typeof parsed.token === 'string' && parsed.token.trim() ? parsed.token.trim() : undefined,
       };
     }
   } catch {
     // ignore storage errors
   }
   return null;
+}
+
+export function getStoredSuperAdminToken(): string | null {
+  try {
+    if (window.sessionStorage?.getItem(LOGGED_OUT_KEY) === 'true') {
+      return null;
+    }
+  } catch {
+    // ignore
+  }
+  return readStoredSession()?.token ?? null;
 }
 
 function writeStoredSession(session: StoredSession) {
@@ -91,6 +107,7 @@ export function AuthProvider({
   initialAuthenticated?: boolean;
 }) {
   const [role, setRole] = useState<PlatformRole>(() => readStoredSession()?.role ?? initialRole);
+  const [token, setToken] = useState<string | null>(() => readStoredSession()?.token ?? null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     if (typeof initialAuthenticated === 'boolean') return initialAuthenticated;
     try {
@@ -100,7 +117,7 @@ export function AuthProvider({
     } catch {
       // ignore
     }
-    if (import.meta.env.VITEST) {
+    if (ENV_CONFIG.isTest) {
       return true;
     }
     return Boolean(readStoredSession());
@@ -168,6 +185,7 @@ function clearOrganizerSession() {
         return {
           ok: false,
           unavailable: outcome.unavailable,
+          title: outcome.title,
           message: outcome.message ?? 'Unable to sign in. Please verify your email and password.',
         };
       }
@@ -178,6 +196,7 @@ function clearOrganizerSession() {
       if (resolved.ecosystem === 'organizer' && token) {
         clearStoredSession();
         writeOrganizerSession(trimmedEmail, resolved.role, rememberMe, token, name);
+        setToken(null);
         setIsAuthenticated(false);
         return { ok: true, redirectTo: resolved.destination };
       }
@@ -189,8 +208,10 @@ function clearOrganizerSession() {
           role: resolved.role,
           rememberMe,
           signedInAt: new Date().toISOString(),
+          token: token || undefined,
         });
         setRole(resolved.role);
+        setToken(token || null);
         setIsAuthenticated(true);
         return { ok: true, redirectTo: resolved.destination };
       }
@@ -212,11 +233,12 @@ function clearOrganizerSession() {
     } catch {
       // ignore
     }
+    setToken(null);
     setIsAuthenticated(false);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated, can, login, logout }}>
+    <AuthContext.Provider value={{ user, token, isAuthenticated, can, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

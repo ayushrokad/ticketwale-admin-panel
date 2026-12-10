@@ -37,18 +37,24 @@ npm install
 
 ## 3. Environment Configuration
 
-An `.env` file is **optional** for local demo preview. Reference `.env.example` at the root of the repository:
+For a connected backend OR offline dev login, copy `.env.example` to `.env.local` (never commit `.env.local`):
 
 ```env
 # Public client environment configuration (DO NOT put secrets or private keys here)
-VITE_APP_ENV=production
+VITE_APP_ENV=development
 VITE_API_BASE_URL=
+VITE_ORGANIZER_API_BASE_URL=https://ticketwale.live/api
 VITE_DEFAULT_CURRENCY=INR
+VITE_ENABLE_DEV_AUTH=true
+
+# Server-only local dev credentials (only read by vite.config.ts dev middleware)
+DEV_AUTH_SUPER_ADMIN_EMAIL=
+DEV_AUTH_SUPER_ADMIN_PASSWORD=
 ```
 
-- **Local Preview Without a Backend (Default):** Leave `VITE_API_BASE_URL` unset (or empty). When running the Vite development server (`import.meta.env.DEV`), [src/services/apiClient.ts](src/services/apiClient.ts) and [src/data/dashboardAdapter.ts](src/data/dashboardAdapter.ts) automatically serve reconciled fictional fixtures from [src/data/localPreviewDataset.ts](src/data/localPreviewDataset.ts).
-- **Connecting a Live Backend API:** Create a `.env.local` file and set `VITE_API_BASE_URL=https://your-api-host.example`. When set, all requests target the live API and synthetic sample fixtures are never used.
-- **Security Note:** Never place API secrets or private credentials in `VITE_*` variables.
+- **Local Preview Without a Backend (`npm run dev`):** Leave `VITE_API_BASE_URL=` empty. Setting `VITE_ENABLE_DEV_AUTH=true` with at least one `DEV_AUTH_*_EMAIL` / `DEV_AUTH_*_PASSWORD` pair in `.env.local` allows signing in at `/login` to explore the built-in sample data from [src/data/localPreviewDataset.ts](src/data/localPreviewDataset.ts) and [src/features/organizer/data/organizerDevFixtures.ts](src/features/organizer/data/organizerDevFixtures.ts).
+- **Connecting a Live Backend API:** Set `VITE_API_BASE_URL=https://your-api-host.example` and keep `VITE_ENABLE_DEV_AUTH=false`. Synthetic sample fixtures are never used when `VITE_API_BASE_URL` is configured.
+- **Security Note:** Never prefix passwords or secrets with `VITE_`; Vite only excludes non-`VITE_` server variables from browser bundles. See [docs/ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md) for details.
 
 ---
 
@@ -74,8 +80,8 @@ http://localhost:3000
 
 ## 5. Exploring the 16-Page Sample Data Preview
 
-- **How Sample Mode Activates:** Automatically enabled when running `npm run dev` with `VITE_API_BASE_URL` unset. No manual toggle or `.env` flag is required.
-- **Authentication:** No login screen blocks local preview. [src/auth/AuthContext.tsx](src/auth/AuthContext.tsx) initializes `initialRole = 'super_admin'` so all 16 sidebar modules and RBAC actions are accessible immediately.
+- **How Sample Mode Activates:** Automatically enabled for Super Admin & Organizer modules after signing in during `npm run dev` with `VITE_API_BASE_URL` unset.
+- **Authentication:** Unauthenticated routes redirect to `/login`. Set `VITE_ENABLE_DEV_AUTH=true` and server-only `DEV_AUTH_*` credentials in `.env.local` to sign in offline during local development, or point `VITE_API_BASE_URL` at a live Ticketwale authentication backend. Even without `.env.local`, Vite starts cleanly with zero missing-module SSR errors.
 - **Sample vs. Production Distinction:**
   - In local preview, a `Sample Data` badge is shown in the top bar ([src/components/layout/Topbar.tsx](src/components/layout/Topbar.tsx)).
   - In production builds (`npm run build`), `import.meta.env.DEV` is `false`, so [src/data/localPreviewDataset.ts](src/data/localPreviewDataset.ts) is tree-shaken out of `dist/` and unconfigured modules display honest `Unavailable` states rather than sample figures.

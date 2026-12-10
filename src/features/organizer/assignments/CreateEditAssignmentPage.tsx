@@ -35,14 +35,15 @@ export function CreateEditAssignmentPage({
   const preselectedEventId = searchParams.get('eventId') ?? '';
   const returnToParam = searchParams.get('returnTo');
 
-  const { token } = useOrganizerAuth();
+  const { token, can } = useOrganizerAuth();
+  const canReadEvents = can('events');
   const navigate = useNavigate();
 
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMsg, setErrorMsg] = useState('');
   const [isUnauthorized, setIsUnauthorized] = useState(false);
 
-  const [events, setEvents] = useState<OrganizerEventRecord[]>([]);
+  const [events, setEvents] = useState<Array<{ id: string; name: string }>>([]);
   const [staffList, setStaffList] = useState<OrganizerTeamMember[]>([]);
   const [assignments, setAssignments] = useState<StaffAssignmentRecord[]>([]);
   const [existingAssignment, setExistingAssignment] = useState<StaffAssignmentRecord | null>(null);
@@ -61,15 +62,23 @@ export function CreateEditAssignmentPage({
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
+    setErrorMsg('');
+    setIsUnauthorized(false);
     void (async () => {
       const [evRes, memRes, asgRes] = await Promise.all([
-        getOrganizerEvents({ limit: 100 }, { token, baseUrlOverride, fetchImpl }),
+        canReadEvents
+          ? getOrganizerEvents({ limit: 100 }, { token, baseUrlOverride, fetchImpl })
+          : Promise.resolve(null),
         getSubordinateMembers({ token, baseUrlOverride, fetchImpl }),
         getStaffAssignments({ token, baseUrlOverride, fetchImpl }),
       ]);
       if (cancelled) return;
 
-      const failed = [!evRes.ok ? evRes : null, !memRes.ok ? memRes : null, !asgRes.ok ? asgRes : null].find(Boolean);
+      const failed = [
+        evRes && !evRes.ok ? evRes : null,
+        !memRes.ok ? memRes : null,
+        !asgRes.ok ? asgRes : null,
+      ].find(Boolean);
       if (failed && !failed.ok) {
         setStatus('error');
         setErrorMsg(failed.message);
@@ -77,13 +86,27 @@ export function CreateEditAssignmentPage({
         return;
       }
 
-      const evRows = evRes.ok ? evRes.data?.data ?? evRes.data?.events ?? [] : [];
+      const evRows = evRes && evRes.ok ? evRes.data?.data ?? evRes.data?.events ?? [] : [];
       const memRows = memRes.ok ? memRes.data?.data ?? memRes.data?.users ?? [] : [];
       const asgRows = asgRes.ok ? asgRes.data?.data ?? asgRes.data?.assignments ?? [] : [];
 
-      const validEvents = Array.isArray(evRows) ? evRows : [];
-      const validGateStaff = Array.isArray(memRows) ? memRows.filter((m) => m.role === 'gate_staff') : [];
       const validAsg = Array.isArray(asgRows) ? asgRows : [];
+      let validEvents: Array<{ id: string; name: string }> = Array.isArray(evRows)
+        ? evRows.map((e: OrganizerEventRecord) => ({ id: e.id, name: e.name }))
+        : [];
+      if (!canReadEvents && validEvents.length === 0) {
+        const derived = new Map<string, string>();
+        for (const a of validAsg) {
+          if (a.eventId && !derived.has(a.eventId)) {
+            derived.set(a.eventId, a.eventName ?? a.eventId);
+          }
+        }
+        if (preselectedEventId && !derived.has(preselectedEventId)) {
+          derived.set(preselectedEventId, preselectedEventId);
+        }
+        validEvents = Array.from(derived.entries()).map(([id, name]) => ({ id, name }));
+      }
+      const validGateStaff = Array.isArray(memRows) ? memRows.filter((m) => m.role === 'gate_staff') : [];
 
       setEvents(validEvents);
       setStaffList(validGateStaff);
@@ -109,7 +132,7 @@ export function CreateEditAssignmentPage({
     return () => {
       cancelled = true;
     };
-  }, [isEdit, assignmentId, preselectedEventId, token, baseUrlOverride, fetchImpl]);
+  }, [isEdit, assignmentId, preselectedEventId, token, canReadEvents, baseUrlOverride, fetchImpl]);
 
   const isDuplicatePair = useMemo(
     () =>
