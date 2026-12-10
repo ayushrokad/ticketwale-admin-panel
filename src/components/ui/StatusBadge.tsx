@@ -1,4 +1,5 @@
-export type StatusTone = 'success' | 'info' | 'warning' | 'danger' | 'neutral';
+export type { StatusTone } from '../../constants/statusColors';
+import type { StatusTone } from '../../constants/statusColors';
 
 interface StatusBadgeProps {
   tone: StatusTone;
@@ -6,8 +7,8 @@ interface StatusBadgeProps {
 }
 
 /**
- * Borderless status pill with non-color shape marker (Design Audit F8 / T4).
- * Failed / Critical uses a rotated diamond polygon so red/green never rely on color alone.
+ * Borderless status pill with distinct non-color shape marker.
+ * Uses semantic tokens defined in src/constants/statusColors.ts & design-system/tokens.css.
  */
 export function StatusBadge({ tone, label }: StatusBadgeProps) {
   return (
@@ -17,9 +18,18 @@ export function StatusBadge({ tone, label }: StatusBadgeProps) {
           <svg width="8" height="8" viewBox="0 0 8 8">
             <polygon points="4,0 8,4 4,8 0,4" fill="currentColor" />
           </svg>
+        ) : tone === 'orange' ? (
+          <svg width="8" height="8" viewBox="0 0 8 8">
+            <polygon points="4,0.8 7.5,7 0.5,7" fill="currentColor" />
+          </svg>
         ) : tone === 'warning' ? (
           <svg width="8" height="8" viewBox="0 0 8 8">
             <circle cx="4" cy="4" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          </svg>
+        ) : tone === 'teal' ? (
+          <svg width="8" height="8" viewBox="0 0 8 8">
+            <circle cx="4" cy="4" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.2" />
+            <circle cx="4" cy="4" r="1.6" fill="currentColor" />
           </svg>
         ) : tone === 'neutral' ? (
           <svg width="8" height="8" viewBox="0 0 8 8">

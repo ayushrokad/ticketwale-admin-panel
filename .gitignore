@@ -5,3 +5,6 @@ dist/
 !.env.example
 .wrangler/
 *.log
+
+src/config/devCredentials.local.ts
+docs/USER_CREDENTIALS.md

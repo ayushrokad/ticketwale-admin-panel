@@ -73,6 +73,7 @@ export interface KpiValueItem {
   previousValueDisplay?: string | null;
   absoluteDelta?: string | null;
   percentDelta?: number | null;
+  comparisonLabel?: string | null;
   trendDirection?: 'up' | 'down' | 'flat';
   status: 'ready' | 'unavailable' | 'pending_rules' | 'error' | 'masked';
   unavailableReason?: string;
@@ -87,6 +88,8 @@ export interface FinancialSeriesPoint {
   platformCollectedCash: number;
   organizerCollectedValue: number;
   platformRevenue: number | null;
+  bookings?: number | null;
+  ticketsSold?: number | null;
 }
 
 export interface BookingStatusSlice {

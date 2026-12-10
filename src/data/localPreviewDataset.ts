@@ -12,7 +12,10 @@ import type {
   MaskedTransactionRow,
   OrganizationSummary,
 } from '../types/dashboard';
+import { canViewFinancialAmounts } from '../auth/permissions';
 import type { PlatformRole } from '../types/auth';
+import { formatCurrency } from '../utils/formatters';
+import { deriveCustomerSummary, deriveOrganizationSummary } from './dataDerivation';
 import type {
   AlertRecord,
   BookingOrderRecord,
@@ -623,18 +626,50 @@ const ACTIVITY_FEED: ActivityFeedItem[] = [
 
 export function buildLocalPreviewDashboardSnapshot(
   filters: DashboardFilterState,
-  _role: PlatformRole
+  role: PlatformRole
 ): DashboardSnapshot {
-  const now = new Date().toISOString();
+  const canSeeMoney = canViewFinancialAmounts(role);
+  const now = new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
 
   const filteredEvents = EVENTS.filter((e) => {
     if (filters.organizationId !== 'all' && e.organizerRef !== filters.organizationId) return false;
     if (filters.eventId !== 'all' && e.eventRef !== filters.eventId) return false;
     if (filters.collectionModel !== 'all' && e.collectionModel !== filters.collectionModel) return false;
+    if (filters.country !== 'all' && e.country !== filters.country) return false;
+    if (filters.state !== 'all' && e.state !== filters.state) return false;
+    if (filters.city !== 'all' && e.city !== filters.city) return false;
+    if (filters.eventCategory !== 'all' && !e.category.toLowerCase().includes(filters.eventCategory.toLowerCase())) return false;
+    if (filters.eventStatus !== 'all' && e.status !== filters.eventStatus) return false;
     return true;
   });
 
-  const activeEvents = filteredEvents.length > 0 ? filteredEvents : EVENTS;
+  const filteredOrgs = ORGANIZATIONS.filter((o) => {
+    if (filters.organizationId !== 'all' && o.orgRef !== filters.organizationId) return false;
+    if (filters.collectionModel !== 'all' && o.collectionModel !== filters.collectionModel) return false;
+    if (filters.country !== 'all' && o.country !== filters.country) return false;
+    if (filters.state !== 'all' && o.state !== filters.state) return false;
+    if (filters.city !== 'all' && o.city !== filters.city) return false;
+    return true;
+  });
+
+  const filteredCustomers = CUSTOMERS.filter((c) => {
+    if (filters.country !== 'all' && c.country !== filters.country) return false;
+    if (filters.state !== 'all' && c.state !== filters.state) return false;
+    if (filters.city !== 'all' && c.city !== filters.city) return false;
+    return true;
+  });
+
+  const orgSummary = deriveOrganizationSummary(filteredOrgs);
+  const custSummary = deriveCustomerSummary(filteredCustomers);
+
+  const activeEvents = filteredEvents;
+  const baseTotalGmv = EVENTS.reduce((s, e) => s + (e.gmv ?? 0), 0);
+  const baseTotalSold = EVENTS.reduce((s, e) => s + e.sold, 0);
+
   const gmvTotal = activeEvents.reduce((s, e) => s + (e.gmv ?? 0), 0);
   const platformCash = activeEvents
     .filter((e) => e.collectionModel === 'platform')
@@ -644,22 +679,65 @@ export function buildLocalPreviewDashboardSnapshot(
   const commissionCollected = Math.round(platformCash * 0.08);
   const commissionReceivable = commissionAssessed - commissionCollected;
   const ticketsSold = activeEvents.reduce((s, e) => s + e.sold, 0);
+  const activeEventsCount = activeEvents.filter((e) =>
+    ['Published', 'Upcoming', 'Ongoing'].includes(e.status)
+  ).length;
   const totalCapacity = activeEvents.reduce((s, e) => s + e.capacity, 0);
   const available = activeEvents.reduce((s, e) => s + e.available, 0);
   const reserved = activeEvents.reduce((s, e) => s + (e.reserved ?? 0), 0);
   const free = activeEvents.reduce((s, e) => s + (e.free ?? 0), 0);
 
-  const formatInr = (val: number) => `₹${val.toLocaleString('en-IN')}`;
+  const isUnfilteredEvents = activeEvents.length === EVENTS.length;
+  const confirmedBookings = isUnfilteredEvents
+    ? 29480
+    : baseTotalSold > 0
+      ? Math.round(29480 * (ticketsSold / baseTotalSold))
+      : 0;
 
-  const financialSeries: FinancialSeriesPoint[] = [
-    { label: 'Mon', platformCollectedCash: 2150000, organizerCollectedValue: 1120000, gmv: 3270000, platformRevenue: 261600 },
-    { label: 'Tue', platformCollectedCash: 2480000, organizerCollectedValue: 1340000, gmv: 3820000, platformRevenue: 305600 },
-    { label: 'Wed', platformCollectedCash: 2890000, organizerCollectedValue: 1580000, gmv: 4470000, platformRevenue: 357600 },
-    { label: 'Thu', platformCollectedCash: 3120000, organizerCollectedValue: 1710000, gmv: 4830000, platformRevenue: 386400 },
-    { label: 'Fri', platformCollectedCash: 3640000, organizerCollectedValue: 2050000, gmv: 5690000, platformRevenue: 455200 },
-    { label: 'Sat', platformCollectedCash: 4120000, organizerCollectedValue: 2420000, gmv: 6540000, platformRevenue: 523200 },
-    { label: 'Sun', platformCollectedCash: 2290000, organizerCollectedValue: 1840000, gmv: 4130000, platformRevenue: 330400 },
+  const formatMoney = (val: number, compact = false) =>
+    formatCurrency(val, filters.currency, compact);
+
+  const baseSeries: FinancialSeriesPoint[] = [
+    { label: 'Mon', platformCollectedCash: 1950000, organizerCollectedValue: 1120000, gmv: 3070000, platformRevenue: 245600, bookings: 3080, ticketsSold: 3290 },
+    { label: 'Tue', platformCollectedCash: 2250000, organizerCollectedValue: 1340000, gmv: 3590000, platformRevenue: 287200, bookings: 3600, ticketsSold: 3840 },
+    { label: 'Wed', platformCollectedCash: 2620000, organizerCollectedValue: 1580000, gmv: 4200000, platformRevenue: 336000, bookings: 4210, ticketsSold: 4490 },
+    { label: 'Thu', platformCollectedCash: 2830000, organizerCollectedValue: 1710000, gmv: 4540000, platformRevenue: 363200, bookings: 4550, ticketsSold: 4850 },
+    { label: 'Fri', platformCollectedCash: 3300000, organizerCollectedValue: 2050000, gmv: 5350000, platformRevenue: 428000, bookings: 5360, ticketsSold: 5720 },
+    { label: 'Sat', platformCollectedCash: 3740000, organizerCollectedValue: 2510000, gmv: 6250000, platformRevenue: 500000, bookings: 6160, ticketsSold: 6570 },
+    { label: 'Sun', platformCollectedCash: 2050000, organizerCollectedValue: 1840000, gmv: 3890000, platformRevenue: 311200, bookings: 2520, ticketsSold: 2685 },
   ];
+
+  const gmvScale = baseTotalGmv > 0 ? gmvTotal / baseTotalGmv : 0;
+  const volScale = baseTotalSold > 0 ? ticketsSold / baseTotalSold : 0;
+
+  const financialSeries: FinancialSeriesPoint[] =
+    activeEvents.length === 0
+      ? []
+      : isUnfilteredEvents
+        ? baseSeries
+        : baseSeries.map((pt) => {
+            const plat =
+              filters.collectionModel === 'organizer'
+                ? 0
+                : Math.round(pt.platformCollectedCash * gmvScale);
+            const org =
+              filters.collectionModel === 'platform'
+                ? 0
+                : Math.round(pt.organizerCollectedValue * gmvScale);
+            const gmv =
+              filters.collectionModel === 'all'
+                ? Math.round(pt.gmv * gmvScale)
+                : plat + org;
+            return {
+              label: pt.label,
+              platformCollectedCash: plat,
+              organizerCollectedValue: org,
+              gmv,
+              platformRevenue: Math.round(gmv * 0.08),
+              bookings: Math.round((pt.bookings ?? 0) * volScale),
+              ticketsSold: Math.round((pt.ticketsSold ?? 0) * volScale),
+            };
+          });
 
   const bookingBreakdown: BookingStatusSlice[] = [
     { status: 'Confirmed', count: 29480, value: Math.round(gmvTotal * 0.91), tone: 'success' },
@@ -776,14 +854,138 @@ export function buildLocalPreviewDashboardSnapshot(
       cities: ['Mumbai', 'Bengaluru', 'New Delhi', 'Pune', 'Goa', 'Hyderabad'],
     },
     executiveKpis: [
-      { id: 'kpi-gmv', label: 'Gross Merchandise Value', metricSpecId: 'gmv_total', valueDisplay: formatInr(gmvTotal), numericValue: gmvTotal, percentDelta: 14.8, trendDirection: 'up', status: 'ready', freshness: 'Live preview', drilldownPath: '/finance' },
-      { id: 'kpi-platform-cash', label: 'Platform Cash Collected', metricSpecId: 'platform_cash', valueDisplay: formatInr(platformCash), numericValue: platformCash, percentDelta: 16.2, trendDirection: 'up', status: 'ready', freshness: 'Live preview', drilldownPath: '/finance' },
-      { id: 'kpi-org-value', label: 'Organizer Direct Value', metricSpecId: 'organizer_value', valueDisplay: formatInr(organizerValue), numericValue: organizerValue, percentDelta: 11.4, trendDirection: 'up', status: 'ready', freshness: 'Live preview', drilldownPath: '/finance' },
-      { id: 'kpi-commission', label: 'Commission Assessed', metricSpecId: 'commission_assessed', valueDisplay: formatInr(commissionAssessed), numericValue: commissionAssessed, percentDelta: 15.1, trendDirection: 'up', status: 'ready', freshness: 'Live preview', drilldownPath: '/finance' },
-      { id: 'kpi-tickets', label: 'Tickets Sold', metricSpecId: 'tickets_sold', valueDisplay: ticketsSold.toLocaleString('en-IN'), numericValue: ticketsSold, percentDelta: 12.6, trendDirection: 'up', status: 'ready', freshness: 'Live preview', drilldownPath: '/tickets' },
-      { id: 'kpi-checkins', label: "Today's Check-ins", metricSpecId: 'today_checkins', valueDisplay: '14,182', numericValue: 14182, percentDelta: 18.3, trendDirection: 'up', status: 'ready', freshness: 'Live preview', drilldownPath: '/gates' },
+      {
+        id: 'gmv',
+        label: 'Gross Merchandise Value',
+        metricSpecId: 'gmv',
+        valueDisplay: canSeeMoney ? formatMoney(gmvTotal, true) : null,
+        numericValue: canSeeMoney ? gmvTotal : null,
+        percentDelta: filters.comparison === 'none' ? null : 14.8,
+        trendDirection: 'up',
+        status: canSeeMoney ? 'ready' : 'masked',
+        unavailableReason: canSeeMoney ? undefined : 'Restricted to Executive & Finance roles',
+        freshness: canSeeMoney ? 'Live preview' : 'Role restricted',
+        drilldownPath: '/financial-management',
+      },
+      {
+        id: 'total_bookings',
+        label: 'Total Bookings',
+        metricSpecId: 'total_bookings',
+        valueDisplay: confirmedBookings.toLocaleString('en-IN'),
+        numericValue: confirmedBookings,
+        percentDelta: filters.comparison === 'none' ? null : 12.4,
+        trendDirection: 'up',
+        status: 'ready',
+        freshness: 'Live preview',
+        drilldownPath: '/bookings',
+      },
+      {
+        id: 'tickets_sold',
+        label: 'Tickets Sold',
+        metricSpecId: 'tickets_sold',
+        valueDisplay: ticketsSold.toLocaleString('en-IN'),
+        numericValue: ticketsSold,
+        percentDelta: filters.comparison === 'none' ? null : 12.6,
+        trendDirection: 'up',
+        status: 'ready',
+        freshness: 'Live preview',
+        drilldownPath: '/tickets',
+      },
+      {
+        id: 'active_events',
+        label: 'Active Events',
+        metricSpecId: 'active_events',
+        valueDisplay: activeEventsCount.toLocaleString('en-IN'),
+        numericValue: activeEventsCount,
+        percentDelta: null,
+        comparisonLabel: `Across ${orgSummary.active} active organizers`,
+        trendDirection: 'flat',
+        status: 'ready',
+        freshness: 'Live preview',
+        drilldownPath: '/events',
+      },
+      {
+        id: 'total_organizations',
+        label: 'Total Organizers',
+        metricSpecId: 'total_organizations',
+        valueDisplay: orgSummary.total.toLocaleString('en-IN'),
+        numericValue: orgSummary.total,
+        percentDelta: null,
+        comparisonLabel: 'Registered organizer accounts',
+        trendDirection: 'flat',
+        status: 'ready',
+        freshness: 'Live preview',
+        drilldownPath: '/organizations',
+      },
+      {
+        id: 'active_organizations',
+        label: 'Active Organizers',
+        metricSpecId: 'active_organizations',
+        valueDisplay: orgSummary.active.toLocaleString('en-IN'),
+        numericValue: orgSummary.active,
+        percentDelta: null,
+        comparisonLabel: 'Active status with ≥1 event',
+        trendDirection: 'flat',
+        status: 'ready',
+        freshness: 'Live preview',
+        drilldownPath: '/organizations',
+      },
+      {
+        id: 'total_customers',
+        label: 'Total Customers',
+        metricSpecId: 'total_customers',
+        valueDisplay: custSummary.total.toLocaleString('en-IN'),
+        numericValue: custSummary.total,
+        percentDelta: null,
+        comparisonLabel: 'Distinct customer records',
+        trendDirection: 'flat',
+        status: 'ready',
+        freshness: 'Live preview',
+        drilldownPath: '/customers',
+      },
+      {
+        id: 'active_customers',
+        label: 'Active Customers',
+        metricSpecId: 'active_customers',
+        valueDisplay: custSummary.activeCustomers.toLocaleString('en-IN'),
+        numericValue: custSummary.activeCustomers,
+        percentDelta: null,
+        comparisonLabel: 'Active customer accounts',
+        trendDirection: 'flat',
+        status: 'ready',
+        freshness: 'Live preview',
+        drilldownPath: '/customers',
+      },
+      {
+        id: 'platform_revenue',
+        label: 'Platform Revenue',
+        metricSpecId: 'platform_revenue',
+        valueDisplay: canSeeMoney ? formatMoney(commissionAssessed, true) : null,
+        numericValue: canSeeMoney ? commissionAssessed : null,
+        percentDelta: filters.comparison === 'none' ? null : 15.1,
+        trendDirection: 'up',
+        status: canSeeMoney ? 'ready' : 'masked',
+        unavailableReason: canSeeMoney ? undefined : 'Restricted to Executive & Finance roles',
+        freshness: canSeeMoney ? 'Live preview' : 'Role restricted',
+        drilldownPath: '/financial-management',
+      },
+      {
+        id: 'todays_checkins',
+        label: "Today's Check-ins",
+        metricSpecId: 'todays_checkins',
+        valueDisplay: '14,182',
+        numericValue: 14182,
+        percentDelta: filters.comparison === 'none' ? null : 18.3,
+        trendDirection: 'up',
+        status: 'ready',
+        freshness: 'Live preview',
+        drilldownPath: '/gate-operations',
+      },
     ],
-    financialSeriesState: { status: 'ready', points: financialSeries },
+    financialSeriesState:
+      financialSeries.length === 0
+        ? { status: 'empty', points: [], reason: 'No events or transactions match the active filter criteria.' }
+        : { status: 'ready', points: financialSeries },
     hybridComparison: {
       status: 'ready',
       platformCollectionCount: activeEvents.filter((e) => e.collectionModel === 'platform').length,
@@ -794,20 +996,20 @@ export function buildLocalPreviewDashboardSnapshot(
     },
     financialPosition: {
       status: 'ready',
-      recognizedPlatformRevenue: formatInr(commissionAssessed),
-      commissionAssessed: formatInr(commissionAssessed),
-      commissionCollected: formatInr(commissionCollected),
-      commissionReceivable: formatInr(commissionReceivable),
-      organizerNetPayable: formatInr(705000),
-      outstandingSettlement: formatInr(705000),
-      completedRefunds: formatInr(216000),
-      pendingRefunds: formatInr(4450),
-      completedPayouts: formatInr(1850000),
-      pendingPayouts: formatInr(960000),
-      gatewayCharges: formatInr(374800),
-      taxesCollected: formatInr(439776),
-      discounts: formatInr(128500),
-      averageOrderValue: formatInr(3446),
+      recognizedPlatformRevenue: canSeeMoney ? formatMoney(commissionAssessed) : '••••',
+      commissionAssessed: canSeeMoney ? formatMoney(commissionAssessed) : '••••',
+      commissionCollected: canSeeMoney ? formatMoney(commissionCollected) : '••••',
+      commissionReceivable: canSeeMoney ? formatMoney(commissionReceivable) : '••••',
+      organizerNetPayable: canSeeMoney ? formatMoney(705000) : '••••',
+      outstandingSettlement: canSeeMoney ? formatMoney(705000) : '••••',
+      completedRefunds: canSeeMoney ? formatMoney(216000) : '••••',
+      pendingRefunds: canSeeMoney ? formatMoney(4450) : '••••',
+      completedPayouts: canSeeMoney ? formatMoney(1850000) : '••••',
+      pendingPayouts: canSeeMoney ? formatMoney(960000) : '••••',
+      gatewayCharges: canSeeMoney ? formatMoney(374800) : '••••',
+      taxesCollected: canSeeMoney ? formatMoney(439776) : '••••',
+      discounts: canSeeMoney ? formatMoney(128500) : '••••',
+      averageOrderValue: canSeeMoney ? formatMoney(3446) : '••••',
       paymentSuccessRate: '96.8%',
     },
     bookingStats: {
@@ -824,28 +1026,45 @@ export function buildLocalPreviewDashboardSnapshot(
       ticketsPerBooking: '2.4',
       distribution: bookingBreakdown,
     },
-    inventorySummary: {
-      status: 'ready',
-      totalCapacity,
-      sold: ticketsSold,
-      available,
-      reserved,
-      free,
-      utilizationPct: Math.round(((ticketsSold + reserved + free) / Math.max(totalCapacity, 1)) * 1000) / 10,
-      sellThroughPct: Math.round((ticketsSold / Math.max(totalCapacity, 1)) * 1000) / 10,
-      soldOutEventsCount: 1,
-      lowInventoryEventsCount: 2,
-      negativeInventoryCount: 0,
-      events: inventorySummaries,
-    },
+      inventorySummary:
+      activeEvents.length === 0
+        ? {
+            status: 'empty',
+            reason: 'No events or ticket inventory records match active filters.',
+            totalCapacity: 0,
+            sold: 0,
+            available: 0,
+            reserved: 0,
+            free: 0,
+            utilizationPct: 0,
+            sellThroughPct: 0,
+            soldOutEventsCount: 0,
+            lowInventoryEventsCount: 0,
+            negativeInventoryCount: 0,
+            events: [],
+          }
+        : {
+            status: 'ready',
+            totalCapacity,
+            sold: ticketsSold,
+            available,
+            reserved,
+            free,
+            utilizationPct: Math.round(((ticketsSold + reserved + free) / Math.max(totalCapacity, 1)) * 1000) / 10,
+            sellThroughPct: Math.round((ticketsSold / Math.max(totalCapacity, 1)) * 1000) / 10,
+            soldOutEventsCount: activeEvents.filter((e) => e.available === 0).length,
+            lowInventoryEventsCount: activeEvents.filter((e) => e.available > 0 && e.capacity > 0 && e.available / e.capacity <= 0.15).length,
+            negativeInventoryCount: activeEvents.filter((e) => e.available < 0).length,
+            events: inventorySummaries,
+          },
     topOrganizations: { status: 'ready', rows: organizationSummaries },
     customerInsights: {
       status: 'ready',
-      totalCustomers: 18420,
-      newCustomers: 3140,
-      firstTimeBuyers: 11280,
-      returningBuyers: 7140,
-      repeatRatePct: 38.8,
+      totalCustomers: custSummary.total,
+      newCustomers: custSummary.newCustomersLast7d,
+      firstTimeBuyers: custSummary.oneTimeBuyers,
+      returningBuyers: custSummary.repeatBuyers,
+      repeatRatePct: custSummary.repeatRatePct,
       ltvStatus: 'BUSINESS_DECISION_REQUIRED',
       activeRuleStatus: 'BUSINESS_DECISION_REQUIRED',
       topCities: [
@@ -921,18 +1140,53 @@ export function getLocalPreviewResource<T>(
       } as unknown as T;
     }
     if (sub === 'team') {
-      return {
-        items: PLATFORM_TEAM.slice(0, 3).map((m, i) => ({
-          memberId: m.teamRef,
-          name: m.fullName,
-          role: m.roleLabel,
-          email: m.email,
-          phoneMasked: '+91 98***10450',
-          status: m.accountStatus,
-          assignedEvents: 2 - (i % 2),
-          createdDate: m.createdDate,
+      const org = ORGANIZATIONS.find((o) => o.orgRef === orgId);
+      const orgEvents = EVENTS.filter((e) => e.organizerRef === orgId);
+      const orgEventTitles = new Set(orgEvents.map((e) => e.title));
+      const matchingStaff = GATE_STAFF.filter((g) => orgEventTitles.has(g.assignedEvent));
+      const members = [
+        ...(org
+          ? [
+              {
+                memberId: `${org.orgRef}-ADM-01`,
+                name: org.contactPerson,
+                role: 'Admin' as const,
+                email: org.email,
+                phoneMasked: org.phoneMasked,
+                status: org.accountStatus,
+                invitationStatus: 'Accepted' as const,
+                scope: `All organization events (${org.totalEvents})`,
+                assignedEvents: org.totalEvents,
+                createdDate: org.registrationDate.slice(0, 10),
+              },
+              {
+                memberId: `${org.orgRef}-SUB-02`,
+                name: `${org.name.split(' ')[0]} Operations`,
+                role: 'Sub Admin' as const,
+                email: `ops@${org.email.split('@')[1] ?? 'organizer.in'}`,
+                phoneMasked: org.phoneMasked,
+                status: 'Active' as const,
+                invitationStatus: 'Accepted' as const,
+                scope: orgEvents[0] ? `${orgEvents[0].title} · Inventory & Bookings` : 'Event & Booking Operations',
+                assignedEvents: Math.max(1, org.activeEvents),
+                createdDate: org.effectiveFrom ?? org.registrationDate.slice(0, 10),
+              },
+            ]
+          : []),
+        ...matchingStaff.map((s) => ({
+          memberId: s.staffRef,
+          name: s.name,
+          role: 'Gate Staff' as const,
+          email: s.email,
+          phoneMasked: s.phoneMasked,
+          status: s.accountStatus,
+          invitationStatus: s.accountStatus === 'Active' ? ('Accepted' as const) : ('Pending' as const),
+          scope: `${s.assignedEvent} · ${s.assignedGate}`,
+          assignedEvents: 1,
+          createdDate: (s.lastActivity ?? '2026-12-01').slice(0, 10),
         })),
-      } as unknown as T;
+      ];
+      return { items: members } as unknown as T;
     }
     if (sub === 'activity') {
       return {
@@ -988,18 +1242,18 @@ export function getLocalPreviewResource<T>(
         items: ALERTS,
       } as unknown as T;
 
-    case '/api/super-admin/organizations':
+    case '/api/super-admin/organizations': {
+      const orgSum = deriveOrganizationSummary(ORGANIZATIONS);
       return {
         summary: {
-          total: ORGANIZATIONS.length,
-          active: ORGANIZATIONS.filter((o) => o.accountStatus === 'Active').length,
-          newlyRegistered: 1,
-          withActiveEvents: ORGANIZATIONS.filter((o) => o.activeEvents > 0).length,
-          withoutEvents: 0,
-          suspended: 0,
+          total: orgSum.total,
+          active: orgSum.active,
+          withoutEvents: orgSum.withoutEvents,
+          suspended: orgSum.suspended,
         },
         items: ORGANIZATIONS,
       } as unknown as T;
+    }
 
     case '/api/super-admin/events':
       return {
@@ -1015,18 +1269,18 @@ export function getLocalPreviewResource<T>(
         items: EVENTS,
       } as unknown as T;
 
-    case '/api/super-admin/customers':
+    case '/api/super-admin/customers': {
+      const custSum = deriveCustomerSummary(CUSTOMERS);
       return {
         summary: {
-          total: 18420,
-          newCustomers: 1280,
-          activeCustomers: 14260,
-          firstTimeBuyers: 11280,
-          returningBuyers: 7140,
-          repeatRatePct: 38.8,
+          total: custSum.total,
+          newCustomersLast7d: custSum.newCustomersLast7d,
+          activeCustomers: custSum.activeCustomers,
+          repeatRatePct: custSum.repeatRatePct,
         },
         items: CUSTOMERS,
       } as unknown as T;
+    }
 
     case '/api/super-admin/bookings':
       return {
@@ -1054,7 +1308,19 @@ export function getLocalPreviewResource<T>(
           complimentary: totalFree,
           cancelled: 210,
           refunded: 145,
+          utilizationPct: Math.round(((totalSold + totalReserved + totalFree) / Math.max(totalCap, 1)) * 1000) / 10,
+          sellThroughPct: Math.round((totalSold / Math.max(totalCap, 1)) * 1000) / 10,
+          soldOutEventsCount: EVENTS.filter((e) => e.available === 0).length,
+          lowInventoryEventsCount: EVENTS.filter((e) => e.available > 0 && e.capacity > 0 && e.available / e.capacity <= 0.15).length,
         },
+        eventSummaries: EVENTS.slice(0, 6).map((e) => ({
+          eventRef: e.eventRef,
+          eventTitle: e.title,
+          capacity: e.capacity,
+          sold: e.sold,
+          available: e.available,
+          free: e.free ?? 0,
+        })),
         inventoryRows: ZONES.map((z, idx) => {
           const evt = EVENTS[idx % EVENTS.length];
           return {
@@ -1103,18 +1369,27 @@ export function getLocalPreviewResource<T>(
           commissionCollected: commCollected,
           commissionReceivable: commReceivable,
           organizerNetPayable: 705000,
+          outstandingSettlement: 705000,
           pendingRefunds: 4450,
           completedRefunds: 216000,
           pendingPayouts: 960000,
           completedPayouts: 1850000,
+          averageOrderValue: 3446,
+          paymentSuccessRatePct: 96.8,
+          discounts: 128500,
+          gatewayCharges: 374800,
+          taxesCollected: 439776,
+          platformCollectionCount: EVENTS.filter((e) => e.collectionModel === 'platform').length,
+          organizerCollectionCount: EVENTS.filter((e) => e.collectionModel === 'organizer').length,
+          eventOverrideCount: EVENTS.filter((e) => e.configSource === 'event_override').length,
           series: [
-            { label: 'Mon', platformCollectedCash: 2150000, organizerCollectedValue: 1120000, gmv: 3270000, platformRevenue: 261600 },
-            { label: 'Tue', platformCollectedCash: 2480000, organizerCollectedValue: 1340000, gmv: 3820000, platformRevenue: 305600 },
-            { label: 'Wed', platformCollectedCash: 2890000, organizerCollectedValue: 1580000, gmv: 4470000, platformRevenue: 357600 },
-            { label: 'Thu', platformCollectedCash: 3120000, organizerCollectedValue: 1710000, gmv: 4830000, platformRevenue: 386400 },
-            { label: 'Fri', platformCollectedCash: 3640000, organizerCollectedValue: 2050000, gmv: 5690000, platformRevenue: 455200 },
-            { label: 'Sat', platformCollectedCash: 4120000, organizerCollectedValue: 2420000, gmv: 6540000, platformRevenue: 523200 },
-            { label: 'Sun', platformCollectedCash: 2290000, organizerCollectedValue: 1840000, gmv: 4130000, platformRevenue: 330400 },
+            { label: 'Mon', platformCollectedCash: 1950000, organizerCollectedValue: 1120000, gmv: 3070000, platformRevenue: 245600, bookings: 3080, ticketsSold: 3290 },
+            { label: 'Tue', platformCollectedCash: 2250000, organizerCollectedValue: 1340000, gmv: 3590000, platformRevenue: 287200, bookings: 3600, ticketsSold: 3840 },
+            { label: 'Wed', platformCollectedCash: 2620000, organizerCollectedValue: 1580000, gmv: 4200000, platformRevenue: 336000, bookings: 4210, ticketsSold: 4490 },
+            { label: 'Thu', platformCollectedCash: 2830000, organizerCollectedValue: 1710000, gmv: 4540000, platformRevenue: 363200, bookings: 4550, ticketsSold: 4850 },
+            { label: 'Fri', platformCollectedCash: 3300000, organizerCollectedValue: 2050000, gmv: 5350000, platformRevenue: 428000, bookings: 5360, ticketsSold: 5720 },
+            { label: 'Sat', platformCollectedCash: 3740000, organizerCollectedValue: 2510000, gmv: 6250000, platformRevenue: 500000, bookings: 6160, ticketsSold: 6570 },
+            { label: 'Sun', platformCollectedCash: 2050000, organizerCollectedValue: 1840000, gmv: 3890000, platformRevenue: 311200, bookings: 2520, ticketsSold: 2685 },
           ],
         },
         transactions: TRANSACTIONS,
@@ -1159,6 +1434,13 @@ export function getLocalPreviewResource<T>(
           duplicateScans: 42,
           activeGateStaff: GATE_STAFF.length,
         },
+        scanOutcomes: {
+          valid: 14182,
+          usedDuplicate: 42,
+          invalid: 11,
+          wrongEvent: 4,
+          expired: 2,
+        },
         eventCheckIns: EVENTS.slice(0, 4).map((e, i) => ({
           eventTitle: e.title,
           checkedIn: 4120 - i * 680,
@@ -1166,6 +1448,12 @@ export function getLocalPreviewResource<T>(
         })),
         scans: GATE_SCANS,
         staff: GATE_STAFF,
+      } as unknown as T;
+
+    case '/api/super-admin/dashboard/health':
+      return {
+        monitored: true,
+        message: 'All payment gateways and gate scanners operational.',
       } as unknown as T;
 
     case '/api/super-admin/support/conversations':
@@ -1253,6 +1541,48 @@ export function getLocalPreviewResource<T>(
 
     default: {
       if (cleanPath.startsWith('/api/super-admin/analytics')) {
+        const sectionName = cleanPath.replace('/api/super-admin/analytics/', '').replace('/api/super-admin/analytics', '') || 'business';
+        const sortedEvents = [...EVENTS].sort((a, b) => b.sold - a.sold).slice(0, 5);
+        const maxSold = Math.max(...sortedEvents.map((e) => e.sold), 1);
+        const eventBars = sortedEvents.map((e) => ({
+          label: e.title,
+          value: e.sold,
+          max: maxSold,
+          displayValue: `${e.sold.toLocaleString('en-IN')} tickets (${e.sellThroughPct ?? 0}%)`,
+        }));
+        const orgBars = ORGANIZATIONS.map((o) => ({
+          label: o.name,
+          value: o.gmv ?? 0,
+          max: 14850000,
+          displayValue: `₹${((o.gmv ?? 0) / 100000).toFixed(1)}L`,
+        }));
+        const gateBars = EVENTS.slice(0, 4).map((e, i) => ({
+          label: e.title,
+          value: 4120 - i * 680,
+          max: 5200 - i * 600,
+          displayValue: `${(4120 - i * 680).toLocaleString('en-IN')} / ${(5200 - i * 600).toLocaleString('en-IN')}`,
+        }));
+        const topCities = [
+          { city: 'Mumbai', bookings: 12450, gmv: 14000000 },
+          { city: 'New Delhi', bookings: 9120, gmv: 7420000 },
+          { city: 'Bengaluru', bookings: 5410, gmv: 4680000 },
+        ];
+        const cityBars = topCities.map((c) => ({
+          label: c.city,
+          value: c.bookings,
+          max: 12450,
+          displayValue: `${c.bookings.toLocaleString('en-IN')} bookings`,
+        }));
+
+        const rankedSeries =
+          sectionName === 'events'
+            ? eventBars
+            : sectionName === 'gates'
+              ? gateBars
+              : sectionName === 'customers'
+                ? cityBars
+                : orgBars;
+
         return {
           metrics: {
             gmv: totalGmv,
@@ -1283,12 +1613,12 @@ export function getLocalPreviewResource<T>(
             newOrganizations: 1,
             orgsWithEvents: ORGANIZATIONS.length,
             avgEventsPerOrg: Number((EVENTS.length / ORGANIZATIONS.length).toFixed(1)),
-            totalCustomers: 18420,
-            newCustomers: 1280,
-            activeCustomers: 14260,
-            firstTimeBuyers: 11280,
-            returningBuyers: 7140,
-            repeatRate: 38.8,
+            totalCustomers: deriveCustomerSummary(CUSTOMERS).total,
+            newCustomers: deriveCustomerSummary(CUSTOMERS).newCustomersLast7d,
+            activeCustomers: deriveCustomerSummary(CUSTOMERS).activeCustomers,
+            firstTimeBuyers: deriveCustomerSummary(CUSTOMERS).oneTimeBuyers,
+            returningBuyers: deriveCustomerSummary(CUSTOMERS).repeatBuyers,
+            repeatRate: deriveCustomerSummary(CUSTOMERS).repeatRatePct,
             totalCheckIns: 14182,
             checkInRate: 71.4,
             remainingAttendees: 5680,
@@ -1296,17 +1626,28 @@ export function getLocalPreviewResource<T>(
             rejectedScans: 17,
           },
           financialSeries: [
-            { label: 'W1', gmv: 6420000, platformCollectedCash: 3980000, organizerCollectedValue: 2440000, platformRevenue: 513600 },
-            { label: 'W2', gmv: 7180000, platformCollectedCash: 4450000, organizerCollectedValue: 2730000, platformRevenue: 574400 },
-            { label: 'W3', gmv: 8110000, platformCollectedCash: 5020000, organizerCollectedValue: 3090000, platformRevenue: 648800 },
-            { label: 'W4', gmv: 9180000, platformCollectedCash: 5690000, organizerCollectedValue: 3490000, platformRevenue: 734400 },
+            { label: 'W1', gmv: 6420000, platformCollectedCash: 3980000, organizerCollectedValue: 2440000, platformRevenue: 513600, bookings: 6120, ticketsSold: 6530 },
+            { label: 'W2', gmv: 7180000, platformCollectedCash: 4450000, organizerCollectedValue: 2730000, platformRevenue: 574400, bookings: 6850, ticketsSold: 7310 },
+            { label: 'W3', gmv: 8110000, platformCollectedCash: 5020000, organizerCollectedValue: 3090000, platformRevenue: 648800, bookings: 7740, ticketsSold: 8255 },
+            { label: 'W4', gmv: 9180000, platformCollectedCash: 5690000, organizerCollectedValue: 3490000, platformRevenue: 734400, bookings: 8770, ticketsSold: 9350 },
           ],
-          rankedSeries: ORGANIZATIONS.map((o) => ({
-            label: o.name,
-            value: o.gmv ?? 0,
-            max: 14850000,
-            displayValue: `₹${((o.gmv ?? 0) / 100000).toFixed(1)}L`,
-          })),
+          rankedSeries,
+          bookingStats: {
+            attempts: 32035,
+            confirmed: 29480,
+            partialRefunds: 42,
+            conversionRate: '92.0%',
+            abandonmentRate: '4.1%',
+            ticketsPerBooking: '2.4',
+            distribution: [
+              { status: 'Confirmed', count: 29480, value: Math.round(totalGmv * 0.91), tone: 'success' },
+              { status: 'Pending Verification', count: 1120, value: Math.round(totalGmv * 0.04), tone: 'warning' },
+              { status: 'Refunded', count: 640, value: 216000, tone: 'danger' },
+              { status: 'Cancelled', count: 485, value: 142000, tone: 'neutral' },
+              { status: 'Failed', count: 310, value: 98000, tone: 'danger' },
+            ],
+          },
+          topCities,
         } as unknown as T;
       }
       return null;

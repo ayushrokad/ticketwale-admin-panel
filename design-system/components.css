@@ -248,6 +248,19 @@ body {
 .tw-btn-destructive:hover { background-color: var(--destructive-fill-hover); }
 .tw-btn-destructive:active { background-color: var(--destructive-fill-pressed); }
 
+.tw-btn-destructive-outline {
+  background-color: transparent;
+  color: var(--destructive-text);
+  border-color: var(--destructive-border);
+}
+.tw-btn-destructive-outline:hover {
+  background-color: var(--destructive-tint);
+  border-color: var(--destructive-text);
+}
+.tw-btn-destructive-outline:active {
+  background-color: var(--destructive-tint);
+}
+
 .tw-btn-icon {
   width: var(--control-height);
   min-width: var(--hit-target-min);
@@ -383,6 +396,10 @@ body {
   background-color: var(--status-success-bg);
   color: var(--status-success-text);
 }
+.tw-pill-teal {
+  background-color: var(--status-teal-bg);
+  color: var(--status-teal-text);
+}
 .tw-pill-info {
   background-color: var(--status-info-bg);
   color: var(--status-info-text);
@@ -390,6 +407,10 @@ body {
 .tw-pill-warning {
   background-color: var(--status-warning-bg);
   color: var(--status-warning-text);
+}
+.tw-pill-orange {
+  background-color: var(--status-orange-bg);
+  color: var(--status-orange-text);
 }
 .tw-pill-danger {
   background-color: var(--status-danger-bg);

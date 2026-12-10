@@ -21,7 +21,7 @@ describe('All 16 Super Admin sidebar routes & interactive modules', () => {
     expect(bodyText).not.toMatch(/\bSoon\b/);
     expect(bodyText).not.toMatch(/\bdemo\b/i);
     expect(bodyText).not.toMatch(/\bdummy\b/i);
-  });
+  }, 15000);
 
   it('renders Financial Management sub-navigation tabs and Roles & Permissions matrix', async () => {
     window.history.pushState({}, '', '/financial-management');

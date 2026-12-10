@@ -1,5 +1,6 @@
 import React from 'react';
 import { Popover } from '@base-ui/react/popover';
+import { MotionPopoverContent } from '../motion';
 
 export interface SmartPopoverProps {
   open: boolean;
@@ -72,7 +73,9 @@ export function SmartPopover({
               overflowY: 'auto',
             }}
           >
-            {children}
+            <MotionPopoverContent variant="popover">
+              {children}
+            </MotionPopoverContent>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

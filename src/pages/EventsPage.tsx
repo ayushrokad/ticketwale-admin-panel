@@ -12,6 +12,7 @@ import { FormField } from '../components/ui/FormField';
 import { SelectField, TextField } from '../components/ui/controls';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SubNavTabs, type SubNavTabItem } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
@@ -401,6 +402,8 @@ export function EventsPage() {
             {detailTab === 'zones' && (
               <section className="tw-card">
                 <DataTable
+                  viewId="events.detail.zones"
+                  cardColumns={2}
                   columns={[
                     { key: 'zone', header: 'Zone', render: (z) => <strong>{z.zoneName}</strong> },
                     { key: 'cap', header: 'Capacity', align: 'right', render: (z) => formatNumber(z.capacity) },
@@ -417,6 +420,21 @@ export function EventsPage() {
                   searchPlaceholder="Filter zones..."
                   emptyTitle="No zone inventory records"
                   emptyDescription="Zones must exist before publishing the event."
+                  renderCard={(z) => (
+                    <RecordCard
+                      title={z.zoneName}
+                      subtitle={z.description}
+                      badges={<StatusBadge tone={resolveStatusTone(z.available < 0 ? 'Anomaly' : z.status, 'ticket')} label={z.status} />}
+                      fields={[
+                        { label: 'Capacity', value: formatNumber(z.capacity), tabular: true },
+                        { label: 'Sold', value: formatNumber(z.sold), tabular: true },
+                        { label: 'Reserved', value: formatNumber(z.reserved), tabular: true },
+                        { label: 'Available', value: z.available < 0 ? <StatusBadge tone="danger" label={`${z.available} Anomaly`} /> : formatNumber(z.available), tabular: true },
+                        { label: 'Complimentary (Free)', value: formatNumber(z.free), tabular: true },
+                      ]}
+                      footerMeta={z.zoneId}
+                    />
+                  )}
                 />
               </section>
             )}
@@ -424,6 +442,8 @@ export function EventsPage() {
             {detailTab === 'categories' && (
               <section className="tw-card">
                 <DataTable
+                  viewId="events.detail.categories"
+                  cardColumns={2}
                   columns={[
                     { key: 'name', header: 'Ticket Category', render: (c) => <strong>{c.categoryName}</strong> },
                     { key: 'zone', header: 'Zone', render: (c) => c.zoneName },
@@ -436,6 +456,19 @@ export function EventsPage() {
                   rowKey={(c) => c.categoryId}
                   emptyTitle="No ticket categories defined"
                   emptyDescription="Paid or complimentary categories appear here when configured."
+                  renderCard={(c) => (
+                    <RecordCard
+                      title={c.categoryName}
+                      subtitle={`${c.zoneName} · ${c.description}`}
+                      badges={<StatusBadge tone={resolveStatusTone(c.status, 'ticket')} label={c.status} />}
+                      fields={[
+                        { label: 'Price', value: formatCurrency(c.price, c.currency), tabular: true },
+                        { label: 'Cap / Sold / Avail', value: `${formatNumber(c.capacity)} / ${formatNumber(c.sold)} / ${formatNumber(c.available)}`, tabular: true },
+                        { label: 'Sale Window', value: `${c.bookingWindowStart} → ${c.bookingWindowEnd}`, fullWidth: true },
+                      ]}
+                      footerMeta={c.categoryId}
+                    />
+                  )}
                 />
               </section>
             )}
@@ -466,6 +499,8 @@ export function EventsPage() {
             {detailTab === 'bookings' && (
               <section className="tw-card">
                 <DataTable
+                  viewId="events.detail.bookings"
+                  cardColumns={2}
                   columns={[
                     { key: 'ref', header: 'Booking Ref', render: (r: { id: string }) => r.id },
                     { key: 'cust', header: 'Customer', render: () => '—' },
@@ -477,6 +512,9 @@ export function EventsPage() {
                   rowKey={(r: { id: string }) => r.id}
                   emptyTitle="No bookings found for this event"
                   emptyDescription="Bookings will appear once booking orders are confirmed."
+                  renderCard={(r: { id: string }) => (
+                    <RecordCard title={r.id} fields={[{ label: 'Status', value: '—' }]} />
+                  )}
                 />
               </section>
             )}
@@ -571,6 +609,8 @@ export function EventsPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="events.list"
+          cardColumns={2}
           columns={columns}
           rows={filteredItems}
           rowKey={(r) => r.eventRef}
@@ -589,6 +629,44 @@ export function EventsPage() {
           enablePagination
           onExport={canExport ? handleExport : undefined}
           onRowClick={(r) => navigate(`/events/${r.eventRef}`)}
+          renderCard={(r) => {
+            const sched = formatScheduleWindow(r.startDate, r.endDate);
+            return (
+              <RecordCard
+                title={r.title}
+                subtitle={`${r.eventRef} · ${r.category} · ${r.organizerName}`}
+                badges={
+                  <>
+                    <StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} />
+                    <StatusBadge
+                      tone={resolveStatusTone(r.collectionModel, 'collectionModel')}
+                      label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'}
+                    />
+                  </>
+                }
+                fields={[
+                  { label: 'Venue & Location', value: `${r.venue}, ${r.city}, ${r.state}` },
+                  { label: 'Schedule', value: `${sched.dateLabel} · ${sched.rangeLabel}` },
+                  { label: 'Sold / Capacity', value: `${formatNumber(r.sold)} / ${formatNumber(r.capacity)}`, tabular: true },
+                  {
+                    label: 'Available',
+                    value: r.available < 0 ? <StatusBadge tone="danger" label={`${r.available} Anomaly`} /> : formatNumber(r.available),
+                    tabular: true,
+                  },
+                  { label: 'Sell-Through', value: r.sellThroughPct !== null ? `${r.sellThroughPct}%` : '—', tabular: true },
+                  { label: 'GMV', value: !canSeeMoney ? '••••' : r.gmv !== null ? formatCurrency(r.gmv, r.currency, true) : '—', tabular: true },
+                ]}
+                footerMeta={r.configSource === 'event_override' ? 'Event model override' : 'Inherited model'}
+                onClick={() => navigate(`/events/${r.eventRef}`)}
+                actions={
+                  <Button size="sm" variant="tertiary" onClick={() => navigate(`/events/${r.eventRef}`)}>
+                    <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <span>View</span>
+                  </Button>
+                }
+              />
+            );
+          }}
         />
       </section>
     </div>

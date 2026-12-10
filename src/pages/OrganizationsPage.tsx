@@ -9,14 +9,22 @@ import { DataTable, type TableColumn } from '../components/ui/DataTable';
 import { DetailDrawer } from '../components/ui/DetailDrawer';
 import { FormField } from '../components/ui/FormField';
 import { RadioGroup, TextField } from '../components/ui/controls';
-import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
+import { ModuleFilterBar } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SubNavTabs, type SubNavTabItem } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
 import { Timeline, type TimelineEntry } from '../components/ui/Timeline';
 import { useToast } from '../components/ui/Toast';
 import { deriveOrganizationSummary } from '../data/dataDerivation';
+import {
+  ORGANIZATION_FILTER_FIELDS,
+  type OrganizationsApiResponse,
+  type OrgDetailTab,
+  type OrgTeamMemberRow,
+  OrgTeamSection,
+} from '@/features/organizations';
 import { useAsyncResource } from '../hooks/useAsyncResource';
 import { mutateApiResource } from '../services/apiClient';
 import { registerSearchableRecords } from '../services/globalRecordIndex';
@@ -25,31 +33,6 @@ import type { OrganizationRecord } from '../types/entities';
 import { exportRowsToCsv } from '../utils/exportCsv';
 import { formatCurrency, formatNumber } from '../utils/formatters';
 import { resolveStatusTone } from '../utils/statusTone';
-
-interface OrganizationsApiResponse {
-  summary?: {
-    total?: number | null;
-    active?: number | null;
-    newlyRegistered?: number | null;
-    withActiveEvents?: number | null;
-    withoutEvents?: number | null;
-    suspended?: number | null;
-  };
-  items: OrganizationRecord[];
-}
-
-type OrgDetailTab = 'overview' | 'events' | 'financials' | 'team' | 'bookings' | 'activity' | 'configuration';
-
-const FILTER_FIELDS: ModuleFilterField[] = [
-  { key: 'accountStatus', label: 'Account status', type: 'select', options: [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }, { value: 'Suspended', label: 'Suspended' }] },
-  { key: 'collectionModel', label: 'Collection model', type: 'select', options: [{ value: 'platform', label: 'Platform (Model A)' }, { value: 'organizer', label: 'Organizer (Model B)' }] },
-  { key: 'financialConfigStatus', label: 'Financial config', type: 'select', options: [{ value: 'Configured', label: 'Configured' }, { value: 'Needs Configuration', label: 'Needs Configuration' }] },
-  { key: 'hasEvents', label: 'Event activity', type: 'select', options: [{ value: 'with_events', label: 'With events' }, { value: 'without_events', label: 'Without events' }] },
-  { key: 'country', label: 'Country', type: 'text', placeholder: 'Filter country' },
-  { key: 'state', label: 'State', type: 'text', placeholder: 'Filter state' },
-  { key: 'city', label: 'City', type: 'text', placeholder: 'Filter city' },
-  { key: 'regDateFrom', label: 'Registered from', type: 'date' },
-];
 
 export function OrganizationsPage() {
   const { orgId } = useParams<{ orgId?: string }>();
@@ -69,6 +52,7 @@ export function OrganizationsPage() {
   const [editForm, setEditForm] = useState({ contactPerson: '', email: '', collectionModel: 'platform' as 'platform' | 'organizer' });
   const [formError, setFormError] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [selectedTeamMember, setSelectedTeamMember] = useState<OrgTeamMemberRow | null>(null);
 
   useEffect(() => {
     setSelectedOrgRef(orgId ?? null);
@@ -121,11 +105,13 @@ export function OrganizationsPage() {
     [items, selectedOrgRef]
   );
 
+  const hasActiveFilter = Boolean(search.trim() || Object.values(filterVals).some(Boolean));
+
   const kpis: SimpleKpiMetric[] = useMemo(() => {
-    const sum = res.data?.summary;
+    const sum = hasActiveFilter ? undefined : res.data?.summary;
     const isErr = res.status === 'error';
     const isOk = res.status === 'ready';
-    const d = isOk ? deriveOrganizationSummary(items) : null;
+    const d = isOk ? deriveOrganizationSummary(hasActiveFilter ? filteredItems : items) : null;
     const pick = (explicit: number | null | undefined, derived: number | null | undefined) =>
       explicit !== undefined && explicit !== null ? explicit : derived;
     const st = (v: number | null | undefined): SimpleKpiMetric['status'] =>
@@ -134,20 +120,44 @@ export function OrganizationsPage() {
 
     const total = pick(sum?.total, d?.total);
     const active = pick(sum?.active, d?.active);
-    const newlyRegistered = pick(sum?.newlyRegistered, d?.newlyRegistered);
-    const withActive = pick(sum?.withActiveEvents, d?.withActiveEvents);
     const withoutEvents = pick(sum?.withoutEvents, d?.withoutEvents);
     const suspended = pick(sum?.suspended, d?.suspended);
 
     return [
-      { id: 'total', label: 'Total Organizations', value: fmt(total), status: st(total) },
-      { id: 'active', label: 'Active Organizations', value: fmt(active), status: st(active) },
-      { id: 'new', label: 'Newly Registered', value: fmt(newlyRegistered), status: st(newlyRegistered) },
-      { id: 'with_events', label: 'With Active Events', value: fmt(withActive), status: st(withActive) },
-      { id: 'no_events', label: 'Without Events', value: fmt(withoutEvents), status: st(withoutEvents) },
-      { id: 'suspended', label: 'Suspended Organizations', value: fmt(suspended), status: st(suspended) },
+      {
+        id: 'total',
+        label: 'Total Organizers',
+        value: fmt(total),
+        sublabel: 'Distinct registered organizers',
+        tooltip: 'Distinct registered organizer accounts in the current dataset.',
+        status: st(total),
+      },
+      {
+        id: 'active',
+        label: 'Active Organizers',
+        value: fmt(active),
+        sublabel: 'Active with ≥1 event',
+        tooltip: 'Distinct organizers with Active status and at least 1 event created (mutually exclusive from Organizers Without Events and Suspended Organizers).',
+        status: st(active),
+      },
+      {
+        id: 'no_events',
+        label: 'Organizers Without Events',
+        value: fmt(withoutEvents),
+        sublabel: 'Non-suspended · 0 events',
+        tooltip: 'Distinct non-suspended organizers that have not created any events yet.',
+        status: st(withoutEvents),
+      },
+      {
+        id: 'suspended',
+        label: 'Suspended Organizers',
+        value: fmt(suspended),
+        sublabel: 'Account status suspended',
+        tooltip: 'Distinct organizers whose account status is Suspended.',
+        status: st(suspended),
+      },
     ];
-  }, [items, res.data, res.status]);
+  }, [filteredItems, hasActiveFilter, items, res.data, res.status]);
 
   const orgEventsRes = useAsyncResource<{ items: Array<{ eventRef: string; title: string; date: string; venue: string; city: string; status: string; capacity: number; sold: number; available: number; sellThroughPct: number | null }> }>(
     selectedOrg ? `/api/super-admin/organizations/${selectedOrg.orgRef}/events` : '',
@@ -156,7 +166,7 @@ export function OrganizationsPage() {
     { items: [] }
   );
 
-  const orgTeamRes = useAsyncResource<{ items: Array<{ memberId: string; name: string; role: string; email: string; phoneMasked: string; status: string; assignedEvents: number; createdDate: string }> }>(
+  const orgTeamRes = useAsyncResource<{ items: OrgTeamMemberRow[] }>(
     selectedOrg ? `/api/super-admin/organizations/${selectedOrg.orgRef}/team` : '',
     {},
     'Organization member directory not connected.',
@@ -397,9 +407,11 @@ export function OrganizationsPage() {
               <section className="tw-card">
                 <h2 className="type-headline">Organization Events</h2>
                 <DataTable
+                  viewId="organizations.detail.events"
+                  cardColumns={2}
                   columns={[
-                    { key: 'title', header: 'Event', render: (r) => <strong>{r.title}</strong> },
-                    { key: 'date', header: 'Date', render: (r) => r.date || '—' },
+                    { key: 'title', header: 'Event', sortValue: (r) => r.title, render: (r) => <strong>{r.title}</strong> },
+                    { key: 'date', header: 'Date', sortValue: (r) => r.date, render: (r) => r.date || '—' },
                     { key: 'venue', header: 'Venue', render: (r) => `${r.venue}, ${r.city}` },
                     { key: 'status', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} /> },
                     { key: 'cap', header: 'Cap / Sold / Avail', align: 'right', render: (r) => `${formatNumber(r.capacity)} / ${formatNumber(r.sold)} / ${r.available}` },
@@ -413,6 +425,26 @@ export function OrganizationsPage() {
                   onRetry={() => void orgEventsRes.reload()}
                   enablePagination
                   onRowClick={(r) => navigate(`/events/${r.eventRef}`)}
+                  renderCard={(r) => (
+                    <RecordCard
+                      title={r.title}
+                      subtitle={`${r.venue}, ${r.city}`}
+                      badges={<StatusBadge tone={resolveStatusTone(r.status, 'event')} label={r.status} />}
+                      fields={[
+                        { label: 'Event Date', value: r.date || '—', tabular: true },
+                        { label: 'Sell-Through', value: r.sellThroughPct !== null ? `${r.sellThroughPct}%` : '—', tabular: true },
+                        { label: 'Capacity / Sold / Avail', value: `${formatNumber(r.capacity)} / ${formatNumber(r.sold)} / ${formatNumber(r.available)}`, tabular: true, fullWidth: true },
+                      ]}
+                      footerMeta={r.eventRef}
+                      onClick={() => navigate(`/events/${r.eventRef}`)}
+                      actions={
+                        <Button size="sm" variant="tertiary" onClick={() => navigate(`/events/${r.eventRef}`)}>
+                          <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                          <span>Open Event</span>
+                        </Button>
+                      }
+                    />
+                  )}
                 />
               </section>
             )}
@@ -434,38 +466,26 @@ export function OrganizationsPage() {
             )}
 
             {detailTab === 'team' && (
-              <section className="tw-card">
-                <h2 className="type-headline">Organizer Team Members (Admin / Sub Admin / Gate Staff)</h2>
-                <DataTable
-                  columns={[
-                    { key: 'name', header: 'Member', render: (r) => <strong>{r.name}</strong> },
-                    { key: 'role', header: 'Product Role', render: (r) => <StatusBadge tone="info" label={r.role} /> },
-                    { key: 'email', header: 'Email', render: (r) => r.email },
-                    { key: 'phone', header: 'Phone', render: (r) => r.phoneMasked },
-                    { key: 'ev', header: 'Assigned Events', align: 'right', render: (r) => formatNumber(r.assignedEvents) },
-                    { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.status, 'team')} label={r.status} /> },
-                    { key: 'dt', header: 'Created', render: (r) => r.createdDate },
-                  ]}
-                  rows={orgTeamRes.data?.items ?? []}
-                  rowKey={(r) => r.memberId}
-                  status={orgTeamRes.status}
-                  unavailableReason={orgTeamRes.unavailableReason}
-                  errorMessage={orgTeamRes.errorMessage}
-                  onRetry={() => void orgTeamRes.reload()}
-                />
-              </section>
+              <OrgTeamSection
+                organizationName={selectedOrg.name}
+                orgTeamRes={orgTeamRes}
+                selectedTeamMember={selectedTeamMember}
+                onSelectTeamMember={setSelectedTeamMember}
+              />
             )}
 
             {detailTab === 'bookings' && (
               <section className="tw-card">
                 <h2 className="type-headline">Organization Bookings</h2>
                 <DataTable
+                  viewId="organizations.detail.bookings"
+                  cardColumns={2}
                   columns={[
-                    { key: 'ref', header: 'Booking Ref', render: (r) => <span className="mono">{r.bookingRef}</span> },
+                    { key: 'ref', header: 'Booking Ref', sortValue: (r) => r.bookingRef, render: (r) => <span className="mono">{r.bookingRef}</span> },
                     { key: 'cust', header: 'Customer', render: (r) => r.customerMasked },
                     { key: 'evt', header: 'Event', render: (r) => r.eventTitle },
-                    { key: 'qty', header: 'Qty', align: 'right', render: (r) => formatNumber(r.qty) },
-                    { key: 'amt', header: 'Amount', align: 'right', render: (r) => (canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••') },
+                    { key: 'qty', header: 'Qty', align: 'right', sortValue: (r) => r.qty, render: (r) => formatNumber(r.qty) },
+                    { key: 'amt', header: 'Amount', align: 'right', sortValue: (r) => r.amount, render: (r) => (canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••') },
                     { key: 'pay', header: 'Payment', render: (r) => <StatusBadge tone={resolveStatusTone(r.paymentStatus, 'payment')} label={r.paymentStatus} /> },
                     { key: 'st', header: 'Status', render: (r) => <StatusBadge tone={resolveStatusTone(r.bookingStatus, 'booking')} label={r.bookingStatus} /> },
                   ]}
@@ -474,6 +494,31 @@ export function OrganizationsPage() {
                   status={orgBookingsRes.status}
                   unavailableReason={orgBookingsRes.unavailableReason}
                   onRowClick={(r) => navigate(`/bookings/${r.bookingRef}`)}
+                  renderCard={(r) => (
+                    <RecordCard
+                      title={r.bookingRef}
+                      subtitle={r.eventTitle}
+                      badges={
+                        <>
+                          <StatusBadge tone={resolveStatusTone(r.paymentStatus, 'payment')} label={r.paymentStatus} />
+                          <StatusBadge tone={resolveStatusTone(r.bookingStatus, 'booking')} label={r.bookingStatus} />
+                        </>
+                      }
+                      fields={[
+                        { label: 'Customer', value: r.customerMasked },
+                        { label: 'Tickets', value: formatNumber(r.qty), tabular: true },
+                        { label: 'Amount', value: canSeeMoney ? formatCurrency(r.amount, r.currency) : '••••', tabular: true },
+                        { label: 'Booking Date', value: r.date, tabular: true },
+                      ]}
+                      onClick={() => navigate(`/bookings/${r.bookingRef}`)}
+                      actions={
+                        <Button size="sm" variant="tertiary" onClick={() => navigate(`/bookings/${r.bookingRef}`)}>
+                          <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                          <span>Details</span>
+                        </Button>
+                      }
+                    />
+                  )}
                 />
               </section>
             )}
@@ -574,7 +619,7 @@ export function OrganizationsPage() {
       <SummaryKpiGrid metrics={kpis} />
 
       <ModuleFilterBar
-        fields={FILTER_FIELDS}
+        fields={ORGANIZATION_FILTER_FIELDS}
         values={filterVals}
         onChange={(k, v) => setFilterVals((prev) => ({ ...prev, [k]: v }))}
         onReset={() => setFilterVals({})}
@@ -582,6 +627,8 @@ export function OrganizationsPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="organizations.list"
+          cardColumns={2}
           columns={columns}
           rows={filteredItems}
           rowKey={(r) => r.orgRef}
@@ -600,6 +647,47 @@ export function OrganizationsPage() {
           enablePagination
           onExport={canExport ? handleExport : undefined}
           onRowClick={(r) => navigate(`/organizations/${r.orgRef}`)}
+          renderCard={(r) => (
+            <RecordCard
+              title={r.name}
+              subtitle={`${r.orgRef} · ${r.city}, ${r.state}, ${r.country}`}
+              leading={
+                <div className="tw-avatar" aria-hidden="true">
+                  {r.name.slice(0, 2).toUpperCase()}
+                </div>
+              }
+              badges={
+                <>
+                  <StatusBadge
+                    tone={resolveStatusTone(r.collectionModel, 'collectionModel')}
+                    label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'}
+                  />
+                  <StatusBadge
+                    tone={resolveStatusTone(r.accountStatus, 'organization')}
+                    label={r.accountStatus}
+                  />
+                </>
+              }
+              fields={[
+                { label: 'Contact Person', value: r.contactPerson },
+                { label: 'Email', value: r.email },
+                { label: 'Phone', value: r.phoneMasked, tabular: true },
+                { label: 'Total / Active Events', value: `${formatNumber(r.totalEvents)} / ${formatNumber(r.activeEvents)}`, tabular: true },
+                { label: 'Bookings', value: formatNumber(r.totalBookings), tabular: true },
+                { label: 'Tickets Sold', value: formatNumber(r.ticketsSold), tabular: true },
+                { label: 'GMV', value: !canSeeMoney ? '••••' : r.gmv !== null ? formatCurrency(r.gmv, r.currency, true) : '—', tabular: true },
+                { label: 'Registered', value: r.registrationDate.slice(0, 10), tabular: true },
+              ]}
+              footerMeta={`Config: ${r.financialConfigStatus}`}
+              onClick={() => navigate(`/organizations/${r.orgRef}`)}
+              actions={
+                <Button size="sm" variant="tertiary" onClick={() => navigate(`/organizations/${r.orgRef}`)}>
+                  <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>View</span>
+                </Button>
+              }
+            />
+          )}
         />
       </section>
     </div>

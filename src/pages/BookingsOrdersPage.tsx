@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button';
 import { DataTable, type TableColumn } from '../components/ui/DataTable';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
 import { Timeline, type TimelineEntry } from '../components/ui/Timeline';
@@ -312,6 +313,8 @@ export function BookingsOrdersPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="bookings.list"
+          cardColumns={2}
           columns={columns}
           rows={filteredItems}
           rowKey={(r) => r.bookingRef}
@@ -330,6 +333,33 @@ export function BookingsOrdersPage() {
           enablePagination
           onExport={canExport ? handleExport : undefined}
           onRowClick={(r) => navigate(`/bookings/${r.bookingRef}`)}
+          renderCard={(r) => (
+            <RecordCard
+              title={r.bookingRef}
+              subtitle={`${r.eventTitle} · ${r.organizerName}`}
+              badges={
+                <>
+                  <StatusBadge tone={resolveStatusTone(r.paymentStatus)} label={r.paymentStatus} />
+                  <StatusBadge tone={resolveStatusTone(r.bookingStatus)} label={r.bookingStatus} />
+                </>
+              }
+              fields={[
+                { label: 'Customer', value: `${r.customerName} (${r.customerContactMasked})` },
+                { label: 'Collection Model', value: <StatusBadge tone={r.collectionModel === 'platform' ? 'info' : 'neutral'} label={r.collectionModel === 'platform' ? 'Platform (A)' : 'Organizer (B)'} /> },
+                { label: 'Ticket Qty', value: formatNumber(r.ticketQuantity), tabular: true },
+                { label: 'Gross Amount', value: canSeeMoney ? formatCurrency(r.grossAmount, r.currency) : '••••', tabular: true },
+                { label: 'Provider', value: r.paymentProvider },
+                { label: 'Booking Date', value: r.bookingDate.slice(0, 10), tabular: true },
+              ]}
+              onClick={() => navigate(`/bookings/${r.bookingRef}`)}
+              actions={
+                <Button size="sm" variant="tertiary" onClick={() => navigate(`/bookings/${r.bookingRef}`)}>
+                  <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Details</span>
+                </Button>
+              }
+            />
+          )}
         />
       </section>
     </div>

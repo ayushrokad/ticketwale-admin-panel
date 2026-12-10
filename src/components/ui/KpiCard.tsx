@@ -1,13 +1,18 @@
 import { ArrowRight, HelpCircle, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { MotionCard } from '../motion';
+import { METRIC_REGISTRY } from '../../data/metricRegistry';
 import type { KpiValueItem } from '../../types/dashboard';
 import { StatusBadge } from './StatusBadge';
+import { Tooltip } from './Tooltip';
 
 interface KpiCardProps {
   item: KpiValueItem;
   onOpenDefinition?: (metricSpecId: string) => void;
   filterQueryString?: string;
   actionLabel?: string;
+  compact?: boolean;
+  tooltip?: string;
 }
 
 const DRILLDOWN_LABELS: Record<string, string> = {
@@ -16,14 +21,21 @@ const DRILLDOWN_LABELS: Record<string, string> = {
   '/finance': 'Open Finance',
   '/financial-management': 'Open Finance',
   '/tickets': 'Open Tickets',
-  '/organizations': 'Open Organizations',
+  '/organizations': 'Open Organizers',
   '/events': 'Open Events',
   '/customers': 'Open Customers',
   '/gates': 'Open Gates',
   '/gate-operations': 'Open Gates',
 };
 
-export function KpiCard({ item, onOpenDefinition, filterQueryString = '', actionLabel }: KpiCardProps) {
+export function KpiCard({
+  item,
+  onOpenDefinition,
+  filterQueryString = '',
+  actionLabel,
+  compact = false,
+  tooltip,
+}: KpiCardProps) {
   const isReady = item.status === 'ready';
   const isMasked = item.status === 'masked';
   const isPendingRules = item.status === 'pending_rules';
@@ -38,10 +50,13 @@ export function KpiCard({ item, onOpenDefinition, filterQueryString = '', action
   const navigate = useNavigate();
   const isInteractive = Boolean(resolvedPath);
   const linkText = actionLabel ?? DRILLDOWN_LABELS[item.drilldownPath] ?? 'View module';
+  const spec = METRIC_REGISTRY[item.metricSpecId];
+  const tooltipText = tooltip ?? spec?.formula ?? item.label;
 
   return (
-    <article
-      className={`tw-card ${isInteractive ? 'tw-card-interactive' : ''}`.trim()}
+    <MotionCard
+      interactive={isInteractive}
+      compact={compact}
       onClick={
         isInteractive
           ? (e) => {
@@ -53,17 +68,24 @@ export function KpiCard({ item, onOpenDefinition, filterQueryString = '', action
     >
       <div className="kpi-card-top">
         {onOpenDefinition ? (
-          <button
-            type="button"
-            className="kpi-label-btn"
-            onClick={() => onOpenDefinition(item.metricSpecId)}
-            aria-label={`Inspect definition for ${item.label}`}
-          >
-            <span>{item.label}</span>
-            <HelpCircle size={14} strokeWidth={1.5} aria-hidden="true" />
-          </button>
+          <Tooltip content={tooltipText}>
+            <button
+              type="button"
+              className="kpi-label-btn"
+              onClick={() => onOpenDefinition(item.metricSpecId)}
+              aria-label={`Inspect definition for ${item.label}`}
+            >
+              <span>{item.label}</span>
+              <HelpCircle size={14} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </Tooltip>
         ) : (
-          <span className="type-callout" style={{ fontWeight: 500 }}>{item.label}</span>
+          <Tooltip content={tooltipText}>
+            <span className="type-callout" style={{ fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span>{item.label}</span>
+              <HelpCircle size={13} strokeWidth={1.5} aria-hidden="true" style={{ color: 'var(--text-tertiary)' }} />
+            </span>
+          </Tooltip>
         )}
 
         {isPendingRules && <StatusBadge tone="neutral" label="Unavailable" />}
@@ -104,7 +126,11 @@ export function KpiCard({ item, onOpenDefinition, filterQueryString = '', action
               className="type-footnote"
               style={isError ? { color: 'var(--status-danger-text)' } : undefined}
             >
-              {item.errorMessage ?? item.unavailableReason ?? (isMasked ? 'Restricted to Finance & Executive' : 'No prior period comparison')}
+              {item.errorMessage ??
+                item.unavailableReason ??
+                (isMasked
+                  ? 'Restricted to Finance & Executive'
+                  : item.comparisonLabel ?? 'No prior period comparison')}
             </span>
           )}
         </div>
@@ -123,6 +149,6 @@ export function KpiCard({ item, onOpenDefinition, filterQueryString = '', action
           </Link>
         )}
       </div>
-    </article>
+    </MotionCard>
   );
 }

@@ -27,9 +27,11 @@ const BOOKING_CHART_CONFIG: ChartConfig = {
 export function BookingStatusBarChart({
   slices,
   currency,
+  canSeeMoney = true,
 }: {
   slices: BookingStatusSlice[];
   currency: CurrencyCode;
+  canSeeMoney?: boolean;
 }) {
   const total = Math.max(1, slices.reduce((a, s) => a + s.count, 0));
   const chartData = slices.map((s) => ({
@@ -80,7 +82,7 @@ export function BookingStatusBarChart({
           >
             <StatusBadge tone={s.tone} label={s.status} />
             <span className="type-footnote tabular" style={{ color: 'var(--text-primary)' }}>
-              {formatNumber(s.count)} ({s.pct}%) · {formatCurrency(s.value, currency, true)}
+              {formatNumber(s.count)} ({s.pct}%) · {canSeeMoney ? formatCurrency(s.value, currency, true) : '••••'}
             </span>
           </div>
         ))}

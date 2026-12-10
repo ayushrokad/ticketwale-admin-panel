@@ -1,14 +1,17 @@
+import { getStoredSuperAdminToken } from '../auth/AuthContext';
+import { ENV_CONFIG } from '../config/envConfig';
 import { API_CONFIG } from '../data/apiConfig';
 
 export type ResourceOutcome<T> =
   | { status: 'ready'; data: T; lastUpdated: string }
   | { status: 'unavailable'; reason: string; lastUpdated: string }
-  | { status: 'error'; message: string; lastUpdated: string };
+  | { status: 'error'; message: string; isUnauthorized?: boolean; lastUpdated: string };
 
 export interface RequestOptions {
   baseUrl?: string;
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;
+  token?: string | null;
 }
 
 export function stampNow(): string {
@@ -23,6 +26,27 @@ export function resolveBaseUrl(override?: string): string {
   return (override ?? API_CONFIG.baseUrl).trim().replace(/\/+$/, '');
 }
 
+export function buildAuthHeaders(
+  tokenOverride: string | null | undefined,
+  baseHeaders: Record<string, string>
+): { headers: Record<string, string>; blockedDevToken: boolean } {
+  const rawToken = (tokenOverride !== undefined ? tokenOverride : getStoredSuperAdminToken()) ?? '';
+  const cleanToken = rawToken.trim();
+  if (cleanToken.startsWith('dev-local-')) {
+    return { headers: baseHeaders, blockedDevToken: true };
+  }
+  if (!cleanToken) {
+    return { headers: baseHeaders, blockedDevToken: false };
+  }
+  return {
+    headers: {
+      ...baseHeaders,
+      Authorization: `Bearer ${cleanToken}`,
+    },
+    blockedDevToken: false,
+  };
+}
+
 export async function fetchApiResource<T>(
   path: string,
   params: Record<string, string | number | boolean | undefined | null> = {},
@@ -33,7 +57,7 @@ export async function fetchApiResource<T>(
   const ts = stampNow();
 
   if (!baseUrl) {
-    if (import.meta.env.DEV && !import.meta.env.VITEST) {
+    if (import.meta.env.DEV && ENV_CONFIG.devPreviewDataEnabled) {
       const { getLocalPreviewResource } = await import('../data/localPreviewDataset');
       const previewData = getLocalPreviewResource<T>(path, params);
       if (previewData !== null) {
@@ -41,6 +65,19 @@ export async function fetchApiResource<T>(
       }
     }
     return { status: 'unavailable', reason: unavailableMessage, lastUpdated: ts };
+  }
+
+  const { headers, blockedDevToken } = buildAuthHeaders(options?.token, {
+    Accept: 'application/json',
+  });
+  if (blockedDevToken) {
+    return {
+      status: 'error',
+      isUnauthorized: true,
+      message:
+        'Development session token cannot authorize against a live API backend. Sign in with a live account.',
+      lastUpdated: ts,
+    };
   }
 
   const search = new URLSearchParams();
@@ -56,11 +93,22 @@ export async function fetchApiResource<T>(
   try {
     const res = await fetcher(targetUrl, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers,
       signal: options?.signal,
     });
     if (res.status === 404 || res.status === 501) {
       return { status: 'unavailable', reason: unavailableMessage, lastUpdated: ts };
+    }
+    if (res.status === 401 || res.status === 403) {
+      return {
+        status: 'error',
+        isUnauthorized: res.status === 401,
+        message:
+          res.status === 401
+            ? 'Session authorization required or expired (HTTP 401). Please sign in again.'
+            : 'Access denied by the backend API (HTTP 403).',
+        lastUpdated: ts,
+      };
     }
     if (!res.ok) {
       return {
@@ -97,19 +145,41 @@ export async function mutateApiResource<TReq, TRes>(
     return { status: 'unavailable', reason: unavailableMessage, lastUpdated: ts };
   }
 
+  const { headers, blockedDevToken } = buildAuthHeaders(options?.token, {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  });
+  if (blockedDevToken) {
+    return {
+      status: 'error',
+      isUnauthorized: true,
+      message:
+        'Development session token cannot authorize against a live API backend. Sign in with a live account.',
+      lastUpdated: ts,
+    };
+  }
+
   const fetcher = options?.fetchImpl ?? fetch;
   try {
     const res = await fetcher(`${baseUrl}${path}`, {
       method,
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify(body),
       signal: options?.signal,
     });
     if (res.status === 404 || res.status === 501) {
       return { status: 'unavailable', reason: unavailableMessage, lastUpdated: ts };
+    }
+    if (res.status === 401 || res.status === 403) {
+      return {
+        status: 'error',
+        isUnauthorized: res.status === 401,
+        message:
+          res.status === 401
+            ? 'Session authorization required or expired (HTTP 401). Please sign in again.'
+            : 'Access denied by the backend API (HTTP 403).',
+        lastUpdated: ts,
+      };
     }
     if (!res.ok) {
       return {

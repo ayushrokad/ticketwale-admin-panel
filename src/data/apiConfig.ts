@@ -1,3 +1,5 @@
+import { ENV_CONFIG } from '../config/envConfig';
+
 export interface ApiEndpointMetadata {
   path: string;
   documentedStatus: string;
@@ -20,64 +22,66 @@ export interface ApiConfigStatus {
   baseUrlConfigured: boolean;
   appEnv: string;
   defaultCurrency: 'INR' | 'USD' | 'AED';
+  organizerBaseUrl: string;
+  configErrors: string[];
   endpoints: Record<EndpointKey, ApiEndpointMetadata>;
 }
 
-const env = import.meta.env ?? {};
-const rawBase = String(env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+const rawBase = ENV_CONFIG.apiBaseUrl;
+const connected = ENV_CONFIG.apiBaseUrlConfigured;
 
 export const API_CONFIG: ApiConfigStatus = {
   baseUrl: rawBase,
-  baseUrlConfigured: rawBase.length > 0,
-  appEnv: String(env.VITE_APP_ENV || 'production'),
-  defaultCurrency: (['INR', 'USD', 'AED'].includes(String(env.VITE_DEFAULT_CURRENCY))
-    ? env.VITE_DEFAULT_CURRENCY
-    : 'INR') as 'INR' | 'USD' | 'AED',
+  baseUrlConfigured: connected,
+  appEnv: ENV_CONFIG.appEnv,
+  defaultCurrency: ENV_CONFIG.defaultCurrency,
+  organizerBaseUrl: ENV_CONFIG.organizerApiBaseUrl,
+  configErrors: ENV_CONFIG.configErrors,
   endpoints: {
     financials: {
       path: '/api/super-admin/dashboard/financials',
       documentedStatus: 'Financial ledger and collection totals source not connected.',
-      connected: rawBase.length > 0,
+      connected,
     },
     orders: {
       path: '/api/super-admin/dashboard/orders',
       documentedStatus: 'Booking and payment verification data source not connected.',
-      connected: rawBase.length > 0,
+      connected,
     },
     inventory: {
       path: '/api/super-admin/dashboard/inventory',
       documentedStatus: 'Cross-organization event and inventory summary not connected.',
-      connected: rawBase.length > 0,
+      connected,
     },
     organizations: {
       path: '/api/super-admin/dashboard/organizations',
       documentedStatus: 'Organization directory summary source not connected.',
-      connected: rawBase.length > 0,
+      connected,
     },
     customers: {
       path: '/api/super-admin/dashboard/customers',
       documentedStatus: 'Customer directory summary source not connected.',
-      connected: rawBase.length > 0,
+      connected,
     },
     gates: {
       path: '/api/super-admin/dashboard/gates',
       documentedStatus: 'Gate entry and scan telemetry source not connected.',
-      connected: rawBase.length > 0,
+      connected,
     },
     settlements: {
       path: '/api/super-admin/dashboard/settlements',
       documentedStatus: 'Refund and organizer payout ledger not connected.',
-      connected: rawBase.length > 0,
+      connected,
     },
     activity: {
       path: '/api/super-admin/dashboard/activity',
       documentedStatus: 'Platform activity and alert stream not connected.',
-      connected: rawBase.length > 0,
+      connected,
     },
     systemHealth: {
       path: '/api/super-admin/dashboard/health',
       documentedStatus: 'System health telemetry is not connected.',
-      connected: rawBase.length > 0,
+      connected,
     },
   },
 };
