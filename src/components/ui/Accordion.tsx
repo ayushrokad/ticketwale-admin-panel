@@ -1,6 +1,7 @@
 import React from 'react';
 import { Accordion as BaseAccordion } from '@base-ui/react/accordion';
 import { ChevronDown } from 'lucide-react';
+import { MotionAccordion } from '../motion';
 
 export interface AccordionItemData {
   value: string;
@@ -70,7 +71,9 @@ export function Accordion({
               borderTop: '1px solid var(--border-subtle)',
             }}
           >
-            <div style={{ paddingTop: 'var(--space-3)' }}>{item.content}</div>
+            <MotionAccordion>
+              <div style={{ paddingTop: 'var(--space-3)' }}>{item.content}</div>
+            </MotionAccordion>
           </BaseAccordion.Panel>
         </BaseAccordion.Item>
       ))}

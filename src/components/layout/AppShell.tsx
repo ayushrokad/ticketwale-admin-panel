@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { MotionPage } from '../motion';
 import { CommandPaletteModal } from '../ui/Modal';
 import { ToastProvider } from '../ui/Toast';
 import { Sidebar } from './Sidebar';
@@ -11,6 +13,7 @@ interface AppShellProps {
 const SIDEBAR_STORAGE_KEY = 'tw_sidebar_collapsed';
 
 export function AppShell({ children }: AppShellProps) {
+  const location = useLocation();
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
@@ -71,7 +74,9 @@ export function AppShell({ children }: AppShellProps) {
             onOpenSearch={() => setSearchOpen(true)}
           />
 
-          <main className="page-container">{children}</main>
+          <main className="page-container">
+            <MotionPage routeKey={location.pathname}>{children}</MotionPage>
+          </main>
         </div>
 
         <CommandPaletteModal open={searchOpen} onClose={() => setSearchOpen(false)} />

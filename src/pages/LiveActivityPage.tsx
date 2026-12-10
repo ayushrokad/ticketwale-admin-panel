@@ -6,6 +6,7 @@ import { DataTable, type TableColumn } from '../components/ui/DataTable';
 import { DetailDrawer } from '../components/ui/DetailDrawer';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SubNavTabs } from '../components/ui/SubNavTabs';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
@@ -227,6 +228,7 @@ export function LiveActivityPage() {
       {viewMode === 'table' ? (
         <section className="tw-card">
           <DataTable
+            viewId="live-activity.table"
             columns={columns}
             rows={filteredItems}
             rowKey={(r) => r.activityRef}
@@ -241,6 +243,26 @@ export function LiveActivityPage() {
             enableColumnChooser
             enablePagination
             density="compact"
+            renderCard={(r) => (
+              <RecordCard
+                title={r.title}
+                subtitle={`${r.activityRef} · ${r.category}`}
+                badges={<StatusBadge tone={resolveStatusTone(r.severity)} label={r.severity} />}
+                fields={[
+                  { label: 'Activity Ref', value: r.activityRef, mono: true },
+                  { label: 'Actor', value: r.actor },
+                  { label: 'Related Entity', value: r.relatedRef, mono: true },
+                  { label: 'Organization / Event', value: `${r.organization} · ${r.event}`, fullWidth: true },
+                  { label: 'Timestamp', value: r.timestamp, fullWidth: true },
+                ]}
+                actions={
+                  <Button size="sm" variant="tertiary" onClick={() => setSelectedActivity(r)}>
+                    <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                    <span>Details</span>
+                  </Button>
+                }
+              />
+            )}
             onRowClick={setSelectedActivity}
           />
         </section>

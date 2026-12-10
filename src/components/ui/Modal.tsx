@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Clock, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { MotionModalContent } from '../motion';
 import { MASTER_NAVIGATION } from '../../auth/permissions';
 import { useAuth } from '../../auth/AuthContext';
 import { fetchApiResource } from '../../services/apiClient';
@@ -209,6 +210,7 @@ export function CommandPaletteModal({
             zIndex: 61,
           }}
         >
+          <MotionModalContent style={{ display: 'flex', flexDirection: 'column', maxHeight: 'inherit', height: '100%' }}>
           <div className="modal-panel-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -319,6 +321,7 @@ export function CommandPaletteModal({
             </div>
           )}
         </div>
+          </MotionModalContent>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

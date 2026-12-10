@@ -1,4 +1,5 @@
 import { AlertTriangle, Database, Lock, RefreshCw, SearchX } from 'lucide-react';
+import { MotionFeedback } from '../motion';
 import { Button } from './Button';
 import { StatusBadge } from './StatusBadge';
 
@@ -28,7 +29,7 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="tw-recessed" style={{ textAlign: 'center', padding: 'var(--space-6)' }}>
+    <MotionFeedback className="tw-recessed" style={{ textAlign: 'center', padding: 'var(--space-6)' }}>
       <div style={{ display: 'inline-flex', color: 'var(--text-tertiary)', marginBottom: 'var(--space-2)' }}>
         <SearchX size={20} strokeWidth={1.5} aria-hidden="true" />
       </div>
@@ -39,7 +40,7 @@ export function EmptyState({
           <Button variant="tertiary" onClick={onAction}>{actionLabel}</Button>
         </div>
       )}
-    </div>
+    </MotionFeedback>
   );
 }
 
@@ -53,11 +54,11 @@ export function UnavailableState({
   title: string;
   reason: string;
   badgeLabel?: string;
-  badgeTone?: 'warning' | 'info' | 'neutral';
+  badgeTone?: 'orange' | 'warning' | 'info' | 'neutral';
   onInspectSpec?: () => void;
 }) {
   return (
-    <div className="tw-recessed" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+    <MotionFeedback className="tw-recessed" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-2)' }} className="type-callout">
           <Database size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -73,7 +74,7 @@ export function UnavailableState({
           </button>
         </div>
       )}
-    </div>
+    </MotionFeedback>
   );
 }
 
@@ -87,7 +88,7 @@ export function ErrorState({
   onRetry?: () => void;
 }) {
   return (
-    <div className="tw-recessed" role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
+    <MotionFeedback className="tw-recessed" role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', color: 'var(--status-danger-text)' }}>
         <AlertTriangle size={16} strokeWidth={1.5} aria-hidden="true" />
         <span className="type-headline" style={{ color: 'var(--status-danger-text)' }}>{title}</span>
@@ -101,7 +102,7 @@ export function ErrorState({
           </Button>
         </div>
       )}
-    </div>
+    </MotionFeedback>
   );
 }
 

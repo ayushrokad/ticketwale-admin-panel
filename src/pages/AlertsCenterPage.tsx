@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Eye } from 'lucide-react';
+import { CheckCircle2, Eye, Server, ServerOff } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/ui/Button';
@@ -10,6 +10,8 @@ import { FormField } from '../components/ui/FormField';
 import { TextArea } from '../components/ui/controls';
 import { ModuleFilterBar, type ModuleFilterField } from '../components/ui/ModuleFilterBar';
 import { PageHeader } from '../components/ui/PageHeader';
+import { RecordCard } from '../components/ui/RecordCard';
+import { ErrorState } from '../components/ui/StateViews';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { SummaryKpiGrid, type SimpleKpiMetric } from '../components/ui/SummaryKpiGrid';
 import { useToast } from '../components/ui/Toast';
@@ -61,6 +63,13 @@ export function AlertsCenterPage() {
     { ...filterVals, q: search },
     'Alert monitoring source is not connected.',
     { items: [] }
+  );
+
+  const healthRes = useAsyncResource<{ monitored?: boolean; message?: string }>(
+    '/api/super-admin/dashboard/health',
+    {},
+    'System health telemetry is not connected.',
+    {}
   );
 
   const items = res.data?.items ?? [];
@@ -183,6 +192,55 @@ export function AlertsCenterPage() {
 
       <SummaryKpiGrid metrics={kpis} />
 
+      <section className="tw-card" aria-label="System Health">
+        <div className="kpi-card-top">
+          <h2 className="type-headline">System Health</h2>
+          <StatusBadge
+            tone={
+              healthRes.status === 'error'
+                ? 'danger'
+                : healthRes.status === 'ready' && healthRes.data?.monitored
+                  ? 'success'
+                  : 'neutral'
+            }
+            label={
+              healthRes.status === 'error'
+                ? 'Error'
+                : healthRes.status === 'ready' && healthRes.data?.monitored
+                  ? 'Healthy'
+                  : 'Not Monitored'
+            }
+          />
+        </div>
+        {healthRes.status === 'error' ? (
+          <ErrorState
+            title="Health check failed"
+            message={healthRes.errorMessage ?? 'Unable to reach system health telemetry.'}
+            onRetry={() => void healthRes.reload()}
+          />
+        ) : (
+          <div className="tw-recessed" style={{ display: 'flex', alignItems: 'flex-start', gap: 'var(--space-3)' }}>
+            {healthRes.status === 'ready' && healthRes.data?.monitored ? (
+              <Server size={18} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 2, color: 'var(--status-success-text)' }} aria-hidden="true" />
+            ) : (
+              <ServerOff size={18} strokeWidth={1.5} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+            )}
+            <div>
+              <div className="type-callout" style={{ color: 'var(--text-primary)' }}>
+                {healthRes.status === 'ready' && healthRes.data?.monitored
+                  ? 'Health Telemetry Connected'
+                  : 'Health Telemetry Unconnected'}
+              </div>
+              <p className="type-footnote" style={{ marginTop: 'var(--space-1)' }}>
+                {healthRes.status === 'ready'
+                  ? (healthRes.data?.message ?? 'All platform services and gate scanners operational.')
+                  : healthRes.unavailableReason}
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+
       <ModuleFilterBar
         fields={FILTER_FIELDS}
         values={filterVals}
@@ -192,6 +250,8 @@ export function AlertsCenterPage() {
 
       <section className="tw-card">
         <DataTable
+          viewId="alerts.list"
+          cardColumns={2}
           columns={columns}
           rows={filteredItems}
           rowKey={(r) => r.alertRef}
@@ -206,6 +266,38 @@ export function AlertsCenterPage() {
           searchPlaceholder="Search alert ref, title, organization, event, or admin..."
           enableColumnChooser
           enablePagination
+          renderCard={(r) => (
+            <RecordCard
+              title={r.title}
+              subtitle={`${r.alertRef} · ${r.category}`}
+              badges={
+                <>
+                  <StatusBadge tone={resolveStatusTone(r.severity)} label={r.severity} />
+                  <StatusBadge tone={resolveStatusTone(r.status)} label={r.status} />
+                </>
+              }
+              fields={[
+                { label: 'Alert Ref', value: r.alertRef, mono: true },
+                { label: 'Assigned Admin', value: r.assignedAdmin ?? 'Unassigned' },
+                {
+                  label: 'Organization / Event',
+                  value: `${r.relatedOrganization ?? '—'} · ${r.relatedEvent ?? '—'}`,
+                  fullWidth: true,
+                },
+                {
+                  label: 'First / Last Detected',
+                  value: `${r.firstDetected} → ${r.lastDetected}`,
+                  fullWidth: true,
+                },
+              ]}
+              actions={
+                <Button size="sm" variant="tertiary" onClick={() => setSelectedAlert(r)}>
+                  <Eye size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <span>Triage</span>
+                </Button>
+              }
+            />
+          )}
           onRowClick={setSelectedAlert}
         />
       </section>
