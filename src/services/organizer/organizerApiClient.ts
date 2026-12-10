@@ -62,7 +62,12 @@ export async function organizerRequest<T>(
   // Strictly isolate local dev tokens (`dev-local-*`) so they are NEVER sent over
   // the network to live Ticketwale servers, even when VITE_ORGANIZER_API_BASE_URL is set.
   if (isDevLocalToken) {
-    if (import.meta.env.DEV && effectiveConfig.isDev && effectiveConfig.devAuthEnabled && !options.baseUrlOverride) {
+    if (
+      import.meta.env.DEV &&
+      effectiveConfig.isDev &&
+      (effectiveConfig.devAuthEnabled || effectiveConfig.devPreviewDataEnabled) &&
+      !options.baseUrlOverride
+    ) {
       const { handleDevOrganizerRequest } = await import(
         '../../features/organizer/data/organizerDevFixtures'
       );

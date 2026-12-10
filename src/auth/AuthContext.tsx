@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
-import { ENV_CONFIG } from '../config/envConfig';
+import { canUseLocalPanelShortcuts, ENV_CONFIG } from '../config/envConfig';
 import type { AdminUser, PermissionAction, PermissionResource, PlatformRole } from '../types/auth';
 import { performLoginRequest } from './authHelpers';
 import { hasPermission, ROLE_PRESETS } from './permissions';
@@ -31,12 +31,15 @@ interface StoredSession {
   token?: string;
 }
 
+export type LocalPreviewPanelKey = 'super_admin' | 'organizer' | 'admin' | 'sub_admin';
+
 interface AuthContextValue {
   user: AdminUser;
   token: string | null;
   isAuthenticated: boolean;
   can: (resource: PermissionResource, action?: PermissionAction) => boolean;
   login: (params: LoginParams) => Promise<LoginResult>;
+  enterLocalPreviewPanel: (panel: LocalPreviewPanelKey, baseUrlOverride?: string) => string | null;
   logout: () => void;
 }
 
@@ -225,20 +228,57 @@ function clearOrganizerSession() {
     []
   );
 
+  const enterLocalPreviewPanel = useCallback(
+    (panel: LocalPreviewPanelKey, baseUrlOverride?: string): string | null => {
+      if (!import.meta.env.DEV || !canUseLocalPanelShortcuts(baseUrlOverride)) {
+        return null;
+      }
+
+      if (panel === 'super_admin') {
+        clearOrganizerSession();
+        const previewToken = 'dev-local-super_admin-token';
+        writeStoredSession({
+          email: 'super_admin@ticketwale.local',
+          role: 'super_admin',
+          rememberMe: false,
+          signedInAt: new Date().toISOString(),
+          token: previewToken,
+        });
+        setRole('super_admin');
+        setToken(previewToken);
+        setIsAuthenticated(true);
+        return '/dashboard';
+      }
+
+      const displayNames: Record<'organizer' | 'admin' | 'sub_admin', string> = {
+        organizer: 'Organizer Preview',
+        admin: 'Admin Preview',
+        sub_admin: 'Sub Admin Preview',
+      };
+      clearStoredSession();
+      writeOrganizerSession(
+        `${panel}@ticketwale.local`,
+        panel,
+        false,
+        `dev-local-${panel}-token`,
+        displayNames[panel]
+      );
+      setToken(null);
+      setIsAuthenticated(false);
+      return '/organizer/dashboard';
+    },
+    []
+  );
+
   const logout = useCallback(() => {
     clearStoredSession();
-    try {
-      window.localStorage?.removeItem('tw_organizer_session_v1');
-      window.sessionStorage?.removeItem('tw_organizer_session_v1');
-    } catch {
-      // ignore
-    }
+    clearOrganizerSession();
     setToken(null);
     setIsAuthenticated(false);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, isAuthenticated, can, login, logout }}>
+    <AuthContext.Provider value={{ user, token, isAuthenticated, can, login, enterLocalPreviewPanel, logout }}>
       {children}
     </AuthContext.Provider>
   );

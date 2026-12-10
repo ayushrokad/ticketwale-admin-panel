@@ -247,3 +247,18 @@ export function getAuthServiceDescriptor(
       : 'Authentication service is not configured for this build. Set VITE_API_BASE_URL to your Ticketwale backend URL and rebuild.',
   };
 }
+
+/**
+ * Local one-click panel preview shortcuts are enabled strictly during local
+ * Vite development when no live Super Admin API backend URL is configured.
+ * Compiled out (`import.meta.env.DEV === false`) in production builds and `vite preview`.
+ */
+export function canUseLocalPanelShortcuts(
+  baseUrlOverride?: string,
+  config: EnvironmentConfig = ENV_CONFIG
+): boolean {
+  if (!import.meta.env.DEV || !config.isDev) return false;
+  if (baseUrlOverride !== undefined && baseUrlOverride.trim() !== '') return false;
+  if (config.apiBaseUrlConfigured) return false;
+  return true;
+}

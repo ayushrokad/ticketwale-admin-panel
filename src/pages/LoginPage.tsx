@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '@/auth/AuthContext';
+import { useAuth, type LocalPreviewPanelKey } from '@/auth/AuthContext';
 import { fetchDevAuthConfigStatus } from '@/auth/authHelpers';
 import { MotionPage } from '@/components/motion';
-import { getAuthServiceDescriptor } from '@/config/envConfig';
+import { canUseLocalPanelShortcuts, getAuthServiceDescriptor } from '@/config/envConfig';
 import { type AuthFeedbackState } from '@/features/auth/components/AuthenticationFeedback';
 import { LoginForm } from '@/features/auth/components/LoginForm';
 import { RequestAccessDialog } from '@/features/auth/components/RequestAccessDialog';
@@ -15,7 +15,8 @@ export function LoginPage({
   apiBaseUrlOverride?: string;
   fetchImpl?: typeof fetch;
 }) {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login, enterLocalPreviewPanel } = useAuth();
+  const showLocalPanelShortcuts = canUseLocalPanelShortcuts(apiBaseUrlOverride);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -181,6 +182,13 @@ export function LoginPage({
     }
   }
 
+  function handleLocalPanelEntry(panel: LocalPreviewPanelKey) {
+    const destination = enterLocalPreviewPanel(panel, apiBaseUrlOverride);
+    if (destination) {
+      navigate(destination, { replace: true });
+    }
+  }
+
   return (
     <MotionPage routeKey="/login" className="auth-minimal-shell">
       <main className="auth-minimal-main">
@@ -203,6 +211,8 @@ export function LoginPage({
           onRememberMeChange={setRememberMe}
           onSubmit={handleSubmit}
           onRequestAccess={() => setRequestAccessOpen(true)}
+          showLocalPanelShortcuts={showLocalPanelShortcuts}
+          onEnterLocalPanel={handleLocalPanelEntry}
         />
       </main>
 

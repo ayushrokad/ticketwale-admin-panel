@@ -8,6 +8,17 @@ import {
   AuthenticationFeedback,
   type AuthFeedbackState,
 } from './AuthenticationFeedback';
+import type { LocalPreviewPanelKey } from '@/auth/AuthContext';
+
+const LOCAL_PREVIEW_PANEL_OPTIONS: ReadonlyArray<{
+  panel: LocalPreviewPanelKey;
+  label: string;
+}> = [
+  { panel: 'super_admin', label: 'Super Admin Panel' },
+  { panel: 'organizer', label: 'Organizer Panel' },
+  { panel: 'admin', label: 'Admin' },
+  { panel: 'sub_admin', label: 'Sub_admin' },
+];
 
 export interface LoginFormProps {
   email: string;
@@ -22,6 +33,8 @@ export interface LoginFormProps {
   onRememberMeChange: (checked: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
   onRequestAccess: () => void;
+  showLocalPanelShortcuts?: boolean;
+  onEnterLocalPanel?: (panel: LocalPreviewPanelKey) => void;
 }
 
 export function LoginForm({
@@ -37,6 +50,8 @@ export function LoginForm({
   onRememberMeChange,
   onSubmit,
   onRequestAccess,
+  showLocalPanelShortcuts = false,
+  onEnterLocalPanel,
 }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -138,6 +153,29 @@ export function LoginForm({
             </Button>
           </div>
         </form>
+
+        {import.meta.env.DEV && showLocalPanelShortcuts && onEnterLocalPanel && (
+          <section className="auth-quick-panels" aria-label="Local preview panel shortcuts">
+            <div className="auth-quick-panels-label type-caption">
+              Local preview shortcuts (no credentials required)
+            </div>
+            <div className="auth-quick-panels-grid">
+              {LOCAL_PREVIEW_PANEL_OPTIONS.map((item) => (
+                <Button
+                  key={item.panel}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={submitting}
+                  className="auth-quick-panel-btn"
+                  onClick={() => onEnterLocalPanel(item.panel)}
+                >
+                  <span>{item.label}</span>
+                </Button>
+              ))}
+            </div>
+          </section>
+        )}
       </MotionCard>
 
       <p className="auth-minimal-footer type-caption">
